@@ -74,6 +74,10 @@ const REVISIONS = [
   }),
 ];
 
+/** Null for a type without a revision. */
+export const editedTable = (itemType: string | null) =>
+  REVISIONS.find(({ type }) => type === itemType)?.table ?? null;
+
 /** Whether the platform shows the researcher this item. */
 function isVisible(database: DatabaseInstance, type: SharingResourceType, userId: string) {
   const table = TABLES[type];

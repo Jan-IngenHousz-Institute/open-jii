@@ -15,8 +15,8 @@ import {
   declared,
   OperationGuidance,
 } from "../../../common/modules/mcp/services/dispatch/operation-guidance";
-import { OTHER_READS, UNDO } from "../../core/change-rules";
-import type { CurrentRead } from "../../core/change-rules";
+import { LINKS, OTHER_READS } from "../../core/change-rules";
+import type { CurrentRead, LinkWay } from "../../core/change-rules";
 import {
   changeEncoded,
   decodeCode,
@@ -40,6 +40,7 @@ export interface ChangeTarget extends ItemTarget {
 const zFields = z.record(z.string(), z.unknown());
 const zProperties = z.object({
   properties: z.record(z.string(), z.looseObject({ default: z.unknown() }).partial()).default({}),
+  required: z.array(z.string()).default([]),
 });
 const zWordlessSchema = z.union([
   z.object({ enum: z.array(z.unknown()) }),
@@ -116,6 +117,18 @@ export class ChangeRoutesService {
     return declared(this.catalogue.published(operation)?.inputSchema, "expectedRevision");
   }
 
+  /**
+   * How a change is undone: by its links, or by the old values of an edit that says which revision
+   * it replaces. Null for every other change.
+   */
+  undoWay(operation: string): LinkWay | { kind: "fields" } | null {
+    const { method } = this.catalogue.published(operation) ?? {};
+    const isEdit = method === "PUT" || method === "PATCH";
+    return (
+      LINKS[operation] ?? (isEdit && this.takesRevision(operation) ? { kind: "fields" } : null)
+    );
+  }
+
   /** The item the input names, if it is one that has access rules. */
   itemIn(operation: string, input: Fields): ChangeTarget | null {
     const { method, path = "" } = this.catalogue.published(operation) ?? {};
@@ -177,14 +190,23 @@ export class ChangeRoutesService {
 
   /** The input with what the platform would fill in itself, so the researcher sees it. */
   withDefaults(operation: string, input: Fields): Fields {
-    const properties = propertiesOf(this.catalogue.published(operation)?.inputSchema);
+    const schema = this.catalogue.published(operation)?.inputSchema;
+    const { properties, required } = zProperties.parse(schema);
     const defaults: Fields = {};
     for (const [name, schema] of Object.entries(properties)) {
       if (schema.default !== undefined) defaults[name] = schema.default;
     }
-    const type = zSharingResourceType.safeParse(this.makes(operation)).data;
+    const newType = this.makes(operation);
+    const type = zSharingResourceType.safeParse(newType).data;
     if (type && "visibility" in properties) defaults.visibility = DEFAULT_VISIBILITY[type];
-    return { ...defaults, ...input };
+    if (!newType) return { ...defaults, ...input };
+    // A new item without a list gets an empty one, so both have to count as the same change.
+    const isOptional = (name: string) =>
+      name in properties && !(name in defaults) && !required.includes(name);
+    const given = Object.entries(input).filter(
+      ([name, value]) => !(isOptional(name) && Array.isArray(value) && value.length === 0),
+    );
+    return { ...defaults, ...Object.fromEntries(given) };
   }
 
   /** Whether the input leaves out who owns the new item. Then it goes to their personal workspace. */
@@ -214,10 +236,10 @@ export class ChangeRoutesService {
 
   /**
    * The read that gives what this change replaces: the one on the same path. Null for a change that
-   * replaces nothing that can be read, or that an undo puts back.
+   * replaces nothing that can be read.
    */
   currentRead(operation: string, input: Fields) {
-    const read = UNDO[operation] ? undefined : (OTHER_READS[operation] ?? this.samePath(operation));
+    const read = OTHER_READS[operation] ?? this.samePath(operation);
     if (!read) return null;
     const notValues = [...read.ids, "metadataId", "expectedRevision"];
     const replaced = Object.keys(input).filter(

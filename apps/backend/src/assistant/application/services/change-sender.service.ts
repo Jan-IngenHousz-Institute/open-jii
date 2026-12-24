@@ -22,7 +22,6 @@ import {
   WriteConflict,
 } from "../../../common/modules/mcp/services/dispatch/internal-operation-dispatch";
 import { ErrorCodes } from "../../../common/utils/error-codes";
-import { FIELD_EDITS } from "../../core/change-rules";
 import { AssistantChangeRepository } from "../../core/repositories/assistant-change.repository";
 import type { NewChange } from "../../core/repositories/assistant-change.repository";
 import { AssistantPreferencesRepository } from "../../core/repositories/assistant-preferences.repository";
@@ -148,7 +147,7 @@ export class ChangeSenderService {
     signal: AbortSignal,
   ): Promise<boolean> {
     const read = this.routes.currentRead(operation, input);
-    if (!read) return false;
+    if (!read || "expectedRevision" in input) return false;
     try {
       const { result } = await this.operations.call(caller, read.call, signal);
       const now: unknown = JSON.parse(JSON.stringify(read.valuesIn(result)));
@@ -171,8 +170,12 @@ function problemOf(error: unknown): AssistantChangeProblem | null {
   return status < 500 && status !== 403 ? "refused" : null;
 }
 
-/** A saved edit moves the revision by exactly one, also when its answer did not come back. */
-function afterEdit({ operation, revisionBefore }: NewChange): string | null {
-  if (!FIELD_EDITS.includes(operation) || !revisionBefore) return null;
+/**
+ * A saved edit moves the revision by exactly one, also when its answer did not come back. Only a
+ * flow gets any later number.
+ */
+function afterEdit({ input, before, itemType, revisionBefore }: NewChange): string | null {
+  const isEdit = before && "expectedRevision" in input && itemType !== "flow";
+  if (!isEdit || !revisionBefore) return null;
   return String(BigInt(revisionBefore) + 1n);
 }

@@ -2,13 +2,14 @@ import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 
 import type { AssistantUndo } from "@repo/api/domains/assistant/assistant.schema";
-import type { Transaction } from "@repo/database";
+import type { ResourceAction } from "@repo/auth/access";
+import type { ResourceType, Transaction } from "@repo/database";
 
 import { AuthorizationService } from "../../../authorization/authorization.service";
 import { success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
-import { addedDuring, linksOf, UNDO } from "../../core/change-rules";
-import type { UndoWay } from "../../core/change-rules";
+import { addedDuring, linksOf } from "../../core/change-rules";
+import type { LinkWay } from "../../core/change-rules";
 import { AssistantChangeRepository } from "../../core/repositories/assistant-change.repository";
 import type { PutBack, StoredChange } from "../../core/repositories/assistant-change.repository";
 import { AssistantItemRepository } from "../../core/repositories/assistant-item.repository";
@@ -35,12 +36,14 @@ export class ChangeUndoService {
     const { operation, state, itemId, userId, input } = change;
     if (state === "undone") return success(null);
     if (this.routes.makes(operation)) return success("new_item");
-    const way = UNDO[operation];
-    if (!way || !itemId || state !== "done") return success("cannot_undo");
+    const way = this.routes.undoWay(operation);
+    const target = this.routes.itemIn(operation, input);
+    if (!way || !target || !itemId || state !== "done") return success("cannot_undo");
 
-    const may = async (type: typeof way.type, resourceId: string, action: "update" | "read") =>
-      (await this.authorization.can(userId, { resourceType: type, resourceId, action })).allow;
-    if (!(await may(way.type, itemId, "update"))) return success("no_access");
+    const may = async (resourceType: ResourceType, resourceId: string, action: ResourceAction) =>
+      (await this.authorization.can(userId, { resourceType, resourceId, action })).allow;
+    const { item, action } = target;
+    if (!(await may(item.type, item.id, action))) return success("no_access");
     if (way.kind === "remove_link") {
       const other = way.type === "protocol" ? "macro" : "protocol";
       for (const id of linksOf(way, itemId, input).others) {
@@ -49,27 +52,23 @@ export class ChangeUndoService {
     }
 
     const undone = await this.changes.undo({ ...change, itemId }, (tx, revisionAfter) =>
-      this.putBack(tx, way, { ...change, itemId, revisionAfter }),
+      way.kind === "fields"
+        ? this.edited.putBack(tx, { ...change, revisionAfter })
+        : this.putBackLinks(tx, way, { ...change, itemId }),
     );
     if (undone.isFailure() && undone.error.code === "REPOSITORY_DUPLICATE") {
       return success("name_taken");
     }
-    await this.edited.forget(way.type, itemId);
+    await this.edited.forget(change);
     return undone;
   }
 
-  private async putBack(
+  private async putBackLinks(
     tx: Transaction,
-    way: UndoWay,
+    way: LinkWay,
     change: StoredChange & { itemId: string },
   ): Promise<PutBack> {
-    const { itemId, input, before, revisionAfter } = change;
-    if (way.kind === "fields") {
-      if (!before || !revisionAfter) return { refusal: "cannot_undo" };
-      const item = { type: way.type, id: itemId };
-      const revision = await this.edited.restore(tx, item, before, revisionAfter);
-      return revision ? { revision } : { refusal: "changed_since" };
-    }
+    const { itemId, input, before } = change;
     const links = linksOf(way, itemId, input);
     if (way.kind === "remove_link") {
       await this.items.link(tx, links, zRemovedLink.parse(before).addedAt);

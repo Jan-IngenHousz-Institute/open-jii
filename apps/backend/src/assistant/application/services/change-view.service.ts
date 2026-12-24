@@ -10,11 +10,12 @@ import { searchResultPath } from "@repo/api/domains/search/search-result-path";
 import { AuthorizationService } from "../../../authorization/authorization.service";
 import { tryCatch, unwrap } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
-import { addedDuring, linksOf, UNDO } from "../../core/change-rules";
+import { addedDuring, linksOf } from "../../core/change-rules";
 import { PROPOSAL_HOURS, stateNow } from "../../core/repositories/assistant-change.repository";
 import type { StoredChange } from "../../core/repositories/assistant-change.repository";
 import { AssistantItemRepository } from "../../core/repositories/assistant-item.repository";
 import { ChangeRoutesService, OWNER } from "./change-routes.service";
+import { EditedItemsService } from "./edited-items.service";
 
 const zId = z.guid();
 
@@ -28,6 +29,7 @@ export class ChangeViewService {
     private readonly items: AssistantItemRepository,
     private readonly authorization: AuthorizationService,
     private readonly routes: ChangeRoutesService,
+    private readonly edited: EditedItemsService,
   ) {}
 
   show(change: StoredChange): Promise<Result<AssistantChange>> {
@@ -133,13 +135,18 @@ export class ChangeViewService {
   }
 
   private async undoOf(change: StoredChange): Promise<AssistantChange["undo"]> {
-    const { operation, state, itemId, input, currentRevision, revisionAfter } = change;
-    const way = UNDO[operation];
+    const { operation, state, itemId, input, currentRevision } = change;
+    if (state !== "done") return "never";
+    if (this.routes.makes(operation)) return "new_item";
+    const way = this.routes.undoWay(operation);
+    if (!way) return "never";
     // Without a revision it is gone, or they cannot see it any more.
-    if (state !== "done" || !way || !itemId || !currentRevision) return "never";
+    if (!itemId || !currentRevision) return "no_access";
     if (way.kind === "remove_link") return "available";
     if (way.kind === "fields") {
-      return revisionAfter === currentRevision ? "available" : "changed_since";
+      const refusal = unwrap(await this.edited.refusalOf(change));
+      if (!refusal) return "available";
+      return refusal === "changed_since" ? refusal : "never";
     }
     const during = addedDuring(change);
     if (!during) return "never";

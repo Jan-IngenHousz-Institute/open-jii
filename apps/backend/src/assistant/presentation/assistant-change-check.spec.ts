@@ -524,7 +524,7 @@ describe.runIf(agentWritesEnabled)("the check before a change that runs straight
     beforeEach(async () => {
       experimentId = (await app.createExperiment({ name: "Shade trial", userId })).experiment.id;
       useScriptedCheck([app], () => found("not_asked"));
-      await say("What is a dashboard?", make({ widgets: [] }));
+      await say("What is a dashboard?", make({ description: "" }));
     });
 
     it.each(["before", "during"])(

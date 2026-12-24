@@ -2,6 +2,8 @@ import { Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
+import { zFetchItemType } from "@repo/api/domains/search/fetch.tools.schema";
+
 import { AuthorizationService } from "../../../authorization/authorization.service";
 import type { AssistantCaller } from "../../../common/modules/mcp/services/auth/session-authority";
 import { AssistantAccessEnded } from "../../../common/modules/mcp/services/auth/session-authority";
@@ -9,8 +11,8 @@ import { AssistantOperations } from "../../../common/modules/mcp/services/dispat
 import type { AssistantToolName } from "../../../common/modules/mcp/services/dispatch/assistant-operations";
 import { OperationGuidance } from "../../../common/modules/mcp/services/dispatch/operation-guidance";
 import { unwrap } from "../../../common/utils/fp-utils";
-import { linksOf, UNDO } from "../../core/change-rules";
-import type { EditedType, LinkWay } from "../../core/change-rules";
+import { linksOf } from "../../core/change-rules";
+import type { LinkWay } from "../../core/change-rules";
 import { AssistantChangeRepository } from "../../core/repositories/assistant-change.repository";
 import type { NewChange } from "../../core/repositories/assistant-change.repository";
 import { AssistantItemRepository } from "../../core/repositories/assistant-item.repository";
@@ -197,11 +199,11 @@ export class AnswerChanges {
 
     const given = this.seen.at(itemId, input.expectedRevision);
     if (routes.takesRevision(operation)) this.checkRevision(operation, input, given, found);
-    const way = UNDO[operation];
+    const way = routes.undoWay(operation);
     const before = !way
       ? await this.checkCurrent(operation, input)
       : way.kind === "fields"
-        ? await this.valuesBefore(way.type, itemId, input, given)
+        ? await this.valuesBefore(operation, input, found, given)
         : await this.checkLinks(way, itemId, input);
     return { operation, input, itemType, itemId, itemTitle, revisionBefore, before };
   }
@@ -230,21 +232,27 @@ export class AnswerChanges {
 
   /** The values an undo writes back. The model has to have been given each of them whole. */
   private async valuesBefore(
-    type: EditedType,
-    id: string,
+    operation: string,
     input: Fields,
+    { type: itemType, id: itemId }: FoundItem,
     given: Fields | null,
   ): Promise<Fields> {
-    const { edited } = this.services;
-    const names = Object.keys(input).filter((name) => !["id", "expectedRevision"].includes(name));
-    const stored = unwrap(await edited.find(type, id));
-    if (!stored) throw refuse(403, NO_ACCESS);
-    const before = Object.fromEntries(names.map((name) => [name, stored[name] ?? null]));
-    const unseen = unseenFields(names, given, edited.asRead(type, before));
-    if (unseen.length > 0) {
-      throw unread(unseen, "Read the item with fetch, and every part of its content up to there");
+    const { edited, operations, routes } = this.services;
+    const { caller, signal } = this.answer;
+    const names = Object.keys(routes.shownFields(operation, input));
+    const read = routes.currentRead(operation, input);
+    if (read) {
+      const { result } = await operations.call(caller, read.call, signal);
+      const now = read.valuesIn(routes.plainResult(read.call.name, result));
+      const unseen = unseenFields(names, given && read.valuesIn(given), now);
+      if (unseen.length > 0) {
+        const { success: hasParts } = zFetchItemType.safeParse(itemType);
+        const how = hasParts ? ", or with fetch and every part of its content up to there," : "";
+        throw unread(unseen, `Read it with ${read.call.name}${how}`);
+      }
     }
-    if (!unwrap(await edited.isExact(type, id, before))) {
+    const before = unwrap(await edited.find({ itemType, itemId }, names));
+    if (!before) {
       throw refuse(
         409,
         "The current value cannot be put back exactly after an edit here. The researcher can edit it on the item's own page.",

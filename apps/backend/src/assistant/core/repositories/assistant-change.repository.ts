@@ -28,7 +28,7 @@ import { ASSISTANT_CLIENT } from "../../../common/config/agent-requests";
 import { AppError, tryCatch } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
 import type { PositionedEvent } from "../answer-draft";
-import { CHANGE_SECONDS, FIELD_EDITS } from "../change-rules";
+import { CHANGE_SECONDS } from "../change-rules";
 import { holdOpenAccount } from "../hold-open-account";
 import { currentRevision } from "./assistant-item.repository";
 import { AssistantTurnRepository } from "./assistant-turn.repository";
@@ -61,9 +61,10 @@ export interface ChangeSummary extends Omit<StoredChange, "input" | "before"> {
   shortInput: ChangeRow["input"] | null;
 }
 
-/** What an undo did to the item: its new revision, if it has one, or why it did nothing. */
+/** What an undo did to the item, or why it did nothing. */
 export interface PutBack {
   refusal?: NonNullable<AssistantUndo["refusal"]>;
+  /** Its new revision, if the item is again all that it was before the change. */
   revision?: string;
 }
 
@@ -478,9 +479,10 @@ export class AssistantChangeRepository {
         .update(assistantChanges)
         .set({
           state: stateOfWrite,
-          // A saved edit moves the revision by exactly one.
+          // A saved edit moves the revision by exactly one. Only a flow gets any later number.
           revisionAfter: sql`CASE WHEN ${stateOfWrite} = 'done'
-            AND ${inArray(assistantChanges.operation, FIELD_EDITS)}
+            AND ${assistantChanges.input} ? 'expectedRevision'
+            AND ${assistantChanges.before} IS NOT NULL AND ${assistantChanges.itemType} <> 'flow'
             THEN ${assistantChanges.revisionBefore} + 1 END`,
           finishedAt: sql`now()`,
         })

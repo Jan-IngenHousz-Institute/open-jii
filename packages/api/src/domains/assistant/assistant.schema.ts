@@ -371,10 +371,12 @@ export const zAssistantChange = z.object({
   /** When a new private experiment becomes public by itself. */
   publicAt: z.iso.datetime().nullable(),
   /**
-   * `available` only for edits of a protocol, a macro or a workbook and for links between the first
-   * two. For added links also `never` when it is not known which of them this change made.
+   * `available` only for edits of an item with a revision and for links between a protocol and a
+   * macro. `changed_since` when that would take back somebody else's work, and `no_access` also when
+   * the item is gone. `never` also when it is not known what this change made, or when it would open
+   * an experiment to everyone at once.
    */
-  undo: z.enum(["available", "changed_since", "never"]),
+  undo: z.enum(["available", "changed_since", "no_access", "new_item", "never"]),
   createdAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().nullable(),
 });

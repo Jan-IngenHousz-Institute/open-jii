@@ -1,129 +1,181 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
+import { isDeepStrictEqual } from "node:util";
 
-import { zWorkbookCellArray } from "@repo/api/domains/workbook/workbook-cells.schema";
-import { and, eq, protocols, sql, workbooks } from "@repo/database";
-import type { DatabaseInstance, Transaction } from "@repo/database";
+import { and, eq, experiments, getTableColumns, sql } from "@repo/database";
+import type { AnyColumn, DatabaseInstance, DbOrTx, Transaction } from "@repo/database";
 
-import { success, tryCatch } from "../../../common/utils/fp-utils";
+import { tryCatch } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
-import type { UpdateMacroDto } from "../../../macros/core/models/macro.model";
 import { MacroRepository } from "../../../macros/core/repositories/macro.repository";
-import { parseProtocolCode } from "../../../protocols/application/parse-protocol-code";
-import type { UpdateProtocolDto } from "../../../protocols/core/models/protocol.model";
-import { ProtocolRepository } from "../../../protocols/core/repositories/protocol.repository";
-import type { UpdateWorkbookDto } from "../../../workbooks/core/models/workbook.model";
-import { WorkbookRepository } from "../../../workbooks/core/repositories/workbook.repository";
-import type { EditedType } from "../../core/change-rules";
-import { decodeCode } from "../../core/macro-code";
+import type { PutBack, StoredChange } from "../../core/repositories/assistant-change.repository";
+import { editedTable } from "../../core/repositories/assistant-item.repository";
 
 type Values = Record<string, unknown>;
+type Columns = Partial<Record<string, AnyColumn>>;
 
-interface StoredItem {
-  revision: string;
-}
+type EditedItem = Pick<StoredChange, "itemType" | "itemId">;
+type SavedEdit = EditedItem & Pick<StoredChange, "input" | "before" | "revisionAfter">;
 
-/** Stored as JSON, whose numbers can be longer than this process can hold. */
-const JSON_COLUMNS = {
-  protocol: { code: protocols.code },
-  macro: {},
-  workbook: { cells: workbooks.cells, metadata: workbooks.metadata },
-} as const;
+/** What an undo writes, and whether the item is still as the edit left it. */
+type Plan = { refusal: NonNullable<PutBack["refusal"]> } | { values: Values; isLatest: boolean };
 
-/** Reads the items the assistant can edit, and puts back what an edit replaced. */
+/** The input of an edit names the columns, apart from that of a flow. */
+const columnsIn = (itemType: string, values: Values): Values =>
+  itemType === "flow" ? { graph: values } : values;
+const inputIn = (itemType: string, row: Values): Values =>
+  itemType === "flow" ? { ...(row.graph as object) } : row;
+
+/**
+ * Whether a field means the same whatever the others hold. The rest of an item is one piece, such
+ * as the type of a chart and its settings, or a macro and its language.
+ */
+const standsAlone = (itemType: string, name: string) =>
+  itemType === "experiment" || name === "name" || name === "description";
+
+/** Reads what an edit replaces, and puts it back. */
 @Injectable()
 export class EditedItemsService {
-  private readonly logger = new Logger(EditedItemsService.name);
-
   constructor(
     @Inject("DATABASE") private readonly database: DatabaseInstance,
-    private readonly protocols: ProtocolRepository,
     private readonly macros: MacroRepository,
-    private readonly workbooks: WorkbookRepository,
   ) {}
 
-  /** The fields exactly as they are stored. */
-  async find(type: EditedType, id: string): Promise<Result<Values | null>> {
-    const found: Result<StoredItem | null> = await this.repositoryOf(type).find(id);
-    if (found.isFailure()) return found;
-    return success(found.value && { ...found.value });
-  }
-
-  /** The values as every read gives them. */
-  asRead(type: EditedType, stored: Values): Values {
-    if (type === "macro" && typeof stored.code === "string") {
-      return { ...stored, code: decodeCode(stored.code) };
-    }
-    if (type === "protocol" && "code" in stored) {
-      return { ...stored, code: parseProtocolCode(stored.code, this.logger) };
-    }
-    if (type === "workbook" && "cells" in stored) {
-      return { ...stored, cells: zWorkbookCellArray.parse(stored.cells) };
-    }
-    return stored;
-  }
-
   /**
-   * Whether these values can be put back exactly. A number with more digits than this process can
-   * hold was already rounded when it was read, for the model as well. And no column takes a null.
+   * The values of these input fields exactly as they are stored. Null when one cannot be put back
+   * like that: no JSON column takes a null, and a number with more digits than this process can
+   * hold was rounded when it was read, for the model as well.
    */
-  isExact(type: EditedType, id: string, values: Values): Promise<Result<boolean>> {
+  find({ itemType, itemId }: EditedItem, names: string[]): Promise<Result<Values | null>> {
     return tryCatch(async () => {
-      const table = type === "workbook" ? workbooks : protocols;
-      for (const [name, column] of Object.entries(JSON_COLUMNS[type])) {
-        if (!(name in values)) continue;
-        if (values[name] === null) return false;
+      const table = editedTable(itemType);
+      if (!table || !itemType || !itemId) return null;
+      const rows = await this.database.select().from(table).where(eq(table.id, itemId));
+      const row = rows.at(0);
+      if (!row) return null;
+      const stored = inputIn(itemType, row);
+      const found = Object.fromEntries(
+        names.map((name) => {
+          const value = stored[name] ?? null;
+          return [name, value instanceof Date ? value.toISOString() : value];
+        }),
+      );
+
+      const columns: Columns = getTableColumns(table);
+      for (const [name, value] of Object.entries(columnsIn(itemType, found))) {
+        if (columns[name]?.getSQLType() !== "jsonb") continue;
+        if (value === null) return null;
         const same = await this.database
           .select({ id: table.id })
           .from(table)
-          .where(and(eq(table.id, id), sql`${column} = ${JSON.stringify(values[name])}::jsonb`));
-        if (same.length === 0) return false;
+          .where(
+            and(eq(table.id, itemId), sql`${columns[name]} = ${JSON.stringify(value)}::jsonb`),
+          );
+        if (same.length === 0) return null;
       }
-      return true;
+      return found;
     });
   }
 
-  /**
-   * Writes stored values back if the item still has that revision, and gives the new one. Null when
-   * it does not. Call `forget` once the transaction is committed.
-   */
-  async restore(
-    tx: Transaction,
-    { type, id }: { type: EditedType; id: string },
-    values: Values,
-    expectedRevision: string,
-  ): Promise<string | null> {
-    const change = { ...values, expectedRevision };
-    const written: Result<StoredItem[]> = await this.repositoryOf(type).update(id, change, tx);
-    // Thrown, so that the transaction ends.
-    if (written.isFailure()) throw written.error;
-    return written.value.at(0)?.revision ?? null;
+  /** Why an undo of this edit would leave the item as it is now, or null. */
+  refusalOf(edit: SavedEdit): Promise<Result<PutBack["refusal"] | null>> {
+    return tryCatch(async () => {
+      const plan = await this.plan(this.database, edit);
+      return "refusal" in plan ? plan.refusal : null;
+    });
+  }
+
+  /** Writes the old values back. Call `forget` once the transaction is committed. */
+  async putBack(tx: Transaction, edit: SavedEdit): Promise<PutBack> {
+    const plan = await this.plan(tx, edit, { isLocked: true });
+    if ("refusal" in plan) return plan;
+    const { values, isLatest } = plan;
+    const table = editedTable(edit.itemType);
+    let revision = edit.revisionAfter;
+    if (table && edit.itemId && Object.keys(values).length > 0) {
+      const written = await tx
+        .update(table)
+        .set(values)
+        .where(eq(table.id, edit.itemId))
+        .returning({ revision: sql<string>`${table.revision}::text` });
+      revision = written[0].revision;
+    }
+    // After somebody else's edit the item is not what it was before this one.
+    return isLatest && revision ? { revision } : {};
   }
 
   /** Drops the copy of a macro that is kept to run it. */
-  async forget(type: EditedType, id: string): Promise<void> {
-    if (type === "macro") await tryCatch(() => this.macros.invalidateCache(id));
+  async forget({ itemType, itemId }: EditedItem): Promise<void> {
+    if (itemType === "macro" && itemId) {
+      await tryCatch(() => this.macros.invalidateCache(itemId));
+    }
   }
 
-  private repositoryOf(type: EditedType) {
-    switch (type) {
-      case "protocol":
-        return {
-          find: (id: string) => this.protocols.findOne(id),
-          update: (id: string, values: UpdateProtocolDto, tx: Transaction) =>
-            this.protocols.update(id, values, undefined, tx),
-        };
-      case "macro":
-        return {
-          find: (id: string) => this.macros.findById(id),
-          update: (id: string, values: UpdateMacroDto, tx: Transaction) =>
-            this.macros.update(id, values, tx),
-        };
-      case "workbook":
-        return {
-          find: (id: string) => this.workbooks.findById(id),
-          update: (id: string, values: UpdateWorkbookDto, tx: Transaction) =>
-            this.workbooks.update(id, values, tx),
-        };
+  private async plan(
+    database: DbOrTx,
+    { itemType, itemId, input, before, revisionAfter }: SavedEdit,
+    { isLocked = false } = {},
+  ): Promise<Plan> {
+    const table = editedTable(itemType);
+    if (!table || !itemType || !itemId || !before || !revisionAfter) {
+      return { refusal: "cannot_undo" };
     }
+    const columns: Columns = getTableColumns(table);
+    if (isLocked && columns.experimentId) {
+      // First, as for a workbook that is attached. An edit of what is in an experiment updates the
+      // experiment as well, so the other way round the two could wait for each other.
+      const ofItem = sql`(SELECT ${columns.experimentId} FROM ${table} WHERE ${table.id} = ${itemId})`;
+      await database
+        .select({ id: experiments.id })
+        .from(experiments)
+        .where(eq(experiments.id, ofItem))
+        .for("no key update");
+    }
+    const found = database.select().from(table).where(eq(table.id, itemId));
+    const row = (await (isLocked ? found.for("update") : found)).at(0);
+    if (!row) return { refusal: "changed_since" };
+
+    const stored = (values: Values): Values =>
+      Object.fromEntries(
+        Object.entries(columnsIn(itemType, values)).map(([name, value]) => [
+          name,
+          columns[name]?.dataType === "date" && typeof value === "string" ? new Date(value) : value,
+        ]),
+      );
+    const old = stored(before);
+    const sent = stored(input);
+    const isLatest = row.revision === revisionAfter;
+    const differingFrom = (other: Values) =>
+      Object.keys(old).filter((name) => !isDeepStrictEqual(old[name], other[name]));
+
+    const edited = differingFrom(sent);
+    const isUntouched = edited.every(
+      (name) => standsAlone(itemType, name) && isDeepStrictEqual(row[name], sent[name]),
+    );
+    if (!isLatest && !isUntouched) return { refusal: "changed_since" };
+
+    const names = isLatest ? differingFrom(row) : edited;
+    const values = Object.fromEntries(names.map((name) => [name, old[name]]));
+    const refusal = await this.forbidden(database, itemType, row, values);
+    return refusal ? { refusal } : { values, isLatest };
+  }
+
+  /** What the platform refuses for an experiment and everything in it, an undo refuses as well. */
+  private async forbidden(
+    database: DbOrTx,
+    itemType: string,
+    row: Values,
+    values: Values,
+  ): Promise<NonNullable<PutBack["refusal"]> | null> {
+    const experimentId = itemType === "experiment" ? row.id : row.experimentId;
+    if (typeof experimentId !== "string") return null;
+    const [{ status, visibility }] = await database
+      .select({ status: experiments.status, visibility: experiments.visibility })
+      .from(experiments)
+      .where(eq(experiments.id, experimentId));
+    if (status === "archived" && !("status" in values)) return "changed_since";
+    if (!(values.embargoUntil instanceof Date)) return null;
+    if (visibility === "public") return "changed_since";
+    // It would open the experiment to everyone at once.
+    return values.embargoUntil <= new Date() ? "cannot_undo" : null;
   }
 }

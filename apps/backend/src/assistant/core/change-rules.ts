@@ -2,35 +2,25 @@ import { z } from "zod";
 
 import type { ResourceType } from "@repo/database";
 
-/** Items with a revision that goes up with every edit, whose edits can be undone exactly. */
-export type EditedType = "protocol" | "macro" | "workbook";
-
 export interface ChangedItem {
   type: ResourceType;
   id: string;
 }
 
-export type UndoWay =
-  /** Writes the old values of the fields back. */
-  | { kind: "fields"; type: EditedType }
-  /** Removes the links it added, or adds the one it removed. `others` is the input field. */
-  | { kind: "add_links" | "remove_link"; type: "protocol" | "macro"; others: string };
+/** An undo removes the links it added, or adds the one it removed. `others` is the input field. */
+export interface LinkWay {
+  kind: "add_links" | "remove_link";
+  type: "protocol" | "macro";
+  others: string;
+}
 
-export type LinkWay = Exclude<UndoWay, { kind: "fields" }>;
-
-/** Everything that can be undone. */
-export const UNDO: Readonly<Partial<Record<string, UndoWay>>> = {
-  "protocols.updateProtocol": { kind: "fields", type: "protocol" },
-  "macros.updateMacro": { kind: "fields", type: "macro" },
-  "workbooks.updateWorkbook": { kind: "fields", type: "workbook" },
+/** The changes of links that can be undone, which the contract does not say. */
+export const LINKS: Readonly<Partial<Record<string, LinkWay>>> = {
   "protocols.addCompatibleMacros": { kind: "add_links", type: "protocol", others: "macroIds" },
   "macros.addCompatibleProtocols": { kind: "add_links", type: "macro", others: "protocolIds" },
   "protocols.removeCompatibleMacro": { kind: "remove_link", type: "protocol", others: "macroId" },
   "macros.removeCompatibleProtocol": { kind: "remove_link", type: "macro", others: "protocolId" },
 };
-
-/** The edits that raise the revision of their item by one. */
-export const FIELD_EDITS = Object.keys(UNDO).filter((name) => UNDO[name]?.kind === "fields");
 
 /** How to read what an edit replaces. */
 export interface CurrentRead {

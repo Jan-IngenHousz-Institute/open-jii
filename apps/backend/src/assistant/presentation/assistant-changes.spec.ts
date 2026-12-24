@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
+import { contract } from "@repo/api/contract";
 import type {
   AssistantAnswer,
   AssistantChange,
@@ -40,6 +41,7 @@ import { AnalyticsAdapter } from "../../common/modules/analytics/analytics.adapt
 import { OperationCatalogue } from "../../common/modules/mcp/services/catalogue/operation-catalogue";
 import { InternalOperationDispatch } from "../../common/modules/mcp/services/dispatch/internal-operation-dispatch";
 import { AppError, assertSuccess, failure } from "../../common/utils/fp-utils";
+import { FlowRepository } from "../../experiments/core/repositories/flow.repository";
 import { UpdateProtocolUseCase } from "../../protocols/application/use-cases/update-protocol/update-protocol";
 import { ProtocolRepository } from "../../protocols/core/repositories/protocol.repository";
 import { AnswerClient } from "../../test/assistant/answer-client";
@@ -52,7 +54,7 @@ import { AgentWriteRepository } from "../../users/core/repositories/agent-write.
 import { ChangeRoutesService } from "../application/services/change-routes.service";
 import { ChangeSenderService } from "../application/services/change-sender.service";
 import { GetChangeUseCase } from "../application/use-cases/get-change/get-change";
-import { OTHER_READS, UNDO } from "../core/change-rules";
+import { LINKS, OTHER_READS } from "../core/change-rules";
 import { AssistantChangeRepository } from "../core/repositories/assistant-change.repository";
 import type { NewChange } from "../core/repositories/assistant-change.repository";
 import { currentRevision } from "../core/repositories/assistant-item.repository";
@@ -404,6 +406,26 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
       },
     );
 
+    it.each([
+      ["without a list and then with an empty one", {}, { widgets: [] }],
+      ["with an empty list and then without it", { widgets: [] }, {}],
+    ])("takes a new item asked for %s as the same change", async (_, before, after) => {
+      const { id } = await trial();
+      const input = { id, name: "Plots" };
+      const card = await proposal(DASHBOARD, { ...input, ...before });
+      const again = await answered(
+        (call) => change(call, DASHBOARD, { ...input, ...after }),
+        card.threadId,
+      );
+      expect(again.results).toMatchObject([{ result: { change: "waiting" } }]);
+      expect(await storedChanges()).toHaveLength(1);
+
+      await one.allowChanges(true).expect(200);
+      await answered((call) => change(call, DASHBOARD, { ...input, ...after }), card.threadId);
+      await one.apply(card.threadId, card.id, card.digest).expect(409);
+      expect(await db().select().from(experimentDashboards)).toMatchObject([{ widgets: [] }]);
+    });
+
     it("sends a change that waited not again while nobody knows whether it was saved", async () => {
       const { id } = await trial();
       const input = { id, name: "Plots" };
@@ -726,7 +748,7 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
       expect(others).toEqual([]);
       expect(await storedWrites()).toMatchObject([{ outcome: "succeeded" }]);
       expect(await view(threadId, id)).toMatchObject({
-        ...{ state: "done", undo: "never", expiresAt: null },
+        ...{ state: "done", undo: "new_item", expiresAt: null },
         // The card says what the platform fills in.
         fields: expect.arrayContaining([{ name: "visibility", after: "public" }]) as unknown,
         item: {
@@ -963,10 +985,10 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
       const undos = () => Promise.all(made.map(async ({ id }) => (await view(threadId, id)).undo));
       expect(await undos()).toEqual(["available", "available"]);
       await first.removeResourceGrant(grant.id);
-      expect(await undos()).toEqual(["never", "never"]);
+      expect(await undos()).toEqual(["no_access", "no_access"]);
       await db().update(protocols).set({ description: "Edited" });
       await db().delete(protocolMacros);
-      expect(await undos()).toEqual(["never", "never"]);
+      expect(await undos()).toEqual(["no_access", "no_access"]);
     });
 
     it("cannot come from the model or from what it reads", async () => {
@@ -1009,7 +1031,7 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
         change(call, update, { id, description: "No revision" });
       }, threadId);
       for (const result of [results[0], results[1], results[3], results[4]]) {
-        expect(result.error).toContain("Read the item with fetch first, in this answer");
+        expect(result.error).toContain("Read it with protocols.getProtocol first, in this answer");
       }
       expect(answer.filter(({ type }) => type === "change")).toEqual([]);
       expect(await storedChanges()).toEqual([]);
@@ -1039,8 +1061,10 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
       const { results, threadId } = await answered((call) => {
         call.use("fetch", { type: "protocol", id: protocol.id });
         call.meanwhile(() =>
-          vi.spyOn(dispatch, "execute").mockImplementationOnce(async (...args) => {
-            await first.module.get(ProtocolRepository).update(protocol.id, { name: "Theirs" });
+          vi.spyOn(dispatch, "execute").mockImplementation(async (...args) => {
+            if (args[3] === "write") {
+              await first.module.get(ProtocolRepository).update(protocol.id, { name: "Theirs" });
+            }
             return execute(...args);
           }),
         );
@@ -1179,11 +1203,13 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
     it("is not sent again while nobody knows whether it was saved", async () => {
       const { id, revision } = await myProtocol();
       const dispatch = first.module.get(InternalOperationDispatch);
+      const execute = dispatch.execute.bind(dispatch) as typeof dispatch.execute;
       const { results } = await answered((call) => {
         call.use("fetch", { type: "protocol", id });
         call.meanwhile(() =>
-          vi.spyOn(dispatch, "execute").mockImplementationOnce((_, __, caller) => {
-            caller.onSend?.();
+          vi.spyOn(dispatch, "execute").mockImplementation((...args) => {
+            if (args[3] === "read") return execute(...args);
+            args[2].onSend?.();
             return Promise.reject(new Error("The connection broke"));
           }),
         );
@@ -1347,7 +1373,7 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
     });
   });
 
-  describe("an edit that cannot be undone", () => {
+  describe("an edit of an experiment, of what is in it, or of a device group", () => {
     const sheet = (rows: object[]) => ({
       ...{ name: "Plots", columns: [{ id: "plot", name: "plot", type: "string" }], rows },
       ...{ identifierColumnId: "plot", experimentQuestionId: "question" },
@@ -1496,7 +1522,221 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
       expect(fields.some(({ before, after }) => !isDeepStrictEqual(before, after))).toBe(true);
 
       const applied = await one.apply(threadId, stored.id, stored.inputDigest).expect(200);
-      expect(applied.body).toMatchObject({ state: "done", undo: "never" });
+      expect(applied.body).toMatchObject({
+        ...{ state: "done", undo: expectedRevision ? "available" : "never" },
+      });
+    });
+
+    const undone = async (threadId: string, changeId: string) => {
+      const { undo } = await view(threadId, changeId);
+      const { refusal } = (await one.undo(threadId, changeId).expect(200)).body as AssistantUndo;
+      return { undo, refusal };
+    };
+    const tables = {
+      "experiments.updateExperiment": experiments,
+      "experiments.updateExperimentDashboard": experimentDashboards,
+      "experiments.updateExperimentVisualization": experimentVisualizations,
+      "experiments.updateFlow": flows,
+    } as const;
+    type Edited = keyof typeof tables;
+    const rowOf = async (operation: Edited) => (await db().select().from(tables[operation]))[0];
+
+    /** Makes the edit without asking, each part of `values` in a change of its own. */
+    async function edited(operation: Edited, ...values: Input[]) {
+      const { read, ids, revision } = await edits[operation]();
+      const before = await rowOf(operation);
+      const { threadId, turnId, results } = await answered((call) => {
+        call.use("call_operation", { name: read, input: ids });
+        values.forEach((some, index) =>
+          change(call, operation, {
+            ...{ ...ids, ...some },
+            expectedRevision: String(Number(revision) + index),
+          }),
+        );
+      });
+      expect(results.slice(1)).toMatchObject(values.map(() => ({ result: { change: "saved" } })));
+      const made = (await storedChanges()).map((one) => one.id);
+      return { threadId, turnId, before, made };
+    }
+
+    it.each(Object.keys(tables) as Edited[])("can be undone exactly: %s", async (operation) => {
+      const { ids, values, read, revision: expectedRevision } = await edits[operation]();
+      const before = await rowOf(operation);
+      const { threadId, results } = await answered((call) => {
+        call.use("call_operation", { name: read, input: ids });
+        change(call, operation, { ...ids, ...values, expectedRevision });
+      });
+      expect(results[1]).toMatchObject({ result: { change: "saved" } });
+      const after = await rowOf(operation);
+      expect(after).not.toMatchObject({ ...before, revision: after.revision });
+
+      const [{ id: changeId }] = await storedChanges();
+      expect(await undone(threadId, changeId)).toEqual({ undo: "available", refusal: null });
+      const { revision, ...now } = await rowOf(operation);
+      expect({ ...now, revision: before.revision, updatedAt: before.updatedAt }).toEqual(before);
+      expect(Number(revision)).toBeGreaterThan(Number(after.revision));
+    });
+
+    it("is not undone once somebody edited the same field, whatever else they did", async () => {
+      const operation = "experiments.updateExperiment";
+      const { threadId, made } = await edited(operation, { description: "New", name: "New" });
+      await db().update(experiments).set({ description: "Theirs" });
+      expect(await undone(threadId, made[0])).toEqual({
+        ...{ undo: "changed_since", refusal: "changed_since" },
+      });
+      expect(await rowOf(operation)).toMatchObject({ name: "New", description: "Theirs" });
+    });
+
+    it.each([
+      ["experiments.updateExperiment", { name: "Theirs", status: "stale" }],
+      ["experiments.updateExperimentDashboard", { name: "Theirs", layout: { columns: 3 } }],
+    ] as const)("gives only its own fields back after an edit of others: %s", async (...args) => {
+      const [operation, theirs] = args;
+      const { threadId, made, before } = await edited(operation, { description: "New" });
+      await db().update(tables[operation]).set(theirs);
+      expect(await undone(threadId, made[0])).toEqual({ undo: "available", refusal: null });
+      const { description } = before as { description: string | null };
+      expect(await rowOf(operation)).toMatchObject({ ...theirs, description });
+    });
+
+    it("takes no part of a chart back alone when it needs the others", async () => {
+      const operation = "experiments.updateExperimentVisualization";
+      const { values } = await edits[operation]();
+      await db().delete(experimentVisualizations);
+      const { threadId, made } = await edited(operation, values);
+      await db().update(experimentVisualizations).set({ description: "Theirs" });
+      expect(await undone(threadId, made[0])).toEqual({
+        ...{ undo: "changed_since", refusal: "changed_since" },
+      });
+      expect(await rowOf(operation)).toMatchObject({ name: "New", chartType: "bar" });
+    });
+
+    it("does not take an earlier edit back over somebody else's", async () => {
+      const operation = "experiments.updateExperimentDashboard";
+      const layout = { columns: 6, rowHeight: 80, gap: 16 };
+      const { threadId, turnId } = await edited(operation, { layout }, { name: "New" });
+      const theirs = { columns: 4, rowHeight: 80, gap: 16 };
+      await db().update(experimentDashboards).set({ layout: theirs });
+      // The name goes back. That must not make the layout look like the assistant's own.
+      expect((await refusals(threadId, turnId)).map(([, refusal]) => refusal)).toEqual([
+        ...[null, "changed_since"],
+      ]);
+      expect(await rowOf(operation)).toMatchObject({ name: "Old", layout: theirs });
+    });
+
+    it.each(["New", "Old"])("goes back step by step, with the name %s last", async (last) => {
+      const operation = "experiments.updateExperimentDashboard";
+      const layout = { columns: 6, rowHeight: 80, gap: 16 };
+      const { threadId, turnId, before } = await edited(operation, { layout }, { name: last });
+      expect((await refusals(threadId, turnId)).map(([, refusal]) => refusal)).toEqual([
+        ...[null, null],
+      ]);
+      const { name, layout: old } = before as typeof experimentDashboards.$inferSelect;
+      expect(await rowOf(operation)).toMatchObject({ name, layout: old });
+    });
+
+    it.each([
+      ["experiments.updateExperiment", { description: "New" }],
+      ["experiments.updateExperimentDashboard", { name: "New" }],
+      ["experiments.updateFlow", null],
+    ] as const)("is not undone in an archived experiment: %s", async (operation, some) => {
+      const values = some ?? { ...first.sampleFlowGraph({ includeInstruction: true }) };
+      const { threadId, made } = await edited(operation, values);
+      await db().update(experiments).set({ status: "archived" });
+      const now = await rowOf(operation);
+      expect(await undone(threadId, made[0])).toEqual({
+        ...{ undo: "changed_since", refusal: "changed_since" },
+      });
+      expect(await rowOf(operation)).toEqual(now);
+    });
+
+    const DAY = 24 * 60 * 60 * 1000;
+    const inDays = (days: number) => new Date(Date.now() + days * DAY);
+    it.each([
+      ["comes back while the experiment is private", 5, {}, { undo: "available", refusal: null }],
+      ["stays when it has passed", -1, {}, { undo: "never", refusal: "cannot_undo" }],
+      [
+        ...["stays when the experiment is public by now", 5],
+        ...[{ visibility: "public" }, { undo: "changed_since", refusal: "changed_since" }],
+      ],
+    ] as [string, number, object, object][])(
+      "the old end of an embargo %s",
+      async (_, days, since, expected) => {
+        const old = inDays(days);
+        await db().update(experiments).set({ embargoUntil: old });
+        const [{ revision }] = await db().select().from(experiments);
+        edits["experiments.updateExperiment"] = () =>
+          Promise.resolve({
+            ...{ read: "experiments.getExperiment", ids: { id }, values: {} },
+            revision,
+          });
+        // Without parts of a second, so another text than the one it is read as.
+        const chosen = inDays(30).toISOString().replace(/\.\d+/, "");
+        const { threadId, made } = await edited("experiments.updateExperiment", {
+          embargoUntil: chosen,
+        });
+        // Somebody else edits another field as well.
+        await db()
+          .update(experiments)
+          .set({ description: "Theirs", ...since });
+        expect(await undone(threadId, made[0])).toEqual(expected);
+        const [{ embargoUntil }] = await db().select().from(experiments);
+        expect(embargoUntil).toEqual(days > 0 && !("visibility" in since) ? old : new Date(chosen));
+      },
+    );
+
+    it.each([
+      ["experiments.updateExperiment", { undo: "available", refusal: null }],
+      ["experiments.updateFlow", { undo: "never", refusal: "cannot_undo" }],
+    ] as const)("whose end was only settled later: %s", async (operation, expected) => {
+      const { ids, values, read, revision: expectedRevision } = await edits[operation]();
+      const changes = first.module.get(AssistantChangeRepository);
+      vi.spyOn(changes, "finish").mockResolvedValueOnce(failure(AppError.internal("Gone")));
+      const { threadId } = await answered((call) => {
+        call.use("call_operation", { name: read, input: ids });
+        change(call, operation, { ...ids, ...values, expectedRevision });
+      });
+      await longAgo();
+      const [{ id: changeId }] = await storedChanges();
+      expect((await view(threadId, changeId)).state).toBe("done");
+      expect(await undone(threadId, changeId)).toEqual(expected);
+    });
+
+    it("is never undone over an edit that arrives at the same moment", async () => {
+      for (let round = 0; round < 5; round++) {
+        await db()
+          .update(experiments)
+          .set({ description: `Round ${round}` });
+        const [{ revision: expectedRevision }] = await db().select().from(experiments);
+        const { threadId, turnId } = await answered((call) => {
+          call.use("call_operation", { name: "experiments.getExperiment", input: { id } });
+          change(call, "experiments.updateExperiment", {
+            ...{ id, expectedRevision, description: `New ${round}` },
+          });
+        });
+        await Promise.all([
+          one.undoTurn(threadId, turnId).expect(200),
+          db().update(experiments).set({ description: "Theirs" }).execute(),
+        ]);
+        expect(await rowOf("experiments.updateExperiment")).toMatchObject({
+          description: "Theirs",
+        });
+      }
+    });
+
+    it("needs access to the experiment to be undone", async () => {
+      const operation = "experiments.updateExperimentDashboard";
+      const { threadId, made } = await edited(operation, { name: "New" });
+      await db().update(experiments).set({ createdBy: otherId, organizationId: null });
+      await db().execute(sql`DELETE FROM resource_grants WHERE grantee_id = ${userId}`);
+      expect(await undone(threadId, made[0])).toEqual({ undo: "no_access", refusal: "no_access" });
+      expect(await rowOf(operation)).toMatchObject({ name: "New" });
+    });
+
+    it("says when the old name of the experiment was taken meanwhile", async () => {
+      const { threadId, made } = await edited("experiments.updateExperiment", { name: "New" });
+      await trial("Shade trial");
+      expect((await undone(threadId, made[0])).refusal).toBe("name_taken");
     });
 
     it("is refused when somebody else changed it after it was read", async () => {
@@ -1700,6 +1940,44 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
   });
 
   describe("undo", () => {
+    it("of a flow waits for a workbook that is being attached, and does not block it", async () => {
+      const { id } = await trial();
+      const workbook = await myWorkbook({ cells: [markdown("a", "First")] });
+      const graph = first.sampleFlowGraph({});
+      const [flow] = await db().insert(flows).values({ experimentId: id, graph }).returning();
+      const { threadId } = await answered((call) => {
+        call.use("call_operation", { name: "experiments.getFlow", input: { id } });
+        change(call, "experiments.updateFlow", {
+          ...{ id, ...first.sampleFlowGraph({ includeInstruction: true }) },
+          expectedRevision: flow.revision,
+        });
+      });
+      const [{ id: changeId, state }] = await storedChanges();
+      expect(state).toBe("done");
+      // Only then does an edit of the flow update the experiment too.
+      const longAgo = new Date(Date.now() - 3_600_000);
+      await db().update(experiments).set({ updatedAt: longAgo }).where(eq(experiments.id, id));
+
+      const flowsOfFirst = first.module.get(FlowRepository);
+      const upsert = flowsOfFirst.upsert.bind(flowsOfFirst) as typeof flowsOfFirst.upsert;
+      let undone: Promise<{ status: number; body: unknown }> | undefined;
+      vi.spyOn(flowsOfFirst, "upsert").mockImplementationOnce(async (...args) => {
+        undone = two.undo(threadId, changeId).then();
+        await waitForLocks(1);
+        return upsert(...args);
+      });
+      const attach = first.resolveOrpcPath(contract.experiments.attachWorkbook, { id });
+      await first.post(attach).withAuth(userId).send({ workbookId: workbook.id }).expect(200);
+
+      const answer = await undone;
+      expect(answer?.status).toBe(200);
+      expect(answer?.body).toMatchObject({ refusal: "changed_since", change: { state: "done" } });
+      const [now] = await db().select().from(flows);
+      expect(now.graph).not.toEqual(graph);
+      const [attached] = await db().select().from(experiments).where(eq(experiments.id, id));
+      expect(attached.workbookId).toBe(workbook.id);
+    });
+
     it("overwrites no later edit that brought back an old value by chance", async () => {
       const { id, revision, description } = await myProtocol({ description: "Old" });
       const { threadId, turnId } = await answered((call) => {
@@ -1790,7 +2068,7 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
         for (const item of [a, b, c]) edit(call, "protocol", item, { description: "New" });
         change(call, "workbooks.createWorkbook", { name: "Made", visibility: "private" });
       });
-      const theirs = { code: [{ theirs: true }] };
+      const theirs = { description: "Theirs", code: [{ theirs: true }] };
       assertSuccess(await first.module.get(ProtocolRepository).update(b.id, theirs));
 
       const [, changed] = await storedChanges();
@@ -1801,7 +2079,7 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
         ["B", "changed_since"],
         ["A", null],
       ]);
-      expect(await protocolNow(b.id)).toMatchObject({ ...theirs, description: "New" });
+      expect(await protocolNow(b.id)).toMatchObject(theirs);
       for (const { id, description } of [a, c]) {
         expect((await protocolNow(id)).description).toBe(description);
       }
@@ -2375,7 +2653,7 @@ describe.runIf(agentWritesEnabled)("changes the assistant makes", () => {
         "protocols.createProtocol": "protocol",
         "workbooks.createWorkbook": "workbook",
       });
-      expect(changes).toEqual(expect.arrayContaining(Object.keys({ ...UNDO, ...OTHER_READS })));
+      expect(changes).toEqual(expect.arrayContaining(Object.keys({ ...LINKS, ...OTHER_READS })));
       for (const name of changes) expect(routes.describe(name)).toMatch(/^[A-Z][A-Za-z ]+$/);
     });
 
