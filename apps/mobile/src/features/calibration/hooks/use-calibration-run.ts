@@ -13,6 +13,7 @@ import type {
 } from "~/features/calibration/domain/calibration-session";
 import { writeReportOf } from "~/features/calibration/domain/write-report";
 import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
+import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
 import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
 import type { DeviceCommandExecutor } from "~/features/connection/services/device-command-executor";
 import { getConnectedDevices } from "~/features/connection/services/device-connection-manager/device-queries";
@@ -110,6 +111,8 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
   const queryClient = useQueryClient();
   const session = useCalibrationSessionStore();
   const [sessionId] = useState(() => uuidv4());
+  const holdSensor = useSensorWriteStore((s) => s.hold);
+  const releaseSensor = useSensorWriteStore((s) => s.release);
   const capture = useCalibrationCapture(version.captureProcedure, device, executor);
 
   const { open, close } = session;
@@ -306,6 +309,15 @@ export function useCalibrationRun(target: CalibrationRunTarget) {
     }
 
     if (!isOngoing()) return;
+    holdSensor(sensor.id);
+    try {
+      await writeOver(driver, calibration);
+    } finally {
+      releaseSensor(sensor.id);
+    }
+  }
+
+  async function writeOver(driver: IDeviceDriver, calibration: DeviceCalibration) {
     const writeId = uuidv4();
     session.writeStarted(sessionId, writeId, reportedSerial);
 

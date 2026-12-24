@@ -16,6 +16,8 @@ export type CalibrateGate =
   | { kind: "ambiguous" }
   | { kind: "checkingAccess" }
   | { kind: "noEditAccess" }
+  /** An earlier write is still running on this sensor, whether or not its screen is still open. */
+  | { kind: "beingWritten" }
   /** Another run holds the one session, and starting over it would drop what that run waits for. */
   | { kind: "runOpen" }
   | { kind: "open"; device: IotDevice };
@@ -33,6 +35,8 @@ export interface CalibrateGateInput {
    * is switched on for it; unknown until one has.
    */
   isCalibrationOn: boolean | undefined;
+  /** Whether a write to this sensor has not settled yet. */
+  isBeingWritten: boolean;
   /** Whether a run is on screen, under the Devices sheet it reconnects its sensor from. */
   isRunOpen: boolean;
 }
@@ -48,6 +52,7 @@ export function calibrateGate({
   calibratesOverTransport,
   canManage,
   isCalibrationOn,
+  isBeingWritten,
   isRunOpen,
 }: CalibrateGateInput): CalibrateGate {
   if (!isSensor || isCalibrationOn === false) {
@@ -75,6 +80,9 @@ export function calibrateGate({
   }
   if (!canManage) {
     return { kind: "noEditAccess" };
+  }
+  if (isBeingWritten) {
+    return { kind: "beingWritten" };
   }
   return isRunOpen ? { kind: "runOpen" } : { kind: "open", device: sensor };
 }

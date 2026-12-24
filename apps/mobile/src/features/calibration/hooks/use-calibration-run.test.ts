@@ -8,6 +8,7 @@ import {
   isSessionComplete,
 } from "~/features/calibration/domain/calibration-session";
 import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
+import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
 import type { DeviceCommandExecutor } from "~/features/connection/services/device-command-executor";
 import { deferred } from "~/shared/testing/deferred";
 import type { Device } from "~/shared/types/device";
@@ -232,6 +233,10 @@ function refusedWith(code: string, details: Record<string, unknown>) {
   return Object.assign(error, { status: 409 });
 }
 
+function isHeld() {
+  return useSensorWriteStore.getState().writing.has(SENSOR.id);
+}
+
 function sessionNow() {
   return useCalibrationSessionStore.getState();
 }
@@ -244,6 +249,7 @@ async function approvedSession(view: ReturnType<typeof renderRun>) {
 beforeEach(() => {
   vi.clearAllMocks();
   useCalibrationSessionStore.setState(INITIAL_SESSION);
+  useSensorWriteStore.setState({ writing: new Set() });
   queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
 
   mocks.capture.mockResolvedValue({ kind: "captured", payload: PAYLOAD, skipped: [] });
@@ -716,9 +722,12 @@ describe("useCalibrationRun", () => {
         targetWith({ version: WITH_CHECK }),
       );
       const later = sessionNow();
+      expect(isHeld()).toBe(true);
 
       writing.resolve({ par: VERIFIED });
       await act(() => written);
+
+      expect(isHeld()).toBe(false);
 
       expect(mocks.reportWrite).toHaveBeenCalledTimes(1);
       expect(mocks.verify).not.toHaveBeenCalled();
@@ -734,6 +743,8 @@ describe("useCalibrationRun", () => {
 
       cut.resolve("Driver not initialized");
       await act(() => written);
+
+      expect(isHeld()).toBe(false);
 
       expect(sessionNow()).toEqual(later);
     });

@@ -46,6 +46,7 @@ function gate(patch: Partial<CalibrateGateInput> = {}) {
     calibratesOverTransport: true,
     canManage: true,
     isCalibrationOn: true,
+    isBeingWritten: false,
     isRunOpen: false,
     ...patch,
   });
@@ -108,6 +109,12 @@ describe("calibrateGate", () => {
     expect(gate({ isRunOpen: true })).toEqual({ kind: "runOpen" });
     expect(gate({ isRunOpen: true, canManage: false })).toEqual({ kind: "noEditAccess" });
     expect(gate({ isRunOpen: true, registration: mayBe(null) })).toEqual({ kind: "hidden" });
+  });
+
+  it("holds a sensor that is still being written, whether or not a run is open", () => {
+    expect(gate({ isBeingWritten: true })).toEqual({ kind: "beingWritten" });
+    expect(gate({ isBeingWritten: true, isRunOpen: true })).toEqual({ kind: "beingWritten" });
+    expect(gate({ isBeingWritten: true, canManage: false })).toEqual({ kind: "noEditAccess" });
   });
 
   it("offers nothing until the operator has said which device a sensor is", () => {

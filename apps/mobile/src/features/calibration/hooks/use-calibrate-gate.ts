@@ -4,6 +4,7 @@ import type { CalibrateGate } from "~/features/calibration/domain/calibrate-gate
 import { calibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
 import { isRunOpen } from "~/features/calibration/domain/calibration-session";
 import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
+import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
 import {
   deviceOfSensor,
   isRegisterableSensor,
@@ -55,6 +56,11 @@ export function useCalibrateGate(
     }),
   );
 
+  const isAnyRunOpen = useCalibrationSessionStore(isRunOpen);
+  const isBeingWritten = useSensorWriteStore(
+    (s) => registeredId !== undefined && s.writing.has(registeredId),
+  );
+
   return calibrateGate({
     isSensor: family !== undefined,
     registration,
@@ -62,6 +68,7 @@ export function useCalibrateGate(
     calibratesOverTransport: calibratesOver(device),
     canManage: detail.data?.capabilities.canManage,
     isCalibrationOn,
-    isRunOpen: useCalibrationSessionStore(isRunOpen),
+    isBeingWritten,
+    isRunOpen: isAnyRunOpen,
   });
 }

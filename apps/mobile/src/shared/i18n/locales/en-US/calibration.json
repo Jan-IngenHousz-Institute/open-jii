@@ -5,6 +5,7 @@
     "simulated": "This device is simulated. Only a real sensor can be calibrated.",
     "ambiguous": "Over the cable this MultispeQ reports only part of its address, which fits more than one registered MultispeQ. Connect it over Bluetooth to calibrate it.",
     "noEditAccess": "Calibrating this sensor needs Can edit on it. Ask whoever registered it, or an owner or admin of its organization, to give it to you.",
+    "beingWritten": "A calibration is still being written to this sensor. You can calibrate it again once that has ended.",
     "runOpen": "A calibration is still open. Close this sheet to go on with it, or close the calibration before you start another."
   },
   "sheet": {

@@ -5,6 +5,7 @@ import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { INITIAL_SESSION } from "~/features/calibration/domain/calibration-session";
 import { useCalibrationSessionStore } from "~/features/calibration/stores/use-calibration-session-store";
+import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
 import type { SensorRegistration } from "~/features/connection/domain/sensor-registration";
 import type { Device } from "~/shared/types/device";
 
@@ -112,6 +113,7 @@ beforeEach(() => {
   mocks.probe.mockResolvedValue([]);
   mocks.online.current = true;
   useCalibrationSessionStore.setState(INITIAL_SESSION);
+  useSensorWriteStore.setState({ writing: new Set() });
 });
 
 describe("useCalibrateGate", () => {
@@ -155,6 +157,20 @@ describe("useCalibrateGate", () => {
     expect(useCalibrationSessionStore.getState()).toEqual(waiting);
 
     act(() => close("run-1"));
+
+    expect(result.current).toEqual({ kind: "open", device: SENSOR });
+  });
+
+  it("holds only the sensor that is being written, until that write settles", async () => {
+    mocks.detail.mockResolvedValue(detailWith(true));
+    const { hold, release } = useSensorWriteStore.getState();
+    hold(SENSOR.id);
+    hold("another-sensor");
+    const { result } = renderGate();
+
+    await waitFor(() => expect(result.current).toEqual({ kind: "beingWritten" }));
+
+    act(() => release(SENSOR.id));
 
     expect(result.current).toEqual({ kind: "open", device: SENSOR });
   });

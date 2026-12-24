@@ -41,6 +41,7 @@ export function SensorCalibrationAction({ device, identity, title }: SensorCalib
       case "simulated":
       case "ambiguous":
       case "noEditAccess":
+      case "beingWritten":
       case "runOpen":
         return (
           <Text className="text-muted-body mt-2.5 text-[12px]">{t(`action.${gate.kind}`)}</Text>
