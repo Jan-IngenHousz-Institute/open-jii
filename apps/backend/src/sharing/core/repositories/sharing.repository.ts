@@ -1006,9 +1006,9 @@ export class SharingRepository {
 
   /**
    * Take a device out of the old organization's experiments and groups, and drop what its
-   * members hold on it as people: their user grants, and its place in the groups of their
-   * personal workspaces. A member of both organizations keeps whatever their role in the
-   * destination gives. A group of the destination keeps the device it now owns.
+   * members hold on it as people: their user grants, and its place in the experiments and
+   * groups of their personal workspaces. A member of both organizations keeps whatever their
+   * role in the destination gives. What the destination owns keeps the device it now owns too.
    */
   private async detachDeviceFromOrganization(
     tx: DbOrTx,
@@ -1021,6 +1021,25 @@ export class SharingRepository {
       .from(organizationMembers)
       .where(eq(organizationMembers.organizationId, organizationId));
 
+    const organizationsOfOldMembers = tx
+      .select({ id: organizationMembers.organizationId })
+      .from(organizationMembers)
+      .where(inArray(organizationMembers.userId, oldMembers));
+
+    const organizationsLeft = tx
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(
+        or(
+          eq(organizations.id, organizationId),
+          and(
+            isPersonalOrgSql(),
+            ne(organizations.id, targetOrganizationId),
+            inArray(organizations.id, organizationsOfOldMembers),
+          ),
+        ),
+      );
+
     const bindings = await tx
       .delete(experimentDevices)
       .where(
@@ -1031,7 +1050,7 @@ export class SharingRepository {
             tx
               .select({ id: experiments.id })
               .from(experiments)
-              .where(eq(experiments.organizationId, organizationId)),
+              .where(inArray(experiments.organizationId, organizationsLeft)),
           ),
         ),
       )
@@ -1047,28 +1066,7 @@ export class SharingRepository {
             tx
               .select({ id: deviceGroups.id })
               .from(deviceGroups)
-              .where(
-                or(
-                  eq(deviceGroups.organizationId, organizationId),
-                  inArray(
-                    deviceGroups.organizationId,
-                    tx
-                      .select({ id: organizations.id })
-                      .from(organizations)
-                      .innerJoin(
-                        organizationMembers,
-                        eq(organizationMembers.organizationId, organizations.id),
-                      )
-                      .where(
-                        and(
-                          isPersonalOrgSql(),
-                          ne(organizations.id, targetOrganizationId),
-                          inArray(organizationMembers.userId, oldMembers),
-                        ),
-                      ),
-                  ),
-                ),
-              ),
+              .where(inArray(deviceGroups.organizationId, organizationsLeft)),
           ),
         ),
       )
