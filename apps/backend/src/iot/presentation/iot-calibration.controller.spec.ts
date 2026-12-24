@@ -551,6 +551,52 @@ describe("IotCalibrationController", () => {
         expect(await pick({ firmwareUnreported: "false" })).toMatchObject({ version: 2 });
       });
 
+      it("lists each calibration with the version the unit's firmware runs, and no script or procedure (200)", async () => {
+        const definitionId = await createTwoVersions();
+
+        const listFor = async (query: object) => {
+          const response: SuperTestResponse<CalibrationDefinitionSummary[]> = await testApp
+            .get(testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitions))
+            .query({ family: "minipar", released: "true", ...query })
+            .withAuth(userId)
+            .expect(StatusCodes.OK);
+          expect(response.body.map(({ id }) => id)).toEqual([definitionId]);
+          return response.body[0];
+        };
+
+        const fitting = await listFor({ firmware: "1.05" });
+        expect(fitting.fit).toEqual({
+          fits: true,
+          version: 1,
+          instruments: PROCEDURE.instruments,
+          writesDeviceName: false,
+        });
+        expect(fitting).not.toHaveProperty("script");
+        expect(fitting).not.toHaveProperty("captureProcedure");
+
+        const ranges = [
+          { version: 2, minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+          { version: 1, minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" },
+        ];
+        expect((await listFor({ firmware: "1.02" })).fit).toEqual({
+          fits: false,
+          reason: { code: "FIRMWARE_OUT_OF_RANGE", details: { firmwareVersion: "1.02", ranges } },
+        });
+        expect((await listFor({ firmwareUnreported: "true" })).fit).toEqual({
+          fits: false,
+          reason: { code: "FIRMWARE_NOT_REPORTED", details: { ranges } },
+        });
+        expect(await listFor({})).not.toHaveProperty("fit");
+      });
+
+      it("refuses a firmware a unit cannot have reported when listing (400)", async () => {
+        await testApp
+          .get(testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitions))
+          .query({ firmware: "latest" })
+          .withAuth(userId)
+          .expect(StatusCodes.BAD_REQUEST);
+      });
+
       describe("in production", () => {
         beforeEach(() => {
           vi.stubEnv("NODE_ENV", "production");

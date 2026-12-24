@@ -14,7 +14,7 @@ export const useReportDeviceCalibrationWrite = () => {
       onSettled: async () => {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: orpc.iot.getActiveDeviceCalibration.key() }),
-          queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceCalibrations.key() }),
+          queryClient.invalidateQueries({ queryKey: orpc.iot.getRunDeviceCalibration.key() }),
           queryClient.invalidateQueries({ queryKey: orpc.iot.listCalibrationDefinitionRuns.key() }),
         ]);
       },

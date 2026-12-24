@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import { zReasonRefusal } from "../../../shared/errors.ts";
 import type { OutputSchemaCheck } from "../../../shared/errors.ts";
+import { zPaginated, zPaginationQuery } from "../../../shared/listing.ts";
 import { zResourceCapabilities } from "../../authorization/capabilities.schema.ts";
 import { zSensorFamily } from "../../protocol/protocol.schema.ts";
 import { zVisibility } from "../../visibility/visibility.schema.ts";
@@ -217,6 +219,22 @@ export const zCalibrationDefinitionDetail = zCalibrationDefinition
     hasTestRuns: z.boolean(),
   });
 
+/**
+ * Whether one unit can be calibrated with a definition, judged as `getCalibrationVersionForFirmware`
+ * judges it: the released version its firmware runs on and the rig that version needs, or the
+ * refusal that route would answer with.
+ */
+export const zCalibrationFit = z.discriminatedUnion("fits", [
+  z.object({
+    fits: z.literal(true),
+    version: z.number().int().positive(),
+    instruments: zCaptureProcedure.shape.instruments,
+    /** The capture writes the device's name onto the unit, which a client asks about first. */
+    writesDeviceName: z.boolean(),
+  }),
+  z.object({ fits: z.literal(false), reason: zReasonRefusal }),
+]);
+
 export const zCalibrationDefinitionSummary = zCalibrationDefinition
   .omit({
     captureProcedure: true,
@@ -225,7 +243,11 @@ export const zCalibrationDefinitionSummary = zCalibrationDefinition
     minFirmwareVersion: true,
     maxFirmwareVersion: true,
   })
-  .extend(zCalibrationReleaseState.shape);
+  .extend(zCalibrationReleaseState.shape)
+  .extend({
+    /** Present when the list was asked for a unit's firmware. */
+    fit: zCalibrationFit.optional(),
+  });
 
 export const zCalibrationDefinitionList = z.array(zCalibrationDefinitionSummary);
 
@@ -271,6 +293,18 @@ export const zCalibrationDefinitionPathParam = z.object({
   definitionId: z.string().guid(),
 });
 
+const zUnitFirmware = z.object({
+  firmware: zReportedFirmwareVersion.optional().describe("The firmware a unit reported"),
+  /** Read when no firmware is sent; a query string carries text, so "true" or "false". */
+  firmwareUnreported: z
+    .stringbool()
+    .optional()
+    .describe(
+      "The unit answered without naming its firmware, so only a version open at both ends runs on it",
+    ),
+});
+
+/** With either firmware field, each calibration also says which of its versions that unit runs. */
 export const zListCalibrationDefinitionsQuery = z.object({
   family: zCalibrationFamily.optional(),
   /**
@@ -278,6 +312,7 @@ export const zListCalibrationDefinitionsQuery = z.object({
    * lists as released. A query string carries text, so this reads "true" or "false".
    */
   released: z.stringbool().optional(),
+  ...zUnitFirmware.shape,
 });
 
 /** What a run relies on once the definition is released; the definition's own row stays editable. */
@@ -316,14 +351,9 @@ export const zCalibrationDefinitionVersionPathParam = zCalibrationDefinitionPath
  * The firmware the unit reported, as it reported it. Without either field the latest released
  * version answers, which is the rig to show before the unit has said anything.
  */
-export const zCalibrationVersionForFirmwareQuery = zCalibrationDefinitionPathParam.extend({
-  firmware: zReportedFirmwareVersion.optional(),
-  /**
-   * The unit answered without naming its firmware, so only a version open at both ends runs on
-   * it. Read when no firmware is sent; a query string carries text, so "true" or "false".
-   */
-  firmwareUnreported: z.stringbool().optional(),
-});
+export const zCalibrationVersionForFirmwareQuery = zCalibrationDefinitionPathParam.extend(
+  zUnitFirmware.shape,
+);
 
 /**
  * A structured device reply is kept whole as text, so the script can pick the field it
@@ -557,7 +587,38 @@ export const zCalibrationDefinitionRun = z.object({
   writtenToDeviceAt: z.string().datetime().nullable(),
 });
 
-export const zCalibrationDefinitionRunList = z.array(zCalibrationDefinitionRun);
+export const zCalibrationDefinitionRunsQuery = zCalibrationDefinitionPathParam.extend({
+  /** Runs of a draft, left out unless asked for. A query string carries text, so "true" or "false". */
+  testRuns: z.stringbool().optional(),
+});
+
+export const zListCalibrationDefinitionRunsQuery = zCalibrationDefinitionRunsQuery.extend(
+  zPaginationQuery.shape,
+);
+
+export const zCalibrationDefinitionRunPage = zPaginated(zCalibrationDefinitionRun).extend({
+  /** The caller's test runs, whether or not this list holds them. */
+  testRunCount: z.number().int().nonnegative(),
+});
+
+/** A run as the coefficient chart draws it: when, on which device, and each block's single numbers. */
+export const zCalibrationDefinitionRunPoint = z.object({
+  id: z.string().guid(),
+  deviceId: z.string().guid(),
+  // A nameless device goes by its serial number.
+  deviceName: z.string(),
+  createdAt: z.string().datetime(),
+  blocks: z.record(zCoefficientName, z.record(zCoefficientName, z.number().finite())),
+});
+
+/** The most runs the coefficient chart draws. */
+export const MAX_CHART_RUNS = 500;
+
+export const zCalibrationDefinitionRunChart = z.object({
+  runs: z.array(zCalibrationDefinitionRunPoint).max(MAX_CHART_RUNS).describe("Newest first"),
+  /** Above the number of runs given when the calibration has more than the chart draws. */
+  totalCount: z.number().int().nonnegative(),
+});
 
 const RUN_PARAMS_MAX_KEYS = 64;
 const RUN_PARAMS_MAX_BYTES = 16_384;
@@ -712,7 +773,12 @@ export const zDeviceCalibration = z.object({
   updatedAt: z.string().datetime(),
 });
 
-export const zDeviceCalibrationList = z.array(zDeviceCalibration);
+/** A calibration in its device's history: each write with its verdicts, without what the unit printed. */
+export const zDeviceCalibrationSummary = zDeviceCalibration.extend({
+  writes: z.array(zCalibrationWrite.omit({ exchanges: true })),
+});
+
+export const zDeviceCalibrationList = z.array(zDeviceCalibrationSummary);
 
 /** A version's range, and when a run on firmware inside it was recorded. */
 const zProvenFirmwareRange = zFirmwareRange.extend({
@@ -1162,11 +1228,17 @@ export type CalibrationRunStatus = z.infer<typeof zCalibrationRunStatus>;
 export type CalibrationInputSource = z.infer<typeof zCalibrationInputSource>;
 export type CalibrationDefinition = z.infer<typeof zCalibrationDefinition>;
 export type CalibrationDefinitionDetail = z.infer<typeof zCalibrationDefinitionDetail>;
+export type CalibrationFit = z.infer<typeof zCalibrationFit>;
 export type CalibrationDefinitionSummary = z.infer<typeof zCalibrationDefinitionSummary>;
 export type CalibrationDefinitionVersion = z.infer<typeof zCalibrationDefinitionVersion>;
 export type CalibrationDefinitionVersionSummary = z.infer<
   typeof zCalibrationDefinitionVersionSummary
 >;
+export type ListCalibrationDefinitionsQuery = z.infer<typeof zListCalibrationDefinitionsQuery>;
+export type ListCalibrationDefinitionRunsQuery = z.infer<
+  typeof zListCalibrationDefinitionRunsQuery
+>;
+export type CalibrationDefinitionRunsQuery = z.infer<typeof zCalibrationDefinitionRunsQuery>;
 export type CalibrationVersionForFirmwareQuery = z.infer<
   typeof zCalibrationVersionForFirmwareQuery
 >;
@@ -1177,10 +1249,14 @@ export type CalibrationRun = z.infer<typeof zCalibrationRun>;
 export type CalibrationRunDetail = z.infer<typeof zCalibrationRunDetail>;
 export type CalibrationRunBlockSummary = z.infer<typeof zCalibrationRunBlockSummary>;
 export type CalibrationDefinitionRun = z.infer<typeof zCalibrationDefinitionRun>;
+export type CalibrationDefinitionRunPage = z.infer<typeof zCalibrationDefinitionRunPage>;
+export type CalibrationDefinitionRunPoint = z.infer<typeof zCalibrationDefinitionRunPoint>;
+export type CalibrationDefinitionRunChart = z.infer<typeof zCalibrationDefinitionRunChart>;
 export type CreateCalibrationRunBody = z.infer<typeof zCreateCalibrationRunBody>;
 export type UnitNameWrite = z.infer<typeof zUnitNameWrite>;
 export type CreateExternalCalibrationRunBody = z.infer<typeof zCreateExternalCalibrationRunBody>;
 export type ReportDeviceCalibrationWriteBody = z.infer<typeof zReportDeviceCalibrationWriteBody>;
 export type DeviceCalibration = z.infer<typeof zDeviceCalibration>;
+export type DeviceCalibrationSummary = z.infer<typeof zDeviceCalibrationSummary>;
 export type ActiveCalibrationBlock = z.infer<typeof zActiveCalibrationBlock>;
 export type ActiveDeviceCalibration = z.infer<typeof zActiveDeviceCalibration>;

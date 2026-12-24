@@ -1,7 +1,7 @@
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import type { CalibrationOutputSchema } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
-import { assertFailure, assertSuccess } from "../../../common/utils/fp-utils";
+import { assertFailure, assertSuccess, success } from "../../../common/utils/fp-utils";
 import { TestHarness } from "../../../test/test-harness";
 import type { CalibrationDefinitionDto } from "../../core/models/iot-calibration.model";
 import { IotCalibrationDefinitionRepository } from "../../core/repositories/iot-calibration-definition.repository";
@@ -201,6 +201,115 @@ describe("CalibrationVersionResolver", () => {
     expect(picked.value.version).toBe(1);
     assertSuccess(await resolver.byNumber(definition.id, picked.value.version, undefined));
     assertFailure(await resolver.byNumber(definition.id, 2, undefined));
+  });
+
+  it("reads only the version it picks in full", async () => {
+    await releaseVersions(
+      { minFirmwareVersion: "1.03", maxFirmwareVersion: "1.05" },
+      { minFirmwareVersion: "1.06", maxFirmwareVersion: null },
+    );
+    const findRelease = vi.spyOn(definitionRepository, "findRelease");
+
+    assertSuccess(await resolver.latest(definition));
+    assertSuccess(await resolver.forFirmware(definition, "1.04"));
+    assertSuccess(await resolver.byNumber(definition.id, 1, "1.04"));
+
+    expect(findRelease.mock.calls).toEqual([
+      [definition.id, 2],
+      [definition.id, 1],
+      [definition.id, 1],
+    ]);
+    findRelease.mockRestore();
+  });
+
+  describe("fits", () => {
+    const createNamed = async (name: string, captureProcedure: CaptureProcedure) => {
+      const created = await definitionRepository.create(
+        {
+          family: "minipar",
+          name,
+          description: null,
+          captureProcedure,
+          script: "submit({})",
+          outputSchema: OUTPUT_SCHEMA,
+        },
+        userId,
+      );
+      assertSuccess(created);
+      return created.value[0];
+    };
+
+    // The list route and the version route answer for the same unit, so they may never disagree.
+    it("answers each calibration as forFirmware does", async () => {
+      const neverReleased = await createNamed("Never released", PROCEDURE);
+      const open = await createNamed("Open at both ends", PROCEDURE);
+      assertSuccess(await definitionRepository.release(open.id, userId));
+      await releaseVersions(
+        { minFirmwareVersion: "1.03", maxFirmwareVersion: "1.06" },
+        { minFirmwareVersion: "1.05", maxFirmwareVersion: null },
+      );
+      assertSuccess(await definitionRepository.openDraft(definition.id));
+      const definitions = [definition, neverReleased, open];
+
+      for (const firmware of ["1.02", "1.04", "1.05", "4.0.1", undefined]) {
+        const fits = await resolver.fits(definitions, firmware);
+        assertSuccess(fits);
+
+        for (const each of definitions) {
+          const picked = await resolver.forFirmware(each, firmware);
+          expect(fits.value.get(each.id)).toEqual(
+            picked.isSuccess()
+              ? {
+                  fits: true,
+                  version: picked.value.version,
+                  instruments: picked.value.captureProcedure.instruments,
+                  writesDeviceName: false,
+                }
+              : {
+                  fits: false,
+                  reason: { code: picked.error.code, details: picked.error.details },
+                },
+          );
+        }
+      }
+    });
+
+    it("names the rig of the fitting version, and says when it writes the device's name", async () => {
+      const withLamp = await createNamed("Lamp bench", {
+        instruments: [{ role: "dut" }, { role: "lamp", handshake: "KIPRIM" }],
+        steps: [
+          {
+            kind: "read",
+            series: "naming",
+            read: [{ instrument: "dut", command: "set_name+{device.name}+", as: "name" }],
+          },
+        ],
+      });
+      assertSuccess(await definitionRepository.release(withLamp.id, userId));
+
+      const fits = await resolver.fits([withLamp], "1.05");
+
+      assertSuccess(fits);
+      expect(fits.value.get(withLamp.id)).toEqual({
+        fits: true,
+        version: 1,
+        instruments: [{ role: "dut" }, { role: "lamp", handshake: "KIPRIM" }],
+        writesDeviceName: true,
+      });
+    });
+
+    it("leaves out a calibration deleted since it was listed", async () => {
+      await releaseVersions({ minFirmwareVersion: null, maxFirmwareVersion: null });
+      const findCaptureProcedures = vi
+        .spyOn(definitionRepository, "findCaptureProcedures")
+        .mockResolvedValueOnce(success(new Map()));
+
+      const fits = await resolver.fits([definition], "1.05");
+
+      assertSuccess(fits);
+      expect(fits.value.size).toBe(0);
+      findCaptureProcedures.mockRestore();
+    });
   });
 
   describe("byNumber", () => {

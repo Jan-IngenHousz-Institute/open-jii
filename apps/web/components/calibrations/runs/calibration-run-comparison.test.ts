@@ -1,9 +1,13 @@
-import { createCalibrationDefinitionRun } from "@/test/factories";
+import {
+  createCalibrationDefinitionRun,
+  createCalibrationDefinitionRunPoint,
+} from "@/test/factories";
 import Papa from "papaparse";
 import { describe, expect, it } from "vitest";
 
 import type {
   CalibrationDefinitionRun,
+  CalibrationDefinitionRunPoint,
   RunBenchInstrument,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
@@ -42,17 +46,15 @@ const DECLARED_METER = {
   },
 } satisfies RunBenchInstrument;
 
+function pointsOf(runs: CalibrationDefinitionRun[]) {
+  return runs.map((run) => createCalibrationDefinitionRunPoint(run));
+}
+
 function compare(
   runs: CalibrationDefinitionRun[],
-  choices: { block?: string; showTestRuns?: boolean } = {},
+  { block, points }: { block?: string; points?: CalibrationDefinitionRunPoint[] } = {},
 ) {
-  return new CalibrationRunComparison(
-    runs,
-    { block: choices.block, showTestRuns: choices.showTestRuns ?? false },
-    t,
-    t,
-    "en-US",
-  );
+  return new CalibrationRunComparison(runs, points ?? pointsOf(runs), block, t, t, "en-US");
 }
 
 function csvRows(comparison: CalibrationRunComparison): string[][] {
@@ -209,7 +211,7 @@ describe("CalibrationRunComparison", () => {
       blocks: { gain: { status: "computed", coefficients: { channels: [1, 2.5] }, r2: null } },
     });
 
-    expect(compare([testRun], { showTestRuns: true }).csvRow(testRun)).toEqual(
+    expect(compare([testRun]).csvRow(testRun)).toEqual(
       expect.arrayContaining(["iot.calibration.runs.testRun", "[1, 2.5]"]),
     );
   });
@@ -218,23 +220,6 @@ describe("CalibrationRunComparison", () => {
     const run = createCalibrationDefinitionRun({ writtenToDeviceAt: null });
 
     expect(compare([run]).writtenText(run)).toBe("iot.calibration.runsTab.notVerified");
-  });
-
-  it("hides test runs until they are shown, and marks them in the Version cell", () => {
-    const released = createCalibrationDefinitionRun();
-    const testRun = createCalibrationDefinitionRun({
-      definitionVersion: null,
-      definitionVersionId: null,
-      status: "computed",
-    });
-
-    const hidden = compare([testRun, released]);
-    const shown = compare([testRun, released], { showTestRuns: true });
-
-    expect(hidden.runs).toEqual([released]);
-    expect(hidden.testRunCount).toBe(1);
-    expect(shown.runs).toEqual([testRun, released]);
-    expect(shown.versionText(testRun)).toBe("iot.calibration.runs.testRun");
   });
 
   describe("blocks and coefficients", () => {
@@ -272,7 +257,7 @@ describe("CalibrationRunComparison", () => {
       expect(compare(runs).block).toBe("gain");
     });
 
-    it("starts on the first block that holds a coefficient on screen, past one every run skipped", () => {
+    it("starts on the first block that holds a coefficient, past one every run skipped", () => {
       const skippedGain = createCalibrationDefinitionRun({
         blocks: {
           par: { status: "computed", coefficients: { slope: 0.96 }, r2: 0.99 },
@@ -281,6 +266,38 @@ describe("CalibrationRunComparison", () => {
       });
 
       expect(compare([skippedGain]).block).toBe("par");
+    });
+
+    // Turning a page must not move the reader to another block or take a column away.
+    it("keeps the plotted block and its columns on a page of runs that skipped it", () => {
+      const skippedGain = createCalibrationDefinitionRun({
+        blocks: {
+          par: { status: "computed", coefficients: { slope: 0.96 }, r2: 0.99 },
+          gain: { status: "skipped", coefficients: null, r2: null },
+        },
+      });
+
+      const comparison = compare([skippedGain], { points: pointsOf(runs) });
+
+      expect(comparison.block).toBe("gain");
+      expect(comparison.coefficients).toEqual(["gain"]);
+      expect(comparison.coefficientText(skippedGain, "gain")).toBe("–");
+    });
+
+    it("lists a block only an older run on the page holds", () => {
+      const older = createCalibrationDefinitionRun({
+        blocks: { dark: { status: "computed", coefficients: { offset: 3.5 }, r2: 0.91 } },
+      });
+
+      const comparison = compare([older], { block: "dark", points: pointsOf(runs) });
+
+      expect(comparison.blocks).toEqual(["dark", "gain", "par"]);
+      expect(comparison.coefficients).toEqual(["offset"]);
+      expect(comparison.plottableCoefficients).toEqual([]);
+    });
+
+    it("moves to the first block with a coefficient when no run or point holds the chosen one", () => {
+      expect(compare(runs, { block: "dark" }).block).toBe("gain");
     });
 
     it("falls back to the first block when no block holds a coefficient", () => {
@@ -296,7 +313,7 @@ describe("CalibrationRunComparison", () => {
     });
 
     it("draws one line per device, oldest point first", () => {
-      const series = compare(runs, { block: "par" }).series("slope");
+      const series = CalibrationRunComparison.series(pointsOf(runs), "par", "slope");
 
       expect(series).toEqual([
         {
@@ -315,7 +332,7 @@ describe("CalibrationRunComparison", () => {
     });
   });
 
-  it("writes the rows on screen with the columns shown", () => {
+  it("writes every run it holds with the columns shown", () => {
     const released = createCalibrationDefinitionRun({ instruments: [REFERENCE] });
     const testRun = createCalibrationDefinitionRun({
       definitionVersion: null,
@@ -323,7 +340,11 @@ describe("CalibrationRunComparison", () => {
     });
     const comparison = compare([testRun, released]);
 
-    expect(csvRows(comparison)).toEqual([comparison.headers(), comparison.csvRow(released)]);
+    expect(csvRows(comparison)).toEqual([
+      comparison.headers(),
+      comparison.csvRow(testRun),
+      comparison.csvRow(released),
+    ]);
   });
 
   it("opens the file with a UTF-8 byte order mark so a spreadsheet reads names as UTF-8", () => {

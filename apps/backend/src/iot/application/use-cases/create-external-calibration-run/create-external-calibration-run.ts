@@ -128,10 +128,13 @@ export class CreateExternalCalibrationRunUseCase {
       return success(release.value);
     }
 
-    const releases = await this.definitionRepository.listReleases(definitionId);
-    if (releases.isFailure()) {
-      return failure(releases.error);
+    const latest = await this.definitionRepository.findLatestReleasedVersion(definitionId);
+    if (latest.isFailure()) {
+      return failure(latest.error);
     }
-    return success(releases.value.at(0) ?? null);
+    if (latest.value === null) {
+      return success(null);
+    }
+    return this.definitionRepository.findRelease(definitionId, latest.value);
   }
 }

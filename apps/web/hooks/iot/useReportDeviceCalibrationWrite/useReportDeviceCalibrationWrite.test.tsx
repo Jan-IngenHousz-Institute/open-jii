@@ -1,4 +1,4 @@
-import { createDeviceCalibration } from "@/test/factories";
+import { createCalibrationDefinitionRunPage, createDeviceCalibration } from "@/test/factories";
 import { server } from "@/test/msw/server";
 import { renderHook, waitFor } from "@/test/test-utils";
 import { renderHook as renderHookWithoutProviders } from "@testing-library/react";
@@ -9,8 +9,10 @@ import { contract } from "@repo/api/contract";
 import { toast } from "@repo/ui/hooks/use-toast";
 
 import { useCalibrationDefinitionRuns } from "../useCalibrationDefinitionRuns/useCalibrationDefinitionRuns";
+import { useRunDeviceCalibration } from "../useRunDeviceCalibration/useRunDeviceCalibration";
 import { useReportDeviceCalibrationWrite } from "./useReportDeviceCalibrationWrite";
 
+const RUN_ID = "33333333-3333-4333-8333-333333333333";
 const CALIBRATION_ID = "44444444-4444-4444-8444-444444444444";
 const DEFINITION_ID = "66666666-6666-4666-8666-666666666666";
 const WRITE_ID = "55555555-5555-4555-8555-555555555555";
@@ -61,10 +63,12 @@ describe("useReportDeviceCalibrationWrite", () => {
   // The Runs tab of the calibration shows each run's outcome and whether it was written.
   it("refreshes the runs of the calibration", async () => {
     server.mount(contract.iot.reportDeviceCalibrationWrite, { body: createDeviceCalibration() });
-    const runs = server.mount(contract.iot.listCalibrationDefinitionRuns, { body: [] });
+    const runs = server.mount(contract.iot.listCalibrationDefinitionRuns, {
+      body: createCalibrationDefinitionRunPage(),
+    });
 
     const { result } = renderHook(() => ({
-      runs: useCalibrationDefinitionRuns(DEFINITION_ID),
+      runs: useCalibrationDefinitionRuns(DEFINITION_ID, { page: 1, showTestRuns: false }),
       change: useReportDeviceCalibrationWrite(),
     }));
     await waitFor(() => {
@@ -78,5 +82,26 @@ describe("useReportDeviceCalibrationWrite", () => {
     });
 
     expect(runs.callCount).toBe(2);
+  });
+
+  it("refreshes the calibration of the run that was written", async () => {
+    server.mount(contract.iot.reportDeviceCalibrationWrite, { body: createDeviceCalibration() });
+    const applied = server.mount(contract.iot.getRunDeviceCalibration, { body: null });
+
+    const { result } = renderHook(() => ({
+      applied: useRunDeviceCalibration(RUN_ID),
+      change: useReportDeviceCalibrationWrite(),
+    }));
+    await waitFor(() => {
+      expect(result.current.applied.isSuccess).toBe(true);
+    });
+    await result.current.change.mutateAsync({
+      calibrationId: CALIBRATION_ID,
+      writeId: WRITE_ID,
+      exchanges: {},
+      writeResults: { par: { verified: true } },
+    });
+
+    expect(applied.callCount).toBe(2);
   });
 });

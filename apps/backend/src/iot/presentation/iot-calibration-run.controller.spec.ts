@@ -7,11 +7,13 @@ import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-cal
 import { BLOCK_REPLIES_MAX_CHARS } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type {
   CalibrationDefinition,
-  CalibrationDefinitionRun,
+  CalibrationDefinitionRunChart,
+  CalibrationDefinitionRunPage,
   CalibrationRun,
   CalibrationRunDetail,
   ActiveDeviceCalibration,
   DeviceCalibration,
+  DeviceCalibrationSummary,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { calibrationDefinitions, eq, experimentDevices, organizations } from "@repo/database";
 
@@ -528,6 +530,10 @@ describe("IotCalibrationRunController", () => {
     describe("across devices", () => {
       const runsPath = (id: string) =>
         testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitionRuns, { definitionId: id });
+      const chartPath = (id: string) =>
+        testApp.resolveOrpcPath(contract.iot.getCalibrationDefinitionRunChart, {
+          definitionId: id,
+        });
 
       it("lists the calibration's runs on the caller's devices, newest first, without the readings (200)", async () => {
         const first = await createRun(definitionId, 1);
@@ -547,12 +553,19 @@ describe("IotCalibrationRunController", () => {
           .send({ definitionId, definitionVersion: 1, payload: PAYLOAD })
           .expect(StatusCodes.CREATED);
 
-        const response: SuperTestResponse<CalibrationDefinitionRun[]> = await testApp
+        const response: SuperTestResponse<CalibrationDefinitionRunPage> = await testApp
           .get(runsPath(definitionId))
           .withAuth(userId)
           .expect(StatusCodes.OK);
 
-        expect(response.body).toMatchObject([
+        expect(response.body).toMatchObject({
+          page: 1,
+          pageSize: 20,
+          totalPages: 1,
+          totalCount: 2,
+          testRunCount: 0,
+        });
+        expect(response.body.items).toMatchObject([
           { id: second.body.id, deviceId: otherDevice.id, deviceName: "MP-0002" },
           {
             id: first.body.id,
@@ -565,8 +578,57 @@ describe("IotCalibrationRunController", () => {
             writtenToDeviceAt: null,
           },
         ]);
-        expect(response.body[0]).not.toHaveProperty("payload");
-        expect(response.body[0]).not.toHaveProperty("preInfo");
+        expect(response.body.items[0]).not.toHaveProperty("payload");
+        expect(response.body.items[0]).not.toHaveProperty("preInfo");
+
+        const secondPage: SuperTestResponse<CalibrationDefinitionRunPage> = await testApp
+          .get(runsPath(definitionId))
+          .query({ page: 2, pageSize: 1 })
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(secondPage.body).toMatchObject({ page: 2, totalPages: 2, totalCount: 2 });
+        expect(secondPage.body.items.map((run) => run.id)).toEqual([first.body.id]);
+      });
+
+      it("draws the same runs without their people and instruments, test runs only when asked (200)", async () => {
+        const run = await createRun(definitionId, 1);
+        await testApp
+          .post(testApp.resolveOrpcPath(contract.iot.createCalibrationDraft, { definitionId }))
+          .withAuth(userId)
+          .send({})
+          .expect(StatusCodes.OK);
+        const testRun = await createRun(definitionId);
+
+        const chartFor = async (query: object) => {
+          const response: SuperTestResponse<CalibrationDefinitionRunChart> = await testApp
+            .get(chartPath(definitionId))
+            .query(query)
+            .withAuth(userId)
+            .expect(StatusCodes.OK);
+          return response.body;
+        };
+
+        expect(await chartFor({})).toEqual({
+          runs: [
+            {
+              id: run.body.id,
+              deviceId,
+              deviceName: "Test device",
+              createdAt: run.body.createdAt,
+              blocks: { par: { spec: 1.19 } },
+            },
+          ],
+          totalCount: 1,
+        });
+        const withTestRuns = await chartFor({ testRuns: "true" });
+        expect(withTestRuns.runs.map(({ id }) => id)).toEqual([testRun.body.id, run.body.id]);
+
+        const listed: SuperTestResponse<CalibrationDefinitionRunPage> = await testApp
+          .get(runsPath(definitionId))
+          .query({ testRuns: "true" })
+          .withAuth(userId)
+          .expect(StatusCodes.OK);
+        expect(listed.body).toMatchObject({ totalCount: 2, testRunCount: 1 });
       });
 
       // As the calibration's other reads: a private one is refused to whoever cannot read it.
@@ -578,11 +640,13 @@ describe("IotCalibrationRunController", () => {
           .set({ visibility: "private" })
           .where(eq(calibrationDefinitions.id, definitionId));
 
-        await testApp.get(runsPath(definitionId)).withAuth(outsider).expect(StatusCodes.FORBIDDEN);
-        await testApp
-          .get(runsPath(crypto.randomUUID()))
-          .withAuth(userId)
-          .expect(StatusCodes.NOT_FOUND);
+        for (const path of [runsPath, chartPath]) {
+          await testApp.get(path(definitionId)).withAuth(outsider).expect(StatusCodes.FORBIDDEN);
+          await testApp
+            .get(path(crypto.randomUUID()))
+            .withAuth(userId)
+            .expect(StatusCodes.NOT_FOUND);
+        }
       });
     });
 
@@ -765,7 +829,7 @@ describe("IotCalibrationRunController", () => {
           .expect(StatusCodes.OK);
         expect(single.body.instruments).toEqual([{ ...measuredWith(1)[0], declaration: named }]);
 
-        const list: SuperTestResponse<CalibrationDefinitionRun[]> = await testApp
+        const list: SuperTestResponse<CalibrationDefinitionRunPage> = await testApp
           .get(
             testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitionRuns, {
               definitionId: declaredDefinitionId,
@@ -773,7 +837,7 @@ describe("IotCalibrationRunController", () => {
           )
           .withAuth(userId)
           .expect(StatusCodes.OK);
-        expect(list.body[0].instruments).toMatchObject([{ declaration: named }]);
+        expect(list.body.items[0].instruments).toMatchObject([{ declaration: named }]);
       });
 
       it("returns its name after the organization that declared it was deleted (200)", async () => {
@@ -990,11 +1054,30 @@ describe("IotCalibrationRunController", () => {
       expect(stored.body.requestedByName).toBe("Bench Operator");
       expect(stored.body.reviewedByName).toBe("Bench Operator");
 
-      const history: SuperTestResponse<DeviceCalibration[]> = await testApp
+      const history: SuperTestResponse<DeviceCalibrationSummary[]> = await testApp
         .get(testApp.resolveOrpcPath(contract.iot.listDeviceCalibrations, { deviceId }))
         .withAuth(userId)
         .expect(StatusCodes.OK);
       expect(history.body[0].writes[0].reportedByName).toBe("Bench Operator");
+      expect(history.body[0].writes[0]).not.toHaveProperty("exchanges");
+      expect(history.body[0]).not.toHaveProperty("run");
+
+      const ofTheRun: SuperTestResponse<DeviceCalibration> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getRunDeviceCalibration, { runId: run.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+      expect(ofTheRun.body).toEqual(response.body);
+    });
+
+    it("returns null for a run that has applied nothing yet (200)", async () => {
+      const run = await createRun(definitionId, 1);
+
+      const response: SuperTestResponse<DeviceCalibration | null> = await testApp
+        .get(testApp.resolveOrpcPath(contract.iot.getRunDeviceCalibration, { runId: run.body.id }))
+        .withAuth(userId)
+        .expect(StatusCodes.OK);
+
+      expect(response.body).toBeNull();
     });
 
     it("returns 400 for a verification naming a series the verify phase does not produce", async () => {
@@ -1211,6 +1294,7 @@ describe("IotCalibrationRunController", () => {
       const paths = [
         testApp.resolveOrpcPath(contract.iot.listDeviceCalibrationRuns, { deviceId }),
         testApp.resolveOrpcPath(contract.iot.getCalibrationRun, { runId: run.body.id }),
+        testApp.resolveOrpcPath(contract.iot.getRunDeviceCalibration, { runId: run.body.id }),
         testApp.resolveOrpcPath(contract.iot.getActiveDeviceCalibration, { deviceId }),
         testApp.resolveOrpcPath(contract.iot.listDeviceCalibrations, { deviceId }),
       ];
@@ -1430,6 +1514,28 @@ describe("IotCalibrationRunController", () => {
               .get(
                 testApp.resolveOrpcPath(contract.iot.listCalibrationDefinitionRuns, {
                   definitionId,
+                }),
+              )
+              .withAuth(userId),
+        },
+        {
+          name: "getCalibrationDefinitionRunChart",
+          call: () =>
+            testApp
+              .get(
+                testApp.resolveOrpcPath(contract.iot.getCalibrationDefinitionRunChart, {
+                  definitionId,
+                }),
+              )
+              .withAuth(userId),
+        },
+        {
+          name: "getRunDeviceCalibration",
+          call: () =>
+            testApp
+              .get(
+                testApp.resolveOrpcPath(contract.iot.getRunDeviceCalibration, {
+                  runId: approved.body.id,
                 }),
               )
               .withAuth(userId),

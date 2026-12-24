@@ -8,7 +8,7 @@ import { useCalibrationReport } from "./use-calibration-report";
 
 const mocks = vi.hoisted(() => ({
   run: vi.fn<(input: unknown) => Promise<unknown>>(),
-  calibrations: vi.fn<(input: unknown) => Promise<unknown>>(),
+  calibration: vi.fn<(input: unknown) => Promise<unknown>>(),
   definition: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
@@ -26,14 +26,13 @@ vi.mock("~/shared/api/orpc", () => ({
   orpc: {
     iot: {
       getCalibrationRun: query("run", (input) => mocks.run(input)),
-      listDeviceCalibrations: query("calibrations", (input) => mocks.calibrations(input)),
+      getRunDeviceCalibration: query("calibration", (input) => mocks.calibration(input)),
       getCalibrationDefinition: query("definition", (input) => mocks.definition(input)),
     },
   },
 }));
 
 const RUN = { id: "run-2", deviceId: "sensor-1", definitionId: "definition-1" };
-const EARLIER = { id: "calibration-1", runId: "run-1" };
 const OWN = { id: "calibration-2", runId: RUN.id };
 
 function clientOf(overrides: Record<string, unknown> = { retry: false }) {
@@ -54,19 +53,19 @@ afterEach(() => {
 
 beforeEach(() => {
   mocks.run.mockReset().mockResolvedValue(RUN);
-  mocks.calibrations.mockReset().mockResolvedValue([EARLIER, OWN]);
+  mocks.calibration.mockReset().mockResolvedValue(OWN);
   mocks.definition.mockReset().mockResolvedValue({ name: "MiniPAR PAR calibration" });
 });
 
 describe("useCalibrationReport", () => {
-  it("finds the calibration this run put in force among the device's others", async () => {
+  it("reads the run and the one calibration it put in force", async () => {
     const { result } = renderReport();
 
     await waitFor(() => expect(result.current.definitionName).toBe("MiniPAR PAR calibration"));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     expect(result.current).toMatchObject({ run: RUN, calibration: OWN, isError: false });
-    expect(mocks.calibrations).toHaveBeenCalledWith({ deviceId: RUN.deviceId });
+    expect(mocks.calibration).toHaveBeenCalledWith({ runId: RUN.id });
     expect(mocks.definition).toHaveBeenCalledWith({ definitionId: RUN.definitionId });
   });
 
@@ -77,13 +76,13 @@ describe("useCalibrationReport", () => {
     first.unmount();
 
     const written = { ...OWN, writes: [{ id: "write-1" }] };
-    mocks.calibrations.mockResolvedValue([EARLIER, written]);
+    mocks.calibration.mockResolvedValue(written);
     const second = renderReport(client);
     await waitFor(() => expect(second.result.current.calibration).toEqual(written));
     second.unmount();
 
     mocks.run.mockRejectedValue(new Error("down"));
-    mocks.calibrations.mockRejectedValue(new Error("down"));
+    mocks.calibration.mockRejectedValue(new Error("down"));
     const { result } = renderReport(client);
     await waitFor(() => expect(client.isFetching()).toBe(0));
 
@@ -101,7 +100,7 @@ describe("useCalibrationReport", () => {
   });
 
   it("has no calibration for a run nobody approved", async () => {
-    mocks.calibrations.mockResolvedValue([EARLIER]);
+    mocks.calibration.mockResolvedValue(null);
     const { result } = renderReport();
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -111,7 +110,7 @@ describe("useCalibrationReport", () => {
   });
 
   it("is still loading while the run's writes are on their way", async () => {
-    mocks.calibrations.mockReturnValue(new Promise(() => undefined));
+    mocks.calibration.mockReturnValue(new Promise(() => undefined));
     const { result } = renderReport();
 
     await waitFor(() => expect(result.current.run).toEqual(RUN));
@@ -119,18 +118,17 @@ describe("useCalibrationReport", () => {
     expect(result.current.isLoading).toBe(true);
   });
 
-  it("fails when the run cannot be read, and asks nothing of a device it does not know", async () => {
+  it("fails when the run cannot be read, and asks nothing of a calibration it does not know", async () => {
     mocks.run.mockRejectedValue(new Error("down"));
     const { result } = renderReport();
 
     await waitFor(() => expect(result.current.isError).toBe(true));
 
-    expect(mocks.calibrations).not.toHaveBeenCalled();
     expect(mocks.definition).not.toHaveBeenCalled();
   });
 
   it("fails when the writes cannot be read, rather than leave the run looking unwritten", async () => {
-    mocks.calibrations.mockRejectedValue(new Error("down"));
+    mocks.calibration.mockRejectedValue(new Error("down"));
     const { result } = renderReport();
 
     await waitFor(() => expect(result.current.isError).toBe(true));

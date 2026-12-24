@@ -251,6 +251,7 @@ vi.mock("@repo/i18n", () => ({
                                         key.startsWith("iot.calibration.recalibration.") ||
                                         key === "iot.calibration.detail.released" ||
                                         key === "iot.calibration.runs.definition" ||
+                                        key === "iot.calibration.runsTab.chartNewest" ||
                                         key === "iot.calibration.detail.draftNext" ||
                                         key === "iot.calibration.detail.newVersionSuccess" ||
                                         key === "iot.calibration.trial.chooseHint" ||

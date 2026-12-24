@@ -5,7 +5,7 @@ import { personName } from "@/components/people/person-name";
 import { useCalibrationDefinition } from "@/hooks/iot/useCalibrationDefinition/useCalibrationDefinition";
 import { useCalibrationRun } from "@/hooks/iot/useCalibrationRun/useCalibrationRun";
 import { useCalibrationRunDecision } from "@/hooks/iot/useCalibrationRunDecision/useCalibrationRunDecision";
-import { useDeviceCalibrations } from "@/hooks/iot/useDeviceCalibrations/useDeviceCalibrations";
+import { useRunDeviceCalibration } from "@/hooks/iot/useRunDeviceCalibration/useRunDeviceCalibration";
 import { useLocale } from "@/hooks/useLocale";
 import { ChevronLeft, Loader2, SkipForward } from "lucide-react";
 import type { ReactNode } from "react";
@@ -36,7 +36,6 @@ import { CalibrationWriteRecord } from "./calibration-write-record";
 
 interface CalibrationRunDetailProps {
   runId: string;
-  deviceId: string;
   mayApprove: boolean;
   mayReject: boolean;
   deviceName: string | null;
@@ -68,7 +67,6 @@ function formatInfoValue(value: unknown): string {
  */
 export function CalibrationRunDetail({
   runId,
-  deviceId,
   mayApprove,
   mayReject,
   deviceName,
@@ -82,10 +80,10 @@ export function CalibrationRunDetail({
 
   const { data: run, isLoading, isError } = useCalibrationRun(runId);
   const definition = useCalibrationDefinition(run?.definitionId ?? null);
-  const calibrations = useDeviceCalibrations(deviceId);
+  const calibration = useRunDeviceCalibration(runId);
   const { approve, reject, isApproving, isRejecting, isDeciding } = useCalibrationRunDecision();
 
-  const applied = calibrations.data?.find((calibration) => calibration.runId === runId);
+  const applied = calibration.data ?? undefined;
   const blocks = Object.entries(run?.blocks ?? {});
   const payload = Object.entries(run?.payload ?? {});
   const preInfo = Object.entries(run?.preInfo ?? {});
@@ -106,7 +104,7 @@ export function CalibrationRunDetail({
   const definitionStatus = getOpenAPIError(definition.error)?.status;
   const isCalibrationWithheld = definitionStatus === 403 || definitionStatus === 404;
   // Any other gap in these reads would put a false claim in the file: nothing written, no name.
-  const isExportReady = calibrations.isSuccess && (definition.isSuccess || isCalibrationWithheld);
+  const isExportReady = calibration.isSuccess && (definition.isSuccess || isCalibrationWithheld);
 
   function writeToDevice() {
     if (applied === undefined || run === undefined) return;

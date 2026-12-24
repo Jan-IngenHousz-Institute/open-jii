@@ -5,6 +5,7 @@ import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-cal
 import { blocksInForce } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { CalibrationWriteResults } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import {
+  calibrationRuns,
   createSecondaryDatabase,
   deviceCalibrationWrites,
   deviceCalibrations,
@@ -212,7 +213,7 @@ describe("IotCalibrationRunRepository", () => {
     const secondApproved = await repository.approve(second.id, deviceId, APPLIED, userId);
     assertSuccess(secondApproved);
 
-    const history = await repository.listCalibrationsByDevice(deviceId);
+    const history = await repository.listCalibrationSummariesByDevice(deviceId);
     assertSuccess(history);
     expect(history.value).toMatchObject([
       { id: secondApproved.value.id, runId: second.id, supersededAt: null },
@@ -232,7 +233,7 @@ describe("IotCalibrationRunRepository", () => {
     assertSuccess(rejected);
     expect(rejected.value.status).toBe("rejected");
 
-    const history = await repository.listCalibrationsByDevice(deviceId);
+    const history = await repository.listCalibrationSummariesByDevice(deviceId);
     assertSuccess(history);
     expect(history.value).toEqual([]);
   });
@@ -352,11 +353,15 @@ describe("IotCalibrationRunRepository", () => {
     expect(second.value.writtenSerial).toBeNull();
   });
 
-  describe("listByDefinition", () => {
-    it("lists this calibration's runs on the given devices only, each block cut to coefficients and R²", async () => {
+  describe("findPageByDefinition", () => {
+    const findPage = (page = 1, pageSize = 20) =>
+      repository.findPageByDefinition({ definitionId, userId, testRuns: false }, page, pageSize);
+
+    it("lists this calibration's runs on the caller's devices only, each block cut to coefficients and R²", async () => {
       const run = await createComputedRun();
+      const stranger = await testApp.createTestUser({ name: "Stranger" });
       const otherDevice = await testApp.createIotDevice({
-        createdBy: userId,
+        createdBy: stranger,
         deviceType: "minipar",
       });
       const elsewhere = await repository.create({
@@ -369,15 +374,41 @@ describe("IotCalibrationRunRepository", () => {
       });
       assertSuccess(elsewhere);
 
-      const listed = await repository.listByDefinition(definitionId, [deviceId]);
+      const listed = await findPage();
 
       assertSuccess(listed);
-      expect(listed.value).toMatchObject([
-        {
-          id: run.id,
-          blocks: { par: { status: "computed", coefficients: { spec: 1.19 }, r2: null } },
-        },
-      ]);
+      expect(listed.value).toMatchObject({
+        items: [
+          {
+            id: run.id,
+            blocks: { par: { status: "computed", coefficients: { spec: 1.19 }, r2: null } },
+          },
+        ],
+        totalCount: 1,
+        testRunCount: 0,
+      });
+    });
+
+    // Runs of one sitting can share a time, and a page that ordered on it alone could repeat one.
+    it("gives every run exactly one place across the pages when their times are equal", async () => {
+      const ids: string[] = [];
+      for (let index = 0; index < 5; index++) {
+        ids.push((await createComputedRun()).id);
+      }
+      await testApp.database
+        .update(calibrationRuns)
+        .set({ createdAt: new Date("2026-12-01T10:00:00Z") })
+        .where(eq(calibrationRuns.definitionId, definitionId));
+
+      const paged: string[] = [];
+      for (const page of [1, 2, 3]) {
+        const listed = await findPage(page, 2);
+        assertSuccess(listed);
+        expect(listed.value.totalCount).toBe(5);
+        paged.push(...listed.value.items.map(({ id }) => id));
+      }
+
+      expect(paged).toEqual([...ids].sort().reverse());
     });
 
     it("names the people as the run's own page does, and keeps a run whose requester has no profile", async () => {
@@ -393,12 +424,12 @@ describe("IotCalibrationRunRepository", () => {
       });
       assertSuccess(unprofiled);
 
-      const listed = await repository.listByDefinition(definitionId, [deviceId]);
+      const listed = await findPage();
       const detail = await repository.findDetailById(unprofiled.value.id);
 
       assertSuccess(listed);
       assertSuccess(detail);
-      expect(listed.value.map((row) => [row.id, row.requestedByName])).toEqual([
+      expect(listed.value.items.map((row) => [row.id, row.requestedByName])).toEqual([
         [unprofiled.value.id, detail.value?.requestedByName],
         [run.id, "Calibration Operator"],
       ]);
@@ -605,7 +636,7 @@ describe("IotCalibrationRunRepository", () => {
       const [first, second] = await Promise.all([approving, waiting]);
       assertSuccess(first);
       assertSuccess(second);
-      const history = await repository.listCalibrationsByDevice(deviceId);
+      const history = await repository.listCalibrationSummariesByDevice(deviceId);
       assertSuccess(history);
       expect(history.value.map(({ id, supersededAt }) => ({ id, supersededAt }))).toEqual([
         { id: second.value.id, supersededAt: null },
@@ -698,7 +729,7 @@ describe("IotCalibrationRunRepository", () => {
       expect(read.value?.writes.map((write) => write.exchanges)).toEqual([exchanges]);
     });
 
-    it("lists a device's calibrations as the full list does, without each write's exchanges", async () => {
+    it("lists a device's calibrations as each one reads by its run, without each write's exchanges", async () => {
       const approved = await approveTwoBlocks();
       const written = await repository.markWritten(
         approved.id,
@@ -706,20 +737,23 @@ describe("IotCalibrationRunRepository", () => {
       );
       assertSuccess(written);
 
-      const full = await repository.listCalibrationsByDevice(deviceId);
-      const summaries = await repository.listCalibrationSummariesByDevice(deviceId);
-      assertSuccess(full);
-      assertSuccess(summaries);
+      const replacing = await createComputedRun();
+      assertSuccess(await repository.approve(replacing.id, deviceId, APPLIED, userId));
 
-      expect(summaries.value[0].writes[0]).not.toHaveProperty("exchanges");
-      expect(summaries.value.map(({ run: _run, ...calibration }) => calibration)).toEqual(
-        full.value.map(({ writes, ...calibration }) => ({
-          ...calibration,
-          writes: writes.map(
-            ({ exchanges: _exchanges, reportedByName: _reportedByName, ...write }) => write,
-          ),
-        })),
-      );
+      const summaries = await repository.listCalibrationSummariesByDevice(deviceId);
+      assertSuccess(summaries);
+      expect(summaries.value).toHaveLength(2);
+
+      for (const { run: _run, ...summary } of summaries.value) {
+        const whole = await repository.findCalibrationByRun(summary.runId);
+        assertSuccess(whole);
+        expect(summary).toEqual({
+          ...whole.value,
+          writes: whole.value?.writes.map(({ exchanges: _exchanges, ...write }) => write),
+        });
+      }
+      expect(summaries.value[1].writes[0]).not.toHaveProperty("exchanges");
+      expect(summaries.value[1].writes[0].reportedByName).toBe("Calibration Operator");
     });
 
     it("names who reported each write, and nobody on an entry that recorded no person", async () => {
@@ -995,10 +1029,10 @@ describe("IotCalibrationRunRepository", () => {
       expect(superseded.value?.supersededAt).not.toBeNull();
       expect(superseded.value?.writes).toEqual(written.value.writes);
 
-      const history = await repository.listCalibrationsByDevice(deviceId);
+      const history = await repository.listCalibrationSummariesByDevice(deviceId);
       assertSuccess(history);
       expect(history.value.find((row) => row.id === approved.id)?.writes).toEqual(
-        written.value.writes,
+        written.value.writes.map(({ exchanges: _exchanges, ...write }) => write),
       );
     });
   });

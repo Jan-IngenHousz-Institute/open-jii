@@ -17,7 +17,9 @@ import {
   zCreateCalibrationRunBody,
   zCreateExternalCalibrationRunBody,
   zDeviceCalibration,
+  zDeviceCalibrationSummary,
   zFirmwareVersion,
+  zListCalibrationDefinitionRunsQuery,
   zListCalibrationDefinitionsQuery,
   zReportedFirmwareVersion,
   zReportDeviceCalibrationWriteBody,
@@ -772,6 +774,37 @@ describe("zListCalibrationDefinitionsQuery", () => {
   it("leaves the filter out when it is not asked for", () => {
     expect(zListCalibrationDefinitionsQuery.parse({})).toEqual({});
   });
+
+  it("takes a unit's firmware as the version route does", () => {
+    expect(zListCalibrationDefinitionsQuery.parse({ firmware: "1.06-rc2" })).toEqual({
+      firmware: "1.06-rc2",
+    });
+    expect(zListCalibrationDefinitionsQuery.parse({ firmwareUnreported: "true" })).toEqual({
+      firmwareUnreported: true,
+    });
+    expect(zListCalibrationDefinitionsQuery.safeParse({ firmware: "latest" }).success).toBe(false);
+  });
+});
+
+describe("zListCalibrationDefinitionRunsQuery", () => {
+  const definitionId = "22222222-2222-4222-8222-222222222222";
+
+  it("reads the page and the test runs from their query string text", () => {
+    expect(
+      zListCalibrationDefinitionRunsQuery.parse({
+        definitionId,
+        page: "2",
+        pageSize: "50",
+        testRuns: "true",
+      }),
+    ).toEqual({ definitionId, page: 2, pageSize: 50, testRuns: true });
+  });
+
+  it("refuses a page of more than a hundred runs", () => {
+    expect(
+      zListCalibrationDefinitionRunsQuery.safeParse({ definitionId, pageSize: "101" }).success,
+    ).toBe(false);
+  });
 });
 
 describe("zReportDeviceCalibrationWriteBody", () => {
@@ -919,6 +952,13 @@ describe("zDeviceCalibration", () => {
   it("carries null for a unit that reported none", () => {
     const result = zDeviceCalibration.safeParse({ ...calibration, writtenSerial: null });
     expect(result.success).toBe(true);
+  });
+
+  it("drops what the unit printed from a calibration in its device's history", () => {
+    const result = zDeviceCalibrationSummary.safeParse({ ...calibration, writtenSerial: null });
+
+    const { exchanges: _exchanges, ...write } = calibration.writes[0];
+    expect(result.data?.writes).toEqual([write]);
   });
 
   it("refuses a calibration that leaves the field out", () => {

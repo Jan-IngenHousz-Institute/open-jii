@@ -53,6 +53,9 @@ import type {
   CalibrationDefinition,
   CalibrationDefinitionDetail,
   CalibrationDefinitionRun,
+  CalibrationDefinitionRunChart,
+  CalibrationDefinitionRunPage,
+  CalibrationDefinitionRunPoint,
   CalibrationDefinitionSummary,
   CalibrationDefinitionVersion,
   CalibrationDefinitionVersionSummary,
@@ -1710,6 +1713,53 @@ export function createCalibrationDefinitionRun(
     writtenToDeviceAt: "2026-09-01T10:06:00.000Z",
     ...overrides,
   };
+}
+
+/** One page of a calibration's runs, holding all of them unless told otherwise. */
+export function createCalibrationDefinitionRunPage(
+  items: CalibrationDefinitionRun[] = [createCalibrationDefinitionRun()],
+  overrides: Partial<CalibrationDefinitionRunPage> = {},
+): CalibrationDefinitionRunPage {
+  return {
+    items,
+    page: 1,
+    pageSize: 20,
+    totalPages: 1,
+    totalCount: items.length,
+    testRunCount: 0,
+    ...overrides,
+  };
+}
+
+/** A run as the chart's read gives it: each block's single numbers, without its arrays. */
+export function createCalibrationDefinitionRunPoint(
+  run: CalibrationDefinitionRun = createCalibrationDefinitionRun(),
+): CalibrationDefinitionRunPoint {
+  const blocks: CalibrationDefinitionRunPoint["blocks"] = {};
+  for (const [name, block] of Object.entries(run.blocks ?? {})) {
+    blocks[name] = {};
+    for (const [coefficient, value] of Object.entries(block.coefficients ?? {})) {
+      if (typeof value === "number") {
+        blocks[name][coefficient] = value;
+      }
+    }
+  }
+
+  return {
+    id: run.id,
+    deviceId: run.deviceId,
+    deviceName: run.deviceName,
+    createdAt: run.createdAt,
+    blocks,
+  };
+}
+
+/** A calibration's runs as its chart plots them, all of them unless told otherwise. */
+export function createCalibrationDefinitionRunChart(
+  runs: CalibrationDefinitionRunPoint[] = [createCalibrationDefinitionRunPoint()],
+  overrides: Partial<CalibrationDefinitionRunChart> = {},
+): CalibrationDefinitionRunChart {
+  return { runs, totalCount: runs.length, ...overrides };
 }
 
 export function createCalibrationRunDetail(

@@ -1,4 +1,5 @@
 import type { CaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import type { AppliedCalibrationBlocks } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
 import { assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
@@ -63,7 +64,9 @@ describe("ListDeviceCalibrationsUseCase", () => {
     await testApp.teardown();
   });
 
-  const approveRun = async (spec: number) => {
+  const approveRun = (spec: number) => approveBlocks({ par: { coefficients: { spec } } });
+
+  const approveBlocks = async (blocks: AppliedCalibrationBlocks) => {
     const run = await runRepository.create({
       definitionId,
       definitionVersionId,
@@ -75,12 +78,7 @@ describe("ListDeviceCalibrationsUseCase", () => {
       status: "computed",
     });
     assertSuccess(run);
-    const approved = await runRepository.approve(
-      run.value.id,
-      deviceId,
-      { par: { coefficients: { spec } } },
-      userId,
-    );
+    const approved = await runRepository.approve(run.value.id, deviceId, blocks, userId);
     assertSuccess(approved);
     return approved.value.id;
   };
@@ -96,6 +94,36 @@ describe("ListDeviceCalibrationsUseCase", () => {
     assertSuccess(result);
     expect(result.value.map((row) => row.id)).toEqual([newer, older]);
     expect(result.value[1].supersededAt).not.toBeNull();
+  });
+
+  it("leaves out what the unit printed at each write, and says which blocks are still in force", async () => {
+    const both = await approveBlocks({
+      par: { coefficients: { spec: 1.19 } },
+      led: { coefficients: { spec: 0.8 } },
+    });
+    assertSuccess(
+      await runRepository.markWritten(both, {
+        writeId: crypto.randomUUID(),
+        reportedBy: userId,
+        writeResults: { par: { verified: true } },
+        exchanges: { par: [{ command: "set_spec,1.19", reply: "1.19" }] },
+      }),
+    );
+    const parOnly = await approveRun(1.21);
+
+    const result = await useCase.execute(deviceId);
+
+    assertSuccess(result);
+    const [newer, older] = result.value;
+    expect(newer).toMatchObject({ id: parOnly, blockSupersededAt: { par: null } });
+    expect(older).toMatchObject({
+      id: both,
+      supersededAt: null,
+      blockSupersededAt: { par: newer.validFrom, led: null },
+      writes: [{ reportedByName: "Calibration Operator", results: { par: { verified: true } } }],
+    });
+    expect(older.writes[0]).not.toHaveProperty("exchanges");
+    expect(older).not.toHaveProperty("run");
   });
 
   it("returns an empty list for a device that was never calibrated", async () => {

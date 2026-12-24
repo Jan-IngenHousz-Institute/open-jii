@@ -426,6 +426,18 @@ export function rigDeclarationRefs(
   );
 }
 
+/** Whether the capture writes the device's name onto the unit. */
+export function captureWritesDeviceName(procedure: CaptureProcedure): boolean {
+  return procedure.steps.some(
+    (step) =>
+      step.kind === "read" &&
+      step.read.some(
+        (read) =>
+          isInstrumentRead(read) && read.command?.includes(DEVICE_NAME_PLACEHOLDER) === true,
+      ),
+  );
+}
+
 /** Every series a procedure can produce; the run payload may carry no others. */
 /**
  * A reading the operator took again is kept beside the series it was taken for, under

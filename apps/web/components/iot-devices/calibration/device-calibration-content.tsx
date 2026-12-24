@@ -113,7 +113,6 @@ export default function DeviceCalibrationContent() {
     return (
       <CalibrationRunDetail
         runId={runId}
-        deviceId={deviceId}
         mayApprove={mayApprove}
         mayReject={mayReject}
         deviceName={deviceName}

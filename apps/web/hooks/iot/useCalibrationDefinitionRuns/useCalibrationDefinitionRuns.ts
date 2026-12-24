@@ -1,5 +1,14 @@
 import { orpc } from "@/lib/orpc";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-export const useCalibrationDefinitionRuns = (definitionId: string) =>
-  useQuery(orpc.iot.listCalibrationDefinitionRuns.queryOptions({ input: { definitionId } }));
+/** One page of a calibration's runs on the devices the reader may see, newest first. */
+export const useCalibrationDefinitionRuns = (
+  definitionId: string,
+  { page, showTestRuns }: { page: number; showTestRuns: boolean },
+) =>
+  useQuery({
+    ...orpc.iot.listCalibrationDefinitionRuns.queryOptions({
+      input: { definitionId, page, testRuns: showTestRuns ? "true" : undefined },
+    }),
+    placeholderData: keepPreviousData,
+  });

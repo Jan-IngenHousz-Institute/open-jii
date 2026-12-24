@@ -17,7 +17,7 @@ export const useApproveCalibrationRun = () => {
           queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceCalibrationRuns.key() }),
           queryClient.invalidateQueries({ queryKey: orpc.iot.listCalibrationDefinitionRuns.key() }),
           queryClient.invalidateQueries({ queryKey: orpc.iot.getActiveDeviceCalibration.key() }),
-          queryClient.invalidateQueries({ queryKey: orpc.iot.listDeviceCalibrations.key() }),
+          queryClient.invalidateQueries({ queryKey: orpc.iot.getRunDeviceCalibration.key() }),
         ]);
       },
     }),

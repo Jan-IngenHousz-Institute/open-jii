@@ -1,6 +1,10 @@
 import { Injectable, Inject } from "@nestjs/common";
 
 import { zCaptureProcedure } from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
+import type {
+  CaptureProcedure,
+  RigDeclarationRef,
+} from "@repo/api/domains/iot/calibration/iot-calibration-procedure.schema";
 import {
   zCalibrationFamily,
   zCalibrationOutputSchema,
@@ -27,7 +31,7 @@ import {
 } from "@repo/database";
 import type { DatabaseInstance } from "@repo/database";
 
-import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import { Result, failure, success, tryCatch } from "../../../common/utils/fp-utils";
 import { owningOrganizationNameSql } from "../../../common/utils/owning-organization";
 import {
   getAnonymizedFirstName,
@@ -47,6 +51,23 @@ import type {
 
 const { searchVector: _searchVector, ...definitionColumns } =
   getTableColumns(calibrationDefinitions);
+
+// The script and the procedure run to tens of kilobytes, so a list leaves them in the table.
+const {
+  captureProcedure: _captureProcedure,
+  script: _script,
+  outputSchema: _outputSchema,
+  minFirmwareVersion: _minFirmwareVersion,
+  maxFirmwareVersion: _maxFirmwareVersion,
+  ...summaryColumns
+} = definitionColumns;
+
+const {
+  captureProcedure: _releasedProcedure,
+  script: _releasedScript,
+  outputSchema: _releasedOutputSchema,
+  ...releaseColumns
+} = getTableColumns(calibrationDefinitionVersions);
 
 interface DefinitionFilter {
   family?: CalibrationDefinitionDto["family"];
@@ -116,11 +137,19 @@ export class IotCalibrationDefinitionRepository {
 
   async listAccessible(
     userId: string,
-    options?: DefinitionFilter,
+    options?: Omit<DefinitionFilter, "search">,
   ): Promise<Result<CalibrationDefinitionSummaryDto[]>> {
     return tryCatch(async () => {
-      const rows = await this.listing(userId, options);
-      const definitions = this.parseRows(rows.map(({ definition }) => definition));
+      const { where, orderBy } = this.accessible(userId, options);
+      const rows = await this.database
+        .select(summaryColumns)
+        .from(calibrationDefinitions)
+        .where(where)
+        .orderBy(...orderBy);
+      const definitions = rows.map((row) => ({
+        ...row,
+        family: zCalibrationFamily.parse(row.family),
+      }));
 
       const ids = definitions.map(({ id }) => id);
       const releases = await this.currentReleases(ids);
@@ -135,7 +164,19 @@ export class IotCalibrationDefinitionRepository {
     });
   }
 
-  listing(userId: string, { family, organizationId, search, released }: DefinitionFilter = {}) {
+  listing(userId: string, filter?: DefinitionFilter) {
+    const { where, orderBy, score } = this.accessible(userId, filter);
+    return this.database
+      .select({ definition: definitionColumns, score })
+      .from(calibrationDefinitions)
+      .where(where)
+      .orderBy(...orderBy);
+  }
+
+  private accessible(
+    userId: string,
+    { family, organizationId, search, released }: DefinitionFilter = {},
+  ) {
     const scope = accessibleResourceCondition(
       resourceColumns(this.database, "calibration_definition", userId, !!search),
     );
@@ -146,23 +187,19 @@ export class IotCalibrationDefinitionRepository {
       .from(calibrationDefinitionVersions)
       .where(eq(calibrationDefinitionVersions.definitionId, calibrationDefinitions.id));
     const releaseFilter = released ? exists(anyRelease) : notExists(anyRelease);
-    return this.database
-      .select({ definition: definitionColumns, score })
-      .from(calibrationDefinitions)
-      .where(
-        and(
-          scope,
-          family ? eq(calibrationDefinitions.family, family) : undefined,
-          organizationId ? eq(calibrationDefinitions.organizationId, organizationId) : undefined,
-          released === undefined ? undefined : releaseFilter,
-          match,
-        ),
-      )
-      .orderBy(
-        ...(match
-          ? [desc(score), calibrationDefinitions.id]
-          : [desc(calibrationDefinitions.createdAt)]),
-      );
+    return {
+      score,
+      where: and(
+        scope,
+        family ? eq(calibrationDefinitions.family, family) : undefined,
+        organizationId ? eq(calibrationDefinitions.organizationId, organizationId) : undefined,
+        released === undefined ? undefined : releaseFilter,
+        match,
+      ),
+      orderBy: match
+        ? [desc(score), calibrationDefinitions.id]
+        : [desc(calibrationDefinitions.createdAt)],
+    };
   }
 
   // Authorization is enforced upstream by @CanAccess, not owner-scoped here.
@@ -299,20 +336,81 @@ export class IotCalibrationDefinitionRepository {
     });
   }
 
-  /** Every released version of the definition, the highest number first. */
+  /**
+   * Every released version of the definition, the highest number first, without what it runs:
+   * number, range, date and releaser decide which one applies, and `findRelease` reads that one.
+   */
   async listReleases(definitionId: string): Promise<Result<CalibrationReleaseDto[]>> {
+    const releases = await this.listReleasesOf([definitionId]);
+    if (releases.isFailure()) {
+      return failure(releases.error);
+    }
+
+    return success(releases.value.get(definitionId) ?? []);
+  }
+
+  /** The same of several definitions; one that was never released is not in the map. */
+  async listReleasesOf(
+    definitionIds: string[],
+  ): Promise<Result<Map<string, CalibrationReleaseDto[]>>> {
     return tryCatch(async () => {
       const rows = await this.database
         .select({
-          version: calibrationDefinitionVersions,
+          version: releaseColumns,
           firstName: getAnonymizedFirstName(),
           lastName: getAnonymizedLastName(),
         })
         .from(calibrationDefinitionVersions)
         .leftJoin(profiles, eq(calibrationDefinitionVersions.createdBy, profiles.userId))
-        .where(eq(calibrationDefinitionVersions.definitionId, definitionId))
+        .where(inArray(calibrationDefinitionVersions.definitionId, definitionIds))
         .orderBy(desc(calibrationDefinitionVersions.version));
-      return rows.map((row) => this.parseRelease(row));
+
+      const byDefinition = new Map<string, CalibrationReleaseDto[]>();
+      for (const row of rows) {
+        const releases = byDefinition.get(row.version.definitionId) ?? [];
+        releases.push(this.namedRelease(row));
+        byDefinition.set(row.version.definitionId, releases);
+      }
+      return byDefinition;
+    });
+  }
+
+  /** The capture procedures of these versions, by version id. */
+  async findCaptureProcedures(
+    versionIds: string[],
+  ): Promise<Result<Map<string, CaptureProcedure>>> {
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select({
+          id: calibrationDefinitionVersions.id,
+          captureProcedure: calibrationDefinitionVersions.captureProcedure,
+        })
+        .from(calibrationDefinitionVersions)
+        .where(inArray(calibrationDefinitionVersions.id, versionIds));
+      return new Map(
+        rows.map(({ id, captureProcedure }) => [id, zCaptureProcedure.parse(captureProcedure)]),
+      );
+    });
+  }
+
+  /** Whether the rig of any released version names this revision of a declared instrument. */
+  async isNamedByReleasedRig(
+    definitionId: string,
+    { id, revision }: RigDeclarationRef,
+  ): Promise<Result<boolean>> {
+    const rigNamingIt = JSON.stringify({ instruments: [{ declaration: { id, revision } }] });
+    return tryCatch(async () => {
+      const rows = await this.database
+        .select({ id: calibrationDefinitionVersions.id })
+        .from(calibrationDefinitionVersions)
+        .where(
+          and(
+            eq(calibrationDefinitionVersions.definitionId, definitionId),
+            sql`${calibrationDefinitionVersions.captureProcedure} @> ${rigNamingIt}::jsonb`,
+          ),
+        )
+        .limit(1);
+      return rows.length > 0;
     });
   }
 
@@ -474,7 +572,7 @@ export class IotCalibrationDefinitionRepository {
 
     const rows = await this.database
       .select({
-        version: calibrationDefinitionVersions,
+        version: releaseColumns,
         firstName: getAnonymizedFirstName(),
         lastName: getAnonymizedLastName(),
       })
@@ -482,20 +580,20 @@ export class IotCalibrationDefinitionRepository {
       .innerJoin(calibrationDefinitions, this.isCurrentVersion())
       .leftJoin(profiles, eq(calibrationDefinitionVersions.createdBy, profiles.userId))
       .where(inArray(calibrationDefinitions.id, definitionIds));
-    return new Map(rows.map((row) => [row.version.definitionId, this.parseRelease(row)]));
+    return new Map(rows.map((row) => [row.version.definitionId, this.namedRelease(row)]));
   }
 
-  private parseRelease({
+  private namedRelease({
     version,
     firstName,
     lastName,
   }: {
-    version: typeof calibrationDefinitionVersions.$inferSelect;
+    version: CalibrationReleaseDto;
     firstName: string;
     lastName: string;
   }): CalibrationReleaseDto {
     return {
-      ...this.parseVersion(version),
+      ...version,
       releasedByName: firstName && lastName ? `${firstName} ${lastName}` : undefined,
     };
   }

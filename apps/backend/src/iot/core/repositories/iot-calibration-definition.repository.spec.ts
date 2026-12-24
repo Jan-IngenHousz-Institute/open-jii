@@ -198,6 +198,24 @@ describe("IotCalibrationDefinitionRepository", () => {
     throw new Error(`backend ${pid} never waited on the calibration row`);
   };
 
+  it("lists definitions and releases without what they run", async () => {
+    const definition = await createDefinition(userId);
+    assertSuccess(await repository.release(definition.id, userId));
+
+    const definitions = await repository.listAccessible(userId);
+    const releases = await repository.listReleases(definition.id);
+
+    assertSuccess(definitions);
+    assertSuccess(releases);
+    expect(definitions.value).toHaveLength(1);
+    expect(releases.value).toMatchObject([{ definitionId: definition.id, version: 1 }]);
+    for (const row of [...definitions.value, ...releases.value]) {
+      expect(row).not.toHaveProperty("captureProcedure");
+      expect(row).not.toHaveProperty("script");
+      expect(row).not.toHaveProperty("outputSchema");
+    }
+  });
+
   it("deletes a definition", async () => {
     const definition = await createDefinition(userId);
 

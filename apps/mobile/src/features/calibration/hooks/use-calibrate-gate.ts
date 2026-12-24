@@ -2,6 +2,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { calibrateGate } from "~/features/calibration/domain/calibrate-gate";
 import type { CalibrateGate } from "~/features/calibration/domain/calibrate-gate";
+import { offerQuery, reportedFirmware } from "~/features/calibration/domain/calibration-offer";
 import { calibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
 import { useOpenRunStore } from "~/features/calibration/stores/use-open-run-store";
 import { useSensorWriteStore } from "~/features/calibration/stores/use-sensor-write-store";
@@ -56,10 +57,10 @@ export function useCalibrateGate(
   const family =
     identity !== undefined && isRegisterableSensor(identity.family) ? identity.family : undefined;
 
-  // The list the calibrate sheet opens with, so its answer is cached by the time the sheet asks.
+  // The question the calibrate sheet asks, so its answer is cached by the time the sheet opens.
   const probe = useQuery(
     orpc.iot.listCalibrationDefinitions.queryOptions({
-      input: family === undefined ? skipToken : { family, released: "true" },
+      input: family === undefined ? skipToken : offerQuery(family, reportedFirmware(identity)),
       enabled: isOnline,
       retry: false,
       meta: { suppressToast: true },

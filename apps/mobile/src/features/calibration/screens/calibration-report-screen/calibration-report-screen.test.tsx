@@ -13,7 +13,7 @@ import { CalibrationReportScreen } from "./calibration-report-screen";
 
 const mocks = vi.hoisted(() => ({
   run: vi.fn<() => Promise<unknown>>(),
-  calibrations: vi.fn<() => Promise<unknown>>(),
+  calibration: vi.fn<() => Promise<unknown>>(),
   definition: vi.fn<() => Promise<unknown>>(),
 }));
 
@@ -31,7 +31,7 @@ vi.mock("~/shared/api/orpc", () => ({
   orpc: {
     iot: {
       getCalibrationRun: query("run", () => mocks.run()),
-      listDeviceCalibrations: query("calibrations", () => mocks.calibrations()),
+      getRunDeviceCalibration: query("calibration", () => mocks.calibration()),
       getCalibrationDefinition: query("definition", () => mocks.definition()),
     },
   },
@@ -122,9 +122,9 @@ function renderScreen(queries: Record<string, unknown> = { retry: false }) {
   );
 }
 
-function renderReport(run: CalibrationRunDetail, calibrations: DeviceCalibration[] = []) {
+function renderReport(run: CalibrationRunDetail, calibration: DeviceCalibration | null = null) {
   mocks.run.mockResolvedValue(run);
-  mocks.calibrations.mockResolvedValue(calibrations);
+  mocks.calibration.mockResolvedValue(calibration);
   renderScreen();
 }
 
@@ -159,7 +159,7 @@ describe("CalibrationReportScreen", () => {
       status: "approved",
       reviewedByName: "Lab lead",
     };
-    renderReport(approved, [WRITTEN]);
+    renderReport(approved, WRITTEN);
 
     expect(await screen.findByText("Lab lead")).toBeTruthy();
     expect(screen.getByText("history.status.approved")).toBeTruthy();
@@ -170,9 +170,10 @@ describe("CalibrationReportScreen", () => {
 
   it("says which block of a write could not be verified", async () => {
     const [write] = WRITTEN.writes;
-    renderReport({ ...COMPUTED, status: "approved" }, [
+    renderReport(
+      { ...COMPUTED, status: "approved" },
       { ...WRITTEN, writes: [{ ...write, results: { par: { verified: false } } }] },
-    ]);
+    );
 
     expect(await screen.findByText('end.blockNotVerified {"block":"par"}')).toBeTruthy();
     expect(screen.queryByText(/end\.blockVerified/)).toBeNull();
@@ -180,25 +181,26 @@ describe("CalibrationReportScreen", () => {
 
   it("says a write carried over from before the log kept no serial and no time per block", async () => {
     const [write] = WRITTEN.writes;
-    renderReport({ ...COMPUTED, status: "approved" }, [
+    renderReport(
+      { ...COMPUTED, status: "approved" },
       {
         ...WRITTEN,
         writtenSerial: null,
         writes: [{ ...write, reportedBy: null, reportedByName: null, reportedSerial: null }],
       },
-    ]);
+    );
 
     expect(await screen.findByText(/report\.writtenAtNotKept .*2 Dec 2026/)).toBeTruthy();
     expect(screen.queryByText(/report\.unknown/)).toBeNull();
   });
 
-  it("names the reviewer of a rejected run, and never another run's write", async () => {
+  it("names the reviewer of a rejected run, and shows no write", async () => {
     const rejected: CalibrationRunDetail = {
       ...COMPUTED,
       status: "rejected",
       reviewedByName: "Lab lead",
     };
-    renderReport(rejected, [{ ...WRITTEN, runId: "99999999-9999-4999-8999-999999999999" }]);
+    renderReport(rejected);
 
     expect(await screen.findByText("Lab lead")).toBeTruthy();
     expect(screen.getByText("history.status.rejected")).toBeTruthy();
@@ -229,7 +231,7 @@ describe("CalibrationReportScreen", () => {
 
   it("never calls a run unwritten when its writes could not be read", async () => {
     mocks.run.mockResolvedValue({ ...COMPUTED, status: "approved" });
-    mocks.calibrations.mockRejectedValue(new Error("down"));
+    mocks.calibration.mockRejectedValue(new Error("down"));
     renderScreen();
 
     expect(await screen.findByText("report.loadFailed")).toBeTruthy();

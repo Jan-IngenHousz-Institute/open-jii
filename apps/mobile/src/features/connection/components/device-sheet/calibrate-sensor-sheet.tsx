@@ -3,11 +3,15 @@ import { useRouter } from "expo-router";
 import React from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { reportedFirmware } from "~/features/calibration/domain/calibration-offer";
 import type {
   OfferedCalibration,
   RefusedCalibration,
 } from "~/features/calibration/domain/calibration-offer";
-import { calibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
+import {
+  calibrationRefusal,
+  carriedRefusal,
+} from "~/features/calibration/domain/calibration-refusal";
 import { useCalibrationOffer } from "~/features/calibration/hooks/use-calibration-offer";
 import { useRefusalSentence } from "~/features/calibration/hooks/use-refusal-sentence";
 import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
@@ -18,7 +22,6 @@ import { useBottomSheetController } from "~/shared/ui/hooks/use-bottom-sheet-con
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
-import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { DeviceIdentity } from "@repo/iot";
 
@@ -49,11 +52,9 @@ export function CalibrateSensorSheet({ target, title, onClose }: CalibrateSensor
   const { data: online } = useIsOnline();
   const { sheetRef, renderBackdrop } = useBottomSheetController({ visible: target !== null });
 
-  // A version the contract would refuse is left out, as the run leaves it out.
-  const firmware = zReportedFirmwareVersion.safeParse(target?.identity?.firmwareVersion);
   const { offer, error } = useCalibrationOffer(
     target?.family ?? "minipar",
-    firmware.success ? firmware.data : undefined,
+    reportedFirmware(target?.identity),
     target !== null && online === true,
   );
   const isOffline = online === false;
@@ -93,18 +94,18 @@ export function CalibrateSensorSheet({ target, title, onClose }: CalibrateSensor
       <CalibrationChoiceRow
         key={choice.definition.id}
         name={choice.definition.name}
-        detail={t("sheet.version", { version: choice.version.version })}
+        detail={t("sheet.version", { version: choice.version })}
         onPress={() => pick(choice)}
       />
     );
   }
 
-  function renderRefused({ definition, error: refusal }: RefusedCalibration) {
+  function renderRefused({ definition, reason }: RefusedCalibration) {
     return (
       <CalibrationChoiceRow
         key={definition.id}
         name={definition.name}
-        detail={refusalSentence(calibrationRefusal(refusal))}
+        detail={refusalSentence(carriedRefusal(reason))}
       />
     );
   }
