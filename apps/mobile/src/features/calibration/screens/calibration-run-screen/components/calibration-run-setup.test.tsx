@@ -118,9 +118,8 @@ describe("CalibrationRunSetup", () => {
     // Lets the query cache hand the failed refetch to the screen before it is read.
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-    expect(client.getQueryState(["version", { definitionId: "definition-1" }])?.status).toBe(
-      "error",
-    );
+    const asked = { definitionId: "definition-1", firmwareUnreported: "true" };
+    expect(client.getQueryState(["version", asked])?.status).toBe("error");
     expect(screen.getByText("run body")).toBeTruthy();
     expect(screen.queryByText("run.loadFailed")).toBeNull();
     expect(mocks.mounts.current).toBe(1);

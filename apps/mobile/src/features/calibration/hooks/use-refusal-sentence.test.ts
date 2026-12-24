@@ -75,6 +75,19 @@ const REFUSALS: [string, CalibrationRefusal, string[]][] = [
     ["1.2.0", "1.3.0", "2.0.0", "2.3.0"],
   ],
   [
+    "FIRMWARE_NOT_REPORTED",
+    {
+      kind: "reason",
+      reason: {
+        code: "FIRMWARE_NOT_REPORTED",
+        details: {
+          ranges: [{ version: 1, minFirmwareVersion: "1.3.0", maxFirmwareVersion: null }],
+        },
+      },
+    },
+    ["1.3.0"],
+  ],
+  [
     "CALIBRATION_NOT_RELEASED",
     {
       kind: "reason",

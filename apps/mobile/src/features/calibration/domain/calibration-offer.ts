@@ -32,6 +32,16 @@ export interface CalibrationOffer {
 }
 
 /**
+ * What the version route is asked, as the run will be checked: a sensor that named no firmware
+ * fits only a version open at both ends. The flag travels in a query string, so it is text.
+ */
+export function versionQuery(definitionId: string, firmware: string | undefined) {
+  return firmware === undefined
+    ? { definitionId, firmwareUnreported: "true" }
+    : { definitionId, firmware };
+}
+
+/**
  * The phone runs a calibration only when its one instrument is the sensor under test, and only
  * when it leaves the sensor's name alone: a name write is confirmed on the web bench.
  */

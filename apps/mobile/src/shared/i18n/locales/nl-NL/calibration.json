@@ -132,6 +132,7 @@
     "CALIBRATION_SUPERSEDED": "Een latere goedkeuring verving deze kalibratie op {{supersededAt}}, dus openJII legt het schrijven ervan niet meer vast.",
     "TEST_RUN_NOT_APPROVABLE": "{{definitionName}} liep als concept, dus de run kan niet worden goedgekeurd.",
     "FIRMWARE_OUT_OF_RANGE": "Geen enkele vrijgegeven versie van deze kalibratie geldt voor firmware {{firmwareVersion}}. De vrijgegeven versies gelden voor {{ranges}}.",
+    "FIRMWARE_NOT_REPORTED": "Deze sensor meldt geen firmwareversie, en geen vrijgegeven versie van deze kalibratie geldt voor zo'n sensor. De vrijgegeven versies gelden voor {{ranges}}.",
     "CALIBRATION_NOT_RELEASED": "{{definitionName}} heeft nog geen vrijgegeven versie om uit te voeren.",
     "BENCH_REFERENCE": "Apparaat {{deviceSerial}} is gemarkeerd als referentie-exemplaar, dus het wordt niet gekalibreerd. Iemand met Kan bewerken op dit apparaat kan de markering op het web verwijderen.",
     "forbidden": "openJII weigerde dit. Voor het kalibreren van een sensor heb je Kan bewerken nodig.",

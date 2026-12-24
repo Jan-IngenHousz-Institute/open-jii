@@ -14,6 +14,7 @@ import { useCalibrationOffer } from "./use-calibration-offer";
 interface VersionQuery {
   definitionId: string;
   firmware?: string;
+  firmwareUnreported?: string;
 }
 
 const mocks = vi.hoisted(() => ({
@@ -88,11 +89,11 @@ const VERSIONS = new Map([
   ["automated", versionOf("automated", [{ role: "dut" }, { role: "lamp", handshake: "KIPRIM" }])],
 ]);
 
-function renderOffer(enabled = true) {
+function renderOffer(enabled = true, sensor: { firmware?: string } = { firmware: "1.4.0" }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client }, children);
-  return renderHook(() => useCalibrationOffer("minipar", "1.4.0", enabled), { wrapper });
+  return renderHook(() => useCalibrationOffer("minipar", sensor.firmware, enabled), { wrapper });
 }
 
 beforeEach(() => {
@@ -128,6 +129,16 @@ describe("useCalibrationOffer", () => {
     await waitFor(() => expect(result.current.offer.isSettled).toBe(true));
     expect(mocks.version).toHaveBeenCalledWith({ definitionId: "manual", firmware: "1.4.0" });
     expect(mocks.version).toHaveBeenCalledWith({ definitionId: "automated", firmware: "1.4.0" });
+  });
+
+  it("says that the sensor named no firmware, so the version is one its run is accepted with", async () => {
+    const { result } = renderOffer(true, {});
+
+    await waitFor(() => expect(result.current.offer.isSettled).toBe(true));
+    expect(mocks.version).toHaveBeenCalledWith({
+      definitionId: "manual",
+      firmwareUnreported: "true",
+    });
   });
 
   it("offers only what the sensor runs alone, and lists the refused one with its error", async () => {

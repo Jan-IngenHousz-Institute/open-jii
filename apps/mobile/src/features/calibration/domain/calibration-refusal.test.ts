@@ -37,6 +37,16 @@ describe("calibrationRefusal", () => {
     ).toEqual({ kind: "reason", reason: { code: "FIRMWARE_OUT_OF_RANGE", details } });
   });
 
+  it("reads the refusal of a sensor that named no firmware with the released ranges", () => {
+    const details = {
+      ranges: [{ version: 1, minFirmwareVersion: "1.3.0", maxFirmwareVersion: null }],
+    };
+
+    expect(
+      calibrationRefusal(refusedWith(422, { code: "FIRMWARE_NOT_REPORTED", details })),
+    ).toEqual({ kind: "reason", reason: { code: "FIRMWARE_NOT_REPORTED", details } });
+  });
+
   it("reads the refusal of a device marked as a bench reference with its serial", () => {
     const details = { deviceSerial: "A4:CF:12:6B:3E:01" };
 

@@ -132,6 +132,7 @@
     "CALIBRATION_SUPERSEDED": "A later approval replaced this calibration on {{supersededAt}}, so openJII records no write of it any more.",
     "TEST_RUN_NOT_APPROVABLE": "{{definitionName}} ran as a draft, so its run cannot be approved.",
     "FIRMWARE_OUT_OF_RANGE": "No released version of this calibration applies to firmware {{firmwareVersion}}. The released versions apply to {{ranges}}.",
+    "FIRMWARE_NOT_REPORTED": "This sensor reports no firmware version, and no released version of this calibration applies to such a sensor. The released versions apply to {{ranges}}.",
     "CALIBRATION_NOT_RELEASED": "{{definitionName}} has no released version to run.",
     "BENCH_REFERENCE": "Device {{deviceSerial}} is marked as a bench reference, so it is not calibrated. Someone with Can edit on it can remove the mark on the web.",
     "forbidden": "openJII refused this. Calibrating a sensor needs Can edit on it.",

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import React from "react";
 import { ActivityIndicator, Text } from "react-native";
+import { versionQuery } from "~/features/calibration/domain/calibration-offer";
 import { runConnection } from "~/features/calibration/domain/run-connection";
 import {
   isRegisterableSensor,
@@ -51,7 +52,7 @@ export function CalibrationRunSetup({
   );
   const version = useQuery(
     orpc.iot.getCalibrationVersionForFirmware.queryOptions({
-      input: { definitionId, ...(firmware.success ? { firmware: firmware.data } : {}) },
+      input: versionQuery(definitionId, firmware.success ? firmware.data : undefined),
       retry: false,
     }),
   );

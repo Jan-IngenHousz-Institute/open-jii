@@ -32,6 +32,14 @@ export function useRefusalSentence() {
     [t],
   );
 
+  const rangesInWords = useCallback(
+    (released: FirmwareRange[]): string => {
+      const ranges = [...released].sort((a, b) => a.version - b.version).map(rangeInWords);
+      return [...new Set(ranges)].join(", ");
+    },
+    [rangeInWords],
+  );
+
   return useCallback(
     (refusal: CalibrationRefusal): string => {
       if (refusal.kind === "refused" && refusal.message !== null) {
@@ -49,16 +57,18 @@ export function useRefusalSentence() {
         return t("refusal.CALIBRATION_SUPERSEDED", { supersededAt: at });
       }
       if (reason.code === "FIRMWARE_OUT_OF_RANGE") {
-        const ranges = [...reason.details.ranges]
-          .sort((a, b) => a.version - b.version)
-          .map(rangeInWords);
         return t("refusal.FIRMWARE_OUT_OF_RANGE", {
           firmwareVersion: reason.details.firmwareVersion,
-          ranges: [...new Set(ranges)].join(", "),
+          ranges: rangesInWords(reason.details.ranges),
+        });
+      }
+      if (reason.code === "FIRMWARE_NOT_REPORTED") {
+        return t("refusal.FIRMWARE_NOT_REPORTED", {
+          ranges: rangesInWords(reason.details.ranges),
         });
       }
       return t(`refusal.${reason.code}`, reason.details);
     },
-    [i18n.language, rangeInWords, t],
+    [i18n.language, rangesInWords, t],
   );
 }

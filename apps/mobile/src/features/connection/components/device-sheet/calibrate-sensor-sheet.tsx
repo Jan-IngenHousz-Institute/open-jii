@@ -49,7 +49,7 @@ export function CalibrateSensorSheet({ target, title, onClose }: CalibrateSensor
   const { data: online } = useIsOnline();
   const { sheetRef, renderBackdrop } = useBottomSheetController({ visible: target !== null });
 
-  // A version the contract would refuse is left out, and the route then answers the latest release.
+  // A version the contract would refuse is left out, as the run leaves it out.
   const firmware = zReportedFirmwareVersion.safeParse(target?.identity?.firmwareVersion);
   const { offer, error } = useCalibrationOffer(
     target?.family ?? "minipar",

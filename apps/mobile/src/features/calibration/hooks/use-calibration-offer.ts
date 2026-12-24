@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { calibrationOffer } from "~/features/calibration/domain/calibration-offer";
+import { calibrationOffer, versionQuery } from "~/features/calibration/domain/calibration-offer";
 import type { VersionAnswer } from "~/features/calibration/domain/calibration-offer";
 import { orpc } from "~/shared/api/orpc";
 
@@ -27,7 +27,7 @@ export function useCalibrationOffer(
   const versions = useQueries({
     queries: (definitions.data ?? []).map((definition) =>
       orpc.iot.getCalibrationVersionForFirmware.queryOptions({
-        input: { definitionId: definition.id, ...(firmware === undefined ? {} : { firmware }) },
+        input: versionQuery(definition.id, firmware),
         enabled,
         retry: false,
         meta: { suppressToast: true },

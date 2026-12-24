@@ -5,6 +5,7 @@ import {
   zBenchReferenceDetails,
   zCalibrationNotReleasedDetails,
   zCalibrationSupersededDetails,
+  zFirmwareNotReportedDetails,
   zFirmwareOutOfRangeDetails,
   zTestRunNotApprovableDetails,
   zUnitMismatchDetails,
@@ -17,6 +18,7 @@ const zCalibrationReason = z.discriminatedUnion("code", [
   z.object({ code: z.literal("CALIBRATION_SUPERSEDED"), details: zCalibrationSupersededDetails }),
   z.object({ code: z.literal("TEST_RUN_NOT_APPROVABLE"), details: zTestRunNotApprovableDetails }),
   z.object({ code: z.literal("FIRMWARE_OUT_OF_RANGE"), details: zFirmwareOutOfRangeDetails }),
+  z.object({ code: z.literal("FIRMWARE_NOT_REPORTED"), details: zFirmwareNotReportedDetails }),
   z.object({
     code: z.literal("CALIBRATION_NOT_RELEASED"),
     details: zCalibrationNotReleasedDetails,
