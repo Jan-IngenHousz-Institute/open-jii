@@ -245,7 +245,10 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    Answer what it asks along the way. When answering a prompt sets off readings,
    the prompt names them: the run goes on to take them without asking again, so
    set everything up before you select **Continue** or **Record**. **Stop** ends
-   the run without recording anything. If the platform cannot be reached when the
+   the run without recording anything. When a run stops or ends, the bench
+   switches off every light it drove. A lamp, a supply or a MultispeQ keeps its
+   light when its cable comes loose, so the page names it as one that may still
+   be on: switch it off by hand. If the platform cannot be reached when the
    run ends, the readings stay on the page and **Record these readings again** sends
    them once more. If the platform refuses them, the page says why, and you start a
    new run.
@@ -298,7 +301,9 @@ procedure's page with **Run at the bench**. The wizard has six steps.
    approved block and verifies it by reading it back. A block that is not
    verified may have reached the device in part, so do not trust the device
    until it is written again: the session counts as written only once every
-   block is verified, and until then its record offers **Write to device**.
+   block is verified, and until then its record offers **Write to device**. A
+   MiniPAR whose PAR write fails part way gets the pair it held before written
+   back, if its firmware can report that pair.
    Once a later approval on the device replaces the calibration, it can no
    longer be written, and the step says so if you try.
    **Finish without writing** leaves the coefficients approved on record only.
