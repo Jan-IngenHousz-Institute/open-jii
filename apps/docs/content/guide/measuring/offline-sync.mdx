@@ -16,6 +16,11 @@ collection, provided the experiment flow was cached first.
 3. Choose each field experiment and confirm **Offline ready**.
 4. Run one complete test flow with the intended device.
 
+If this download fails because of a poor connection or a busy server, the app
+waits 30 seconds and starts the download again. If it fails again, the wait
+doubles each time, up to five minutes. This only happens while the app is open
+and the phone is online.
+
 An experiment without an attached workbook version cannot become offline ready.
 New experiments and workbook updates need a later online refresh.
 
