@@ -1,5 +1,3 @@
-import { Dimensions } from "react-native";
-
 export interface GridLayoutConfig {
   layout: "grid" | "list";
   columns: number;
@@ -11,9 +9,8 @@ export interface GridLayoutConfig {
 // longer switches to a full-width, wrapping list so the text stays readable.
 export const GRID_CHAR_THRESHOLD = 16;
 
-export function calculateGridLayout(options: string[]): GridLayoutConfig {
-  const screenWidth = Dimensions.get("window").width;
-  const availableWidth = screenWidth - 32; // Account for padding
+export function calculateGridLayout(options: string[], windowWidth: number): GridLayoutConfig {
+  const availableWidth = windowWidth - 32; // Account for padding
   const numOptions = options.length;
   const longestOption = options.reduce((max, option) => Math.max(max, option.length), 0);
 
