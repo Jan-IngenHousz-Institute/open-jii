@@ -6,6 +6,8 @@ import {
 } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
+import { userAdditionalFields } from "../user-fields.ts";
+
 const SCHEME = "openjii";
 const STORAGE_PREFIX = "openjii";
 
@@ -17,10 +19,8 @@ export function createOpenJiiAuthClient(backendUrl: string, storage: SecureStora
   return createAuthClient({
     baseURL: `${backendUrl}/api/v1/auth`,
     plugins: [
-      // Declared by hand: inferring from `../server` would pull the server's types into the app build.
-      inferAdditionalFields({
-        user: { registered: { type: "boolean", required: false } },
-      }),
+      // Not inferred from `../server`, which would pull the server's types into the app build.
+      inferAdditionalFields({ user: userAdditionalFields }),
       emailOTPClient(),
       organizationClient({ teams: { enabled: true } }),
       expoClient({

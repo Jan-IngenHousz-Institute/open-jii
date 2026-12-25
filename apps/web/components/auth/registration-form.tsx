@@ -8,8 +8,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import z from "zod";
 import { useConfirmEmailChange } from "~/hooks/auth/useConfirmEmailChange/useConfirmEmailChange";
+import { useRefreshSession } from "~/hooks/auth/useRefreshSession/useRefreshSession";
 import { useRequestEmailChange } from "~/hooks/auth/useRequestEmailChange/useRequestEmailChange";
-import { useUpdateUser } from "~/hooks/auth/useUpdateUser/useUpdateUser";
 import { useCreateUserProfile } from "~/hooks/profile/useCreateUserProfile/useCreateUserProfile";
 import { getAuthCallback, navigateFromAuth } from "~/lib/auth-callback";
 import { orpc } from "~/lib/orpc";
@@ -75,7 +75,7 @@ export function RegistrationForm({
   const addressTaken = confirmedEmail === pendingEmail;
   const newsletterOptInRef = useRef(false);
   const { data: session } = useSession();
-  const updateUser = useUpdateUser();
+  const refreshSession = useRefreshSession();
   const requestEmailChange = useRequestEmailChange();
   const confirmEmailChange = useConfirmEmailChange();
   const subscribeNewsletter = useMutation(orpc.newsletter.subscribeDirect.mutationOptions());
@@ -131,9 +131,9 @@ export function RegistrationForm({
 
   const completeRegistration = async (newsletterOptIn = false) => {
     const destination = getAuthCallback(callbackUrl);
-    // Saving `registered` revalidates the register page, which sends a sibling-app sign-in back to
-    // its app as a full page load and aborts any request still in flight. So the opt-in is sent
-    // first, and only a cross-origin destination waits for it, before registration is saved.
+    // Refreshing the session revalidates the register page, which sends a sibling-app sign-in back
+    // to its app as a full page load and aborts any request still in flight. So the opt-in is sent
+    // first, and only a cross-origin destination waits for it, before the session is refreshed.
     if (newsletterOptIn) {
       const subscription = subscribeNewsletter.mutateAsync(undefined).catch((error: unknown) => {
         const isForgottenEmail = parseApiError(error)?.code === "MAILCHIMP_FORGOTTEN_EMAIL";
@@ -146,9 +146,9 @@ export function RegistrationForm({
       if (leavesThisOrigin(destination)) await settleWithin(subscription, NEWSLETTER_WAIT_MS);
     }
 
-    const res = await updateUser.mutateAsync({ registered: true });
+    const res = await refreshSession.mutateAsync();
 
-    if (res.error) {
+    if (!res.data?.user.registered) {
       toast({ description: t("registration.errorMessage") || "Registration failed" });
       setIsPending(false);
       return;
@@ -212,7 +212,7 @@ export function RegistrationForm({
           setConfirmedEmail(pendingEmail);
         }
 
-        // Profile already exists, just re-mark as registered.
+        // The profile already exists, so the account is registered.
         if (emailOnly) {
           await completeRegistration();
           return;
