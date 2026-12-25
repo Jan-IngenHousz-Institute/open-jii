@@ -1,4 +1,4 @@
-import { Controller, Get, Logger } from "@nestjs/common";
+import { Controller, Get, Header, Logger } from "@nestjs/common";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 
 @Controller("health")
@@ -19,6 +19,7 @@ export class HealthController {
   }
 
   @Get("time")
+  @Header("Cache-Control", "no-store")
   getTime() {
     const now = new Date();
     this.logger.log({
