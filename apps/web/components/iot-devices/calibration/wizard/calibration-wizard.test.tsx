@@ -1501,6 +1501,40 @@ describe("CalibrationWizard", { timeout: 20_000 }, () => {
       expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
     });
 
+    // Two units can share the four bytes a MultispeQ reports, so the first match may be the wrong one.
+    it("asks which device a MultispeQ is, though one registered address holds its bytes", async () => {
+      const registered = createIotDevice({
+        deviceType: "multispeq",
+        serialNumber: "A0:B1:C2:D3:E4:F5",
+        name: "Bench MultispeQ",
+      });
+      server.mount(contract.iot.listIotDevices, { body: [registered] });
+      server.mount(contract.iot.listCalibrationDefinitions, {
+        body: [createCalibrationDefinitionSummary({ id: DEFINITION_ID, family: "multispeq" })],
+      });
+      const driver = new MiniParDriver({ timeoutMs: 500, protocolTimeoutMs: 500 });
+      driver.initialize(miniparConsole([]).transport);
+      mountConnections({
+        connections: [
+          {
+            id: "conn-1",
+            label: "MultispeQ",
+            family: "multispeq",
+            identity: { family: "multispeq", deviceId: "a0:b1:c2:d3", raw: {} },
+            driver,
+          },
+        ],
+      });
+      render(<CalibrationWizard family="multispeq" onClose={vi.fn()} />);
+
+      await userEvent.click(await screen.findByRole("radio"));
+      await userEvent.click(screen.getByRole("button", { name: "iot.calibration.cta.next" }));
+
+      expect(await screen.findByText("iot.calibration.sitting.whichDevice")).toBeInTheDocument();
+      expect(await screen.findByRole("radio", { name: /Bench MultispeQ/ })).not.toBeChecked();
+      expect(screen.getByRole("button", { name: "iot.calibration.cta.next" })).toBeDisabled();
+    });
+
     // A MiniPAR reports no serial, so every one is named by hand; it still counts as done.
     it("counts a unit the operator named by hand", async () => {
       attachMiniPar([420, 150, 8.33]);

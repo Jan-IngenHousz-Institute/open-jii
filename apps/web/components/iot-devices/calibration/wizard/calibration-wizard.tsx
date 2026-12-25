@@ -29,7 +29,7 @@ import type {
   SkippedSeriesList,
 } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
+import { isAddressPart, serialsMatch } from "@repo/api/domains/iot/iot.schema";
 import { useTranslation } from "@repo/i18n";
 import type { CalibrationWriteResults } from "@repo/iot";
 import { canWriteCalibration, isSensorFamily, writeCalibrationBlocks } from "@repo/iot";
@@ -158,11 +158,13 @@ export function CalibrationWizard({
   // against the fleet; the query is already in cache from the page that opened this.
   const fleet = useIotDevices({ enabled: deviceId === undefined });
   const unitSerial = capture.connection?.identity.deviceId;
+  // Two units can share the four bytes a MultispeQ reports, so they never pick a device.
+  const namesUnit = unitSerial !== undefined && !isAddressPart(unitSerial, family);
   // Family as well as serial: two families could print the same identifier, and a procedure is
   // only ever run against the family it was written for.
   const fleetDevice = fleet.data?.find(
     (device) =>
-      unitSerial !== undefined &&
+      namesUnit &&
       device.deviceType === family &&
       serialsMatch(unitSerial, device.serialNumber, family),
   );
