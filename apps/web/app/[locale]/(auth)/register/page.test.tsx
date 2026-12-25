@@ -13,7 +13,9 @@ vi.mock("~/components/auth/auth-hero-section", () => ({
   AuthHeroSection: () => <section aria-label="auth hero" />,
 }));
 vi.mock("~/components/auth/registration-form", () => ({
-  RegistrationForm: () => <form aria-label="registration" />,
+  RegistrationForm: ({ emailOnly }: { emailOnly?: boolean }) => (
+    <form aria-label={emailOnly ? "registration email" : "registration"} />
+  ),
 }));
 vi.mock("~/components/auth/terms-and-conditions-dialog", () => ({
   TermsAndConditionsDialog: () => Promise.resolve({ terms: [] }),
@@ -63,6 +65,16 @@ describe("RegisterPage", () => {
     expect(redirect).toHaveBeenCalledWith(
       `/en-US/login?callbackUrl=${encodeURIComponent(registrationUrl)}`,
     );
+  });
+
+  it.each([
+    [true, "registration email"],
+    [false, "registration"],
+  ])("without a usable address, registered %s gets the %s form", async (registered, name) => {
+    const user = { registered, email: "0000-0002-1825-0097", emailVerified: true };
+    vi.mocked(auth).mockResolvedValue(createSession({ user }));
+    render(await RegisterPage(props));
+    expect(screen.getByRole("form", { name })).toBeInTheDocument();
   });
 
   it("renders registration form for unregistered authenticated user", async () => {

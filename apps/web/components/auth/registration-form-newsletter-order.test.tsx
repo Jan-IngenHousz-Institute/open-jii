@@ -1,3 +1,4 @@
+import { createSession } from "@/test/factories";
 import { render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { useRouter } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -7,7 +8,7 @@ import { authClient } from "@repo/auth/client";
 
 import { RegistrationForm } from "./registration-form";
 
-// Unlike registration-form.test.tsx, this keeps the real useUpdateUser: its success handler
+// Unlike registration-form.test.tsx, this keeps the real useRefreshSession: its success handler
 // revalidates auth, and that revalidation is what sends a sibling-app sign-in away.
 const { mockSubscribeNewsletter, events } = vi.hoisted(() => ({
   mockSubscribeNewsletter: vi.fn(),
@@ -61,9 +62,9 @@ describe("RegistrationForm newsletter opt-in and the registration revalidation",
     vi.mocked(useRouter).mockReturnValue({ push: pushMock } as unknown as ReturnType<
       typeof useRouter
     >);
-    vi.mocked(authClient.updateUser).mockImplementation(() => {
-      events.push("registered saved");
-      return Promise.resolve({ data: { success: true }, error: null }) as never;
+    vi.mocked(authClient.getSession).mockImplementation(() => {
+      events.push("session refreshed");
+      return Promise.resolve({ data: createSession(), error: null }) as never;
     });
     vi.mocked(revalidateAuth).mockImplementation(() => {
       // In the app this re-renders the register page, which redirects a sibling-app sign-in.
@@ -78,7 +79,7 @@ describe("RegistrationForm newsletter opt-in and the registration revalidation",
     });
   });
 
-  it("settles the opt-in before saving registration when returning to openJII Lab", async () => {
+  it("settles the opt-in before refreshing the session when returning to openJII Lab", async () => {
     const callbackUrl = "http://localhost:3100/login/openjii";
     await register(callbackUrl);
 
@@ -86,12 +87,12 @@ describe("RegistrationForm newsletter opt-in and the registration revalidation",
     expect(events).toEqual([
       "subscription sent",
       "subscription settled",
-      "registered saved",
+      "session refreshed",
       "auth revalidated",
     ]);
   });
 
-  it("sends the opt-in before saving registration for a same-origin return", async () => {
+  it("sends the opt-in before refreshing the session for a same-origin return", async () => {
     await register("/dashboard");
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/dashboard"));
@@ -99,7 +100,7 @@ describe("RegistrationForm newsletter opt-in and the registration revalidation",
     // A same-origin return does not wait for the opt-in, so it can settle anywhere after it is sent.
     expect(events.filter((event) => event !== "subscription settled")).toEqual([
       "subscription sent",
-      "registered saved",
+      "session refreshed",
       "auth revalidated",
     ]);
     expect(events.indexOf("subscription settled")).toBeGreaterThan(

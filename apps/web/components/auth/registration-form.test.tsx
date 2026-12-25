@@ -1,3 +1,4 @@
+import { createSession } from "@/test/factories";
 import { fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { ORPCError } from "@orpc/client";
 import { useRouter } from "next/navigation";
@@ -28,10 +29,10 @@ vi.mock("~/lib/orpc", () => ({
 
 vi.mock("@repo/ui/hooks/use-toast", () => ({ toast: toastMock }));
 
-const mockUpdateUserMutate = vi.fn();
-vi.mock("~/hooks/auth/useUpdateUser/useUpdateUser", () => ({
-  useUpdateUser: () => ({
-    mutateAsync: mockUpdateUserMutate,
+const mockRefreshSession = vi.fn();
+vi.mock("~/hooks/auth/useRefreshSession/useRefreshSession", () => ({
+  useRefreshSession: () => ({
+    mutateAsync: mockRefreshSession,
   }),
 }));
 
@@ -66,7 +67,7 @@ describe("RegistrationForm", () => {
     vi.mocked(useRouter).mockReturnValue({ push: pushMock } as unknown as ReturnType<
       typeof useRouter
     >);
-    mockUpdateUserMutate.mockResolvedValue({});
+    mockRefreshSession.mockResolvedValue({ data: createSession(), error: null });
     createUserProfileMock.mockResolvedValue(undefined);
     mockSubscribeNewsletter.mockResolvedValue({ status: "subscribed" });
   });
@@ -147,7 +148,7 @@ describe("RegistrationForm", () => {
     });
   });
 
-  it("calls updateUser and pushes router after successful registration", async () => {
+  it("refreshes the session and pushes router after successful registration", async () => {
     render(<RegistrationForm {...defaultProps} />);
 
     const user = userEvent.setup();
@@ -159,7 +160,7 @@ describe("RegistrationForm", () => {
 
     await waitFor(() => {
       expect(createUserProfileMock).toHaveBeenCalled();
-      expect(mockUpdateUserMutate).toHaveBeenCalledWith({ registered: true });
+      expect(mockRefreshSession).toHaveBeenCalled();
       expect(pushMock).toHaveBeenCalledWith("/dashboard");
     });
   });
@@ -384,10 +385,14 @@ describe("RegistrationForm", () => {
     expect(await screen.findByText("Custom content")).toBeInTheDocument();
   });
 
-  it("handles updateUser error after profile creation", async () => {
-    mockUpdateUserMutate.mockResolvedValue({
-      error: { message: "Update failed" },
-    });
+  it.each([
+    ["cannot be read", { data: null, error: { message: "Server error" } }],
+    [
+      "is still unregistered",
+      { data: createSession({ user: { registered: false } }), error: null },
+    ],
+  ])("stays on the form when the refreshed session %s", async (_, session) => {
+    mockRefreshSession.mockResolvedValue(session);
 
     render(<RegistrationForm {...defaultProps} />);
 
@@ -400,7 +405,7 @@ describe("RegistrationForm", () => {
 
     await waitFor(() => {
       expect(createUserProfileMock).toHaveBeenCalled();
-      expect(mockUpdateUserMutate).toHaveBeenCalledWith({ registered: true });
+      expect(toastMock).toHaveBeenCalledWith({ description: "registration.errorMessage" });
     });
 
     // Should not navigate on error
@@ -653,8 +658,9 @@ describe("RegistrationForm", () => {
           otp: "123456",
         }),
       );
-      await waitFor(() => expect(mockUpdateUserMutate).toHaveBeenCalledWith({ registered: true }));
-      expect(pushMock).toHaveBeenCalledWith("/platform");
+      await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/platform"));
+      expect(mockRefreshSession).toHaveBeenCalled();
+      expect(createUserProfileMock).not.toHaveBeenCalled();
     });
 
     it("shows the server's answer to a wrong code and stays on the code step", async () => {
@@ -675,7 +681,7 @@ describe("RegistrationForm", () => {
       await submitCode(user);
 
       expect(await screen.findByText("Invalid OTP")).toBeInTheDocument();
-      expect(mockUpdateUserMutate).not.toHaveBeenCalled();
+      expect(mockRefreshSession).not.toHaveBeenCalled();
     });
 
     it("does not confirm the address again when only the profile step is retried", async () => {

@@ -188,8 +188,7 @@ export function openJiiEmailOTP({ playReview, sendEmail }: OpenJiiEmailOTPOption
   // An account whose email is not an address, an ORCID sign-up whose email is private, gets one
   // here during registration, and is told when the address is taken. An account with an address
   // needs a fresh session, as for linking a provider. The user is read from the database, because
-  // the session's cached copy can be a day old, and `registered` is not consulted: a signed-in
-  // client can set it through /update-user. No line names the address.
+  // the session's cached copy can be a day old. No line names the address.
   const gateEmailChange = createAuthMiddleware(async (ctx) => {
     const session = await getSessionFromCtx(ctx);
     if (!session) {

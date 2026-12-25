@@ -34,8 +34,10 @@ export default async function UserRegistrationPage(props: {
     redirect(destination === "/platform" ? `/${locale}/platform` : destination);
   }
 
-  // Users with invalid emails that are already registered also have emailVerified = true
-  const emailOnly = session.user.emailVerified === true && !hasValidEmail;
+  // Users with invalid emails that are already registered also have emailVerified = true. Anyone
+  // not registered yet still has a profile to save, so they get the whole form.
+  const emailOnly =
+    session.user.registered === true && session.user.emailVerified && !hasValidEmail;
 
   // Fetch terms and conditions data
   const termsData = await TermsAndConditionsDialog({ locale });
