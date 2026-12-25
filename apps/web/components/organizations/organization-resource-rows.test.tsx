@@ -499,16 +499,17 @@ describe("<OrganizationResourceRows />", () => {
     }
 
     /**
-     * Pinned on the enum, not the render: transferring a group would strand its devices
-     * or force re-provisioning each one, so widening it must be a deliberate edit.
+     * Pinned on the enum, not the render: transferring a group would strand its devices,
+     * so widening it must be a deliberate edit.
      */
-    it("keeps devices and device groups out of the transferable set", () => {
+    it("keeps device groups out of the transferable set", () => {
       expect(zTransferableResourceType.options).toEqual([
         "experiment",
         "macro",
         "protocol",
         "workbook",
         "calibration_definition",
+        "device",
       ]);
     });
 
@@ -522,8 +523,8 @@ describe("<OrganizationResourceRows />", () => {
     it("offers it on the four transferable types and not on a device or a group", () => {
       const { container } = renderTransferable();
 
-      // Six rows, four controls: neither a device nor a device group has a transfer
-      // route, so neither gets a control that would only refuse.
+      // Six rows, four controls: a device group has no transfer route, and a device
+      // moves from its own page, whose dialog says what it leaves behind.
       expect(rowsIn(container)).toHaveLength(6);
       expect(transferButtons(container)).toHaveLength(4);
       for (const name of ["Ambyte 04", "Rooftop array"]) {
