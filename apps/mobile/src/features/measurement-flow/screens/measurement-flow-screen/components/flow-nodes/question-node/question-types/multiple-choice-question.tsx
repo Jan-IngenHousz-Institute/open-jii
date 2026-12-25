@@ -2,7 +2,7 @@ import { FlashList } from "@shopify/flash-list";
 import { clsx } from "clsx";
 import { Check } from "lucide-react-native";
 import React, { useCallback, useMemo } from "react";
-import { View, Text } from "react-native";
+import { View, Text, useWindowDimensions } from "react-native";
 import { calculateGridLayout } from "~/features/measurement-flow/screens/measurement-flow-screen/components/flow-nodes/question-node/question-types/utils/grid-layout";
 import { useTranslation } from "~/shared/i18n";
 import { FlowNode } from "~/shared/measurements/flow-node";
@@ -28,6 +28,7 @@ export function MultipleChoiceQuestion({
 }: MultipleChoiceQuestionProps) {
   const { classes } = useTheme();
   const { t } = useTranslation("measurementFlow");
+  const { width: windowWidth } = useWindowDimensions();
   const content = node.content;
 
   const filteredOptions = useMemo(() => {
@@ -38,8 +39,8 @@ export function MultipleChoiceQuestion({
 
   const numOptions = filteredOptions.length;
   const { layout, columns, buttonHeight, buttonWidth } = useMemo(
-    () => calculateGridLayout(filteredOptions),
-    [filteredOptions],
+    () => calculateGridLayout(filteredOptions, windowWidth),
+    [filteredOptions, windowWidth],
   );
   const isList = layout === "list";
   const fontSize = isList ? 16 : numOptions <= 2 ? 16 : numOptions <= 4 ? 14 : 12;
@@ -101,6 +102,7 @@ export function MultipleChoiceQuestion({
           contentContainerStyle={{ paddingBottom: ROW_GAP }}
           ItemSeparatorComponent={() => <View style={{ height: ROW_GAP }} />}
           extraData={selectedValue}
+          nestedScrollEnabled
         />
       </View>
 

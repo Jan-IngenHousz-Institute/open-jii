@@ -134,7 +134,12 @@ export function QuestionNode({ node }: QuestionNodeProps) {
   };
 
   return (
-    <View className="flex-1 gap-4 rounded-xl px-4 pt-4">
+    <ScrollView
+      key={node.id}
+      className="flex-1"
+      contentContainerClassName="grow gap-4 px-4 pt-4"
+      keyboardShouldPersistTaps="handled"
+    >
       <AutoProceededSummary currentNodeId={node.id} iterationCount={iterationCount} />
       <Text className="text-foreground text-lg font-bold">{content.text}</Text>
       <QRScannerModal
@@ -144,7 +149,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
         showMatchNote={content.kind === "multi_choice"}
       />
 
-      <View className="flex-row items-center gap-4">
+      <View className="flex-row flex-wrap items-center gap-4">
         {content.kind === "multi_choice" ? (
           <>
             <Checkbox
@@ -233,19 +238,14 @@ export function QuestionNode({ node }: QuestionNodeProps) {
       )}
       {content.kind === "multi_choice" ? (
         // FlashList in MultipleChoiceQuestion handles scrolling + virtualization.
-        // Wrapping it in a ScrollView would force every option to mount eagerly
-        // and tank perf on flows with thousands of options.
-        <View className="flex-1">{renderQuestionType()}</View>
+        // Absolute, so that its height never follows its content: that would mount
+        // every option eagerly and tank perf on flows with thousands of options.
+        <View className="min-h-40 flex-1">
+          <View className="absolute inset-0">{renderQuestionType()}</View>
+        </View>
       ) : (
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ flexGrow: 1 }}
-          showsVerticalScrollIndicator={true}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View className="flex-1">{renderQuestionType()}</View>
-        </ScrollView>
+        <View className="flex-1">{renderQuestionType()}</View>
       )}
-    </View>
+    </ScrollView>
   );
 }

@@ -2,7 +2,7 @@ import { cva } from "class-variance-authority";
 import { CameraView } from "expo-camera";
 import { Info, X } from "lucide-react-native";
 import React, { useRef } from "react";
-import { Dimensions, Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Modal, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { createLogger } from "~/shared/observability/logger";
 import { useTheme } from "~/shared/ui/hooks/use-theme";
@@ -39,7 +39,7 @@ export function QRScannerModal({
   const [permission, requestPermission] = useCameraPermission();
   const { colors } = useTheme();
   const { t } = useTranslation("common");
-  const { height } = Dimensions.get("window");
+  const { height } = useWindowDimensions();
 
   // scanned is a guard for double-fires during a single visibility cycle, not
   // a value that drives render. Reset synchronously when visible transitions

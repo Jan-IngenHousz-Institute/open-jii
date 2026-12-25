@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react-native";
 import React from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { QRScannerModal } from "./qr-scanner-modal";
@@ -98,5 +98,25 @@ describe("QRScannerModal", () => {
     expect(
       screen.getByText("The QR code must match exactly one of the available options."),
     ).toBeTruthy();
+  });
+
+  it("keeps the align prompt above the frame after the window is rotated or resized", () => {
+    const resizeWindow = (width: number, height: number) =>
+      vi.mocked(useWindowDimensions).mockReturnValue({ width, height, scale: 2, fontScale: 1 });
+    const promptTop = () => {
+      let node: ReturnType<typeof screen.getByText> | null = screen.getByText(
+        "Align a QR code within the frame",
+      );
+      while (node && node.props.style?.top === undefined) node = node.parent;
+      return node?.props.style.top;
+    };
+
+    resizeWindow(1280, 800);
+    const { rerender } = render(<QRScannerModal visible onClose={onClose} onScanned={onScanned} />);
+    expect(promptTop()).toBe(206);
+
+    resizeWindow(800, 1280);
+    rerender(<QRScannerModal visible onClose={onClose} onScanned={onScanned} />);
+    expect(promptTop()).toBe(446);
   });
 });
