@@ -3,8 +3,9 @@ import { toast } from "sonner-native";
 import type { ScanResultEntry } from "~/features/measurement-flow/domain/flow-transitions";
 import { useMeasurements } from "~/features/recent-measurements/hooks/use-measurements";
 import { buildUploadPayload } from "~/features/recent-measurements/services/build-upload-payload";
-import { exportSingleMeasurementToFile } from "~/features/recent-measurements/services/export-measurements";
+import { exportUnsavedMeasurementsToFile } from "~/features/recent-measurements/services/export-measurements";
 import { getOutbox } from "~/shared/composition/upload";
+import type { Measurement } from "~/shared/db/measurements-storage";
 import { useTranslation } from "~/shared/i18n";
 import { getMeasurementLocation } from "~/shared/location/measurement-location";
 import { getClientMetadata } from "~/shared/measurements/client-metadata";
@@ -18,32 +19,29 @@ const log = createLogger("measurement-upload");
 
 type TFn = ReturnType<typeof useTranslation>["t"];
 
-function promptMeasurementFileSave(
-  t: TFn,
-  measurement: {
-    topic: string;
-    measurementResult: object;
-    metadata: { experimentName: string; protocolName: string; timestamp: string };
-  },
-) {
+function promptMeasurementFileSave(t: TFn, measurements: Measurement[]) {
+  const saveLabel = t("recentMeasurements:alerts.saveToFileButton");
   showAlert(
     t("recentMeasurements:alerts.saveErrorTitle"),
-    t("recentMeasurements:alerts.saveErrorMessage"),
+    t("recentMeasurements:alerts.saveErrorMessage", { count: measurements.length }),
     [
       {
-        text: t("recentMeasurements:alerts.saveToFileButton"),
+        text: saveLabel,
         variant: "primary",
         onPress: () => {
-          exportSingleMeasurementToFile(measurement).catch((exportError) => {
-            log.error("Failed to export measurement to file", {
+          exportUnsavedMeasurementsToFile(measurements, saveLabel).catch((exportError) => {
+            log.error("Failed to export measurements to file", {
               err: (exportError as Error)?.message,
             });
             toast.error(t("recentMeasurements:alerts.saveToFileError"));
+            promptMeasurementFileSave(t, measurements);
           });
         },
       },
       { text: t("common:dismiss"), variant: "ghost" },
     ],
+    // Once the flow moves on, these readings exist nowhere else, so a stray tap must not drop them.
+    { dismissible: false },
   );
 }
 
@@ -122,6 +120,7 @@ export function useMeasurementUpload() {
       const location = await getMeasurementLocation();
 
       const savedIds: string[] = [];
+      const unsaved: Measurement[] = [];
       let lastStorageError: unknown;
 
       for (const result of results) {
@@ -165,11 +164,13 @@ export function useMeasurementUpload() {
             err: (storageError as Error)?.message,
           });
           lastStorageError = storageError;
-          promptMeasurementFileSave(t, measurement);
+          unsaved.push(measurement);
           // Keep saving the remaining devices' measurements; one bad row
           // shouldn't discard the rest of the round.
         }
       }
+
+      if (unsaved.length > 0) promptMeasurementFileSave(t, unsaved);
 
       getOutbox().enqueueMany(savedIds);
 

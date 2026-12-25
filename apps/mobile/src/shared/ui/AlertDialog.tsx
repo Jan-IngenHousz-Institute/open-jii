@@ -15,10 +15,16 @@ interface AlertState {
   title: string;
   message: string;
   buttons: AlertButton[];
+  dismissible: boolean;
+}
+
+interface AlertOptions {
+  /** Whether a tap beside the message closes it. Defaults to true. */
+  dismissible?: boolean;
 }
 
 interface AlertStore extends AlertState {
-  show: (title: string, message: string, buttons?: AlertButton[]) => void;
+  show: (title: string, message: string, buttons?: AlertButton[], options?: AlertOptions) => void;
   hide: () => void;
 }
 
@@ -27,22 +33,29 @@ export const useAlertStore = create<AlertStore>((set) => ({
   title: "",
   message: "",
   buttons: [],
-  show: (title, message, buttons) =>
+  dismissible: true,
+  show: (title, message, buttons, options) =>
     set({
       visible: true,
       title,
       message,
       buttons: buttons ?? [{ text: "OK", variant: "primary" }],
+      dismissible: options?.dismissible ?? true,
     }),
   hide: () => set({ visible: false, title: "", message: "", buttons: [] }),
 }));
 
-export function showAlert(title: string, message: string, buttons?: AlertButton[]) {
-  useAlertStore.getState().show(title, message, buttons);
+export function showAlert(
+  title: string,
+  message: string,
+  buttons?: AlertButton[],
+  options?: AlertOptions,
+) {
+  useAlertStore.getState().show(title, message, buttons, options);
 }
 
 export function AlertDialog() {
-  const { visible, title, message, buttons, hide } = useAlertStore();
+  const { visible, title, message, buttons, dismissible, hide } = useAlertStore();
 
   const handlePress = (button: AlertButton) => {
     hide();
@@ -51,7 +64,11 @@ export function AlertDialog() {
 
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
-      <Pressable className="flex-1 items-center justify-center bg-black/50" onPress={hide}>
+      <Pressable
+        testID="alert-backdrop"
+        className="flex-1 items-center justify-center bg-black/50"
+        onPress={dismissible ? hide : undefined}
+      >
         <Pressable
           className={clsx("bg-card w-[85%] max-w-sm rounded-2xl p-4 pb-2.5")}
           onPress={(e) => e.stopPropagation()}

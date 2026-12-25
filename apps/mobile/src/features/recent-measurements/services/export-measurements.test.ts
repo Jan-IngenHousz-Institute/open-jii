@@ -2,7 +2,7 @@ import * as Sharing from "expo-sharing";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   exportMeasurementsToFile,
-  exportSingleMeasurementToFile,
+  exportUnsavedMeasurementsToFile,
 } from "~/features/recent-measurements/services/export-measurements";
 import { getMeasurements } from "~/shared/db/measurements-storage";
 
@@ -150,13 +150,13 @@ const mockMeasurement = {
   },
 };
 
-describe("exportSingleMeasurementToFile", () => {
+describe("exportUnsavedMeasurementsToFile", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it("creates a file with the measurement data", async () => {
-    await exportSingleMeasurementToFile(mockMeasurement);
+    await exportUnsavedMeasurementsToFile([mockMeasurement], "Save to File");
 
     expect(mockCreate).toHaveBeenCalled();
     expect(mockWrite).toHaveBeenCalled();
@@ -171,18 +171,18 @@ describe("exportSingleMeasurementToFile", () => {
   });
 
   it("opens the native share dialog with correct options", async () => {
-    await exportSingleMeasurementToFile(mockMeasurement);
+    await exportUnsavedMeasurementsToFile([mockMeasurement], "Save to File");
 
     expect(Sharing.shareAsync).toHaveBeenCalledWith("file:///cache/test-file.json", {
       mimeType: "application/json",
-      dialogTitle: "Save Measurement",
+      dialogTitle: "Save to File",
     });
   });
 
   it("uses a rescue filename pattern", async () => {
     const { File } = await import("expo-file-system");
 
-    await exportSingleMeasurementToFile(mockMeasurement);
+    await exportUnsavedMeasurementsToFile([mockMeasurement], "Save to File");
 
     const constructorCall = vi.mocked(File).mock.calls[vi.mocked(File).mock.calls.length - 1];
     expect(constructorCall[1]).toMatch(/^measurement-rescue-/);
