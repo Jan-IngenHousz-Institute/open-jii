@@ -97,9 +97,10 @@
     "deleteAllSyncedError": "Failed to delete synced measurements",
     "exportError": "Export failed. Please try again.",
     "saveErrorTitle": "Something went wrong",
-    "saveErrorMessage": "Could not save the measurement. Would you like to save it as a file instead?",
+    "saveErrorMessage_one": "Could not save {{count}} measurement. Would you like to save it as a file instead?",
+    "saveErrorMessage_other": "Could not save {{count}} measurements. Would you like to save them in one file instead?",
     "saveToFileButton": "Save to File",
-    "saveToFileError": "Could not save measurement. Please try again.",
+    "saveToFileError": "Could not save the file. Please try again.",
     "commentSaveError": "Could not save the comment. Please try again."
   },
   "accessibility": {

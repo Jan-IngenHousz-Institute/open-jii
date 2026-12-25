@@ -95,6 +95,17 @@ All**; it is unavailable while uploads are already running. Do not delete a loca
 reading until you have exported it or confirmed that it is available on the web
 platform. A green cloud alone is not enough.
 
+If the phone cannot save a reading, for example because its storage is full, a
+message says how many readings it could not save. Select **Save to File** to put
+all of them in one JSON file, and keep that file somewhere safe. These readings
+are not in **Recent** and do not upload. The message stays open until you choose
+**Save to File** or **Dismiss**.
+
+If some readings of the round were saved, the app has moved on to the next step,
+and **Dismiss** discards the ones that were not. If none were saved, the result
+stays on the screen after **Dismiss**. You can then free some storage and select
+**Accept data** again.
+
 The mobile **Export measurements** action creates JSON, but the current
 implementation selects failed and synced rows rather than every in-flight queued
 row. Check that the exported JSON contains the readings you need before deleting

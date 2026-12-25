@@ -1,6 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { getMeasurements } from "~/shared/db/measurements-storage";
+import type { Measurement } from "~/shared/db/measurements-storage";
 
 export async function exportMeasurementsToFile(): Promise<void> {
   const [failedEntries, successfulEntries] = await Promise.all([
@@ -51,24 +52,22 @@ export async function exportMeasurementsToFile(): Promise<void> {
     dialogTitle: "Export Measurements",
   });
 }
-export async function exportSingleMeasurementToFile(measurement: {
-  topic: string;
-  measurementResult: object;
-  metadata: { experimentName: string; protocolName: string; timestamp: string };
-}): Promise<void> {
+
+export async function exportUnsavedMeasurementsToFile(
+  measurements: Measurement[],
+  dialogTitle: string,
+): Promise<void> {
   const exportData = {
     exportedAt: new Date().toISOString(),
-    totalCount: 1,
+    totalCount: measurements.length,
     syncedCount: 0,
-    unsyncedCount: 1,
-    measurements: [
-      {
-        status: "unsynced" as const,
-        timestamp: measurement.metadata.timestamp,
-        experimentName: measurement.metadata.experimentName,
-        data: measurement,
-      },
-    ],
+    unsyncedCount: measurements.length,
+    measurements: measurements.map((data) => ({
+      status: "unsynced" as const,
+      timestamp: data.metadata.timestamp,
+      experimentName: data.metadata.experimentName,
+      data,
+    })),
   };
 
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -80,6 +79,6 @@ export async function exportSingleMeasurementToFile(measurement: {
 
   await Sharing.shareAsync(file.uri, {
     mimeType: "application/json",
-    dialogTitle: "Save Measurement",
+    dialogTitle,
   });
 }

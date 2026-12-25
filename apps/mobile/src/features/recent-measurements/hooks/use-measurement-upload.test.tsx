@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
+import { shareAsync } from "expo-sharing";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { initI18n, setLanguage } from "~/shared/i18n";
+import { showAlert } from "~/shared/ui/AlertDialog";
 
 import { useMeasurementUpload } from "./use-measurement-upload";
 
-const { saveMeasurement, enqueueMany } = vi.hoisted(() => ({
+const { saveMeasurement, enqueueMany, writeFile } = vi.hoisted(() => ({
   saveMeasurement: vi.fn(),
   enqueueMany: vi.fn(),
+  writeFile: vi.fn(),
 }));
 
 vi.mock("~/features/recent-measurements/hooks/use-measurements", () => ({
@@ -24,9 +28,16 @@ vi.mock("~/shared/stores/device-identity-store", () => ({
 vi.mock("~/shared/measurements/measurement-topic", () => ({
   getMeasurementMqttTopic: ({ experimentId }: { experimentId: string }) => `topic/${experimentId}`,
 }));
-vi.mock("~/features/recent-measurements/services/export-measurements", () => ({
-  exportSingleMeasurementToFile: vi.fn(),
+vi.mock("~/shared/db/measurements-storage", () => ({ getMeasurements: vi.fn() }));
+vi.mock("expo-file-system", () => ({
+  File: class {
+    uri = "file:///cache/rescue.json";
+    create = vi.fn();
+    write = writeFile;
+  },
+  Paths: { cache: "/cache" },
 }));
+vi.mock("expo-sharing", () => ({ shareAsync: vi.fn() }));
 vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 vi.mock("expo-device", () => ({
   modelName: "SM-A165F",
@@ -37,7 +48,6 @@ vi.mock("expo-device", () => ({
 vi.mock("expo-application", () => ({ nativeApplicationVersion: "2.73.2" }));
 vi.mock("~/shared/ui/AlertDialog", () => ({ showAlert: vi.fn() }));
 vi.mock("sonner-native", () => ({ toast: { error: vi.fn() } }));
-vi.mock("~/shared/i18n", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 // Keeps expo-location (and expo internals that need __DEV__) out of jsdom.
 vi.mock("~/shared/location/measurement-location", () => ({
   getMeasurementLocation: vi.fn(() => Promise.resolve(null)),
@@ -175,5 +185,145 @@ describe("useMeasurementUpload", () => {
     expect(measurement.topic).toBe("topic/exp-1");
     expect(measurement.measurementResult).toMatchObject({ protocol_id: "proto-shared" });
     expect(measurement.measurementResult.workbook_run_id).toBe("run-attempt-1");
+  });
+
+  describe("when readings cannot be saved", () => {
+    const sensors = ["d1", "d2", "d3"];
+
+    beforeEach(async () => {
+      await initI18n();
+      await setLanguage("en-US");
+    });
+
+    const accept = async (deviceIds: string[], unsaveable: string[]) => {
+      saveMeasurement.mockImplementation(
+        ({ measurementResult }: { measurementResult: { device_id: string } }) =>
+          unsaveable.includes(measurementResult.device_id)
+            ? Promise.reject(new Error("database or disk is full"))
+            : Promise.resolve(`saved-${measurementResult.device_id}`),
+      );
+      const { result } = renderHook(() => useMeasurementUpload(), { wrapper });
+      let outcome: unknown = "saved";
+      await act(async () => {
+        await result.current
+          .uploadMeasurements({
+            ...SHARED,
+            results: deviceIds.map((id) => ({
+              rawMeasurement: { reading: id },
+              device: { id, name: id },
+            })),
+          })
+          .catch((err: unknown) => (outcome = err));
+      });
+      return outcome;
+    };
+
+    const saveToFile = async (label = "Save to File") => {
+      const [, , buttons] = vi.mocked(showAlert).mock.lastCall ?? [];
+      await act(() => {
+        buttons?.find(({ text }) => text === label)?.onPress?.();
+        return Promise.resolve();
+      });
+    };
+
+    const fileContent = () => {
+      const file = JSON.parse(writeFile.mock.lastCall?.[0]) as {
+        totalCount: number;
+        unsyncedCount: number;
+        measurements: { data: { measurementResult: { device_id: string } } }[];
+      };
+      return {
+        totalCount: file.totalCount,
+        unsyncedCount: file.unsyncedCount,
+        devices: file.measurements.map(({ data }) => data.measurementResult.device_id),
+      };
+    };
+
+    it.each([
+      {
+        name: "two of three",
+        unsaveable: ["d1", "d3"],
+        queued: ["saved-d2"],
+        message: "Could not save 2 measurements.",
+      },
+      {
+        name: "one of three",
+        unsaveable: ["d2"],
+        queued: ["saved-d1", "saved-d3"],
+        message: "Could not save 1 measurement.",
+      },
+      {
+        name: "all three",
+        unsaveable: sensors,
+        queued: [],
+        message: "Could not save 3 measurements.",
+      },
+    ])(
+      "offers one file with every unsaved reading: $name",
+      async ({ unsaveable, queued, message }) => {
+        const outcome = await accept(sensors, unsaveable);
+
+        expect(showAlert).toHaveBeenCalledOnce();
+        expect(showAlert).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.stringContaining(message),
+          expect.any(Array),
+          { dismissible: false },
+        );
+        expect(enqueueMany).toHaveBeenCalledExactlyOnceWith(queued);
+        // The caller keeps the step open on a rejection and moves on otherwise.
+        expect(outcome).toEqual(
+          queued.length > 0 ? "saved" : new Error("database or disk is full"),
+        );
+
+        await saveToFile();
+
+        expect(fileContent()).toEqual({
+          totalCount: unsaveable.length,
+          unsyncedCount: unsaveable.length,
+          devices: unsaveable,
+        });
+        expect(showAlert).toHaveBeenCalledOnce();
+      },
+    );
+
+    it("shows no message when every reading is saved", async () => {
+      expect(await accept(sensors, [])).toBe("saved");
+
+      expect(showAlert).not.toHaveBeenCalled();
+      expect(enqueueMany).toHaveBeenCalledExactlyOnceWith(["saved-d1", "saved-d2", "saved-d3"]);
+    });
+
+    it("speaks Dutch in the message and the share sheet", async () => {
+      await setLanguage("nl-NL");
+      await accept(sensors, ["d1", "d3"]);
+
+      expect(vi.mocked(showAlert).mock.lastCall?.[1]).toContain("Kon 2 metingen niet opslaan.");
+
+      await saveToFile("Opslaan als bestand");
+
+      expect(shareAsync).toHaveBeenCalledExactlyOnceWith(
+        expect.any(String),
+        expect.objectContaining({ dialogTitle: "Opslaan als bestand" }),
+      );
+    });
+
+    it("brings the message back when the file cannot be written", async () => {
+      writeFile.mockRejectedValueOnce(new Error("no space left on device"));
+      await accept(sensors, ["d1", "d3"]);
+
+      await saveToFile();
+
+      expect(showAlert).toHaveBeenCalledTimes(2);
+      const [first, second] = vi.mocked(showAlert).mock.calls;
+      expect(second.slice(0, 2)).toEqual(first.slice(0, 2));
+      expect(second[3]).toEqual({ dismissible: false });
+
+      await saveToFile();
+
+      expect(fileContent()).toMatchObject({ totalCount: 2, devices: ["d1", "d3"] });
+      expect(showAlert).toHaveBeenCalledTimes(2);
+      expect(enqueueMany).toHaveBeenCalledExactlyOnceWith(["saved-d2"]);
+    });
   });
 });
