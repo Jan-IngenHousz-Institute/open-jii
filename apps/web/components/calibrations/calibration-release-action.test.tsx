@@ -13,9 +13,11 @@ import { toast } from "@repo/ui/hooks/use-toast";
 
 import { CalibrationReleaseAction } from "./calibration-release-action";
 
-/** Stands in for the definition page while an edit waits on its autosave. */
-function UnsavedEdit() {
-  useReportAutosaveStatus({ status: "dirty", error: null });
+type AutosaveReport = Parameters<typeof useReportAutosaveStatus>[0];
+
+/** Stands in for the definition page, which reports how its autosave stands. */
+function PageWithAutosave({ report }: { report: AutosaveReport }) {
+  useReportAutosaveStatus(report);
   return null;
 }
 
@@ -95,18 +97,46 @@ describe("CalibrationReleaseAction", () => {
     expect(within(dialog).getByText(given.hint)).toBeInTheDocument();
   });
 
-  // The copy is taken at the release, so an edit still waiting to save would be refused after it.
-  it("waits for an unsaved edit before it can release", () => {
-    const definition = createCalibrationDefinitionDetail();
+  // What is saved is frozen for good, so anything on the page that is not saved would be lost.
+  const UNSAVED: { page: string; report: AutosaveReport }[] = [
+    {
+      page: "an edit waits to save",
+      report: { status: "dirty", hasUnsavedChanges: true, error: null },
+    },
+    {
+      page: "an edit is saving",
+      report: { status: "saving", hasUnsavedChanges: false, error: null },
+    },
+    {
+      page: "the draft cannot be saved",
+      report: { status: null, hasUnsavedChanges: true, error: null },
+    },
+    {
+      page: "the last save failed",
+      report: { status: "error", hasUnsavedChanges: true, error: new Error("offline") },
+    },
+  ];
 
+  it.each(UNSAVED)("cannot release while $page", ({ report }) => {
     render(
       <AutosaveStatusProvider>
-        <UnsavedEdit />
-        <CalibrationReleaseAction definition={definition} />
+        <PageWithAutosave report={report} />
+        <CalibrationReleaseAction definition={createCalibrationDefinitionDetail()} />
       </AutosaveStatusProvider>,
     );
 
     expect(screen.getByRole("button", { name: "iot.calibration.detail.release" })).toBeDisabled();
+  });
+
+  it("can release a draft whose edits are all saved", () => {
+    render(
+      <AutosaveStatusProvider>
+        <PageWithAutosave report={{ status: "idle", hasUnsavedChanges: false, error: null }} />
+        <CalibrationReleaseAction definition={createCalibrationDefinitionDetail()} />
+      </AutosaveStatusProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "iot.calibration.detail.release" })).toBeEnabled();
   });
 
   // Another tab may have released it first; the server refuses and the dialog closes on that.

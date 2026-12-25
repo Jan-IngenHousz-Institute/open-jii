@@ -1,5 +1,5 @@
 import type { CalibrationFamily } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
-import { serialsMatch } from "@repo/api/domains/iot/iot.schema";
+import { isAddressPart, serialsMatch } from "@repo/api/domains/iot/iot.schema";
 
 interface RegisteredDevice {
   id: string;
@@ -21,6 +21,10 @@ export function unitOnPort(
 ): UnitOnPort {
   if (reportedSerial === undefined || reportedSerial.trim() === "") {
     return reportedSerial === undefined ? { kind: "waiting" } : { kind: "unnamed" };
+  }
+  // Two units can share the four bytes a MultispeQ reports, so they never pick a device.
+  if (isAddressPart(reportedSerial, family)) {
+    return { kind: "unregistered", serial: reportedSerial };
   }
 
   // Family as well as serial: two families could print the same identifier, and a

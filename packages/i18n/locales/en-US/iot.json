@@ -264,6 +264,7 @@
         "serialsLabel": "Serial numbers",
         "serialsPlaceholder": "AA:BB:CC:DD:EE:01\nAA:BB:CC:DD:EE:02, North gate",
         "serialsHint": "One device per line: the serial alone, or serial, name.",
+        "multispeqHint": "A MultispeQ registers under its full Bluetooth address, six bytes such as A0:B1:C2:D3:E4:F5, so a line with only the four bytes it reports is invalid.",
         "overCap": "{{count}} devices; at most 100 per batch",
         "registryError": "The device registry could not be loaded, so pasted serials cannot be checked.",
         "tooManyLines": "Only the first {{max}} lines are read; split larger batches.",
@@ -314,7 +315,8 @@
         "submit": "Register",
         "createSuccess": "Device registered",
         "createError": "Failed to register device",
-        "createSuccessNext": "Next: activate it with a certificate."
+        "createSuccessNext": "Next: activate it with a certificate.",
+        "multispeqAddress": "Type the MultispeQ's full Bluetooth address, six bytes such as A0:B1:C2:D3:E4:F5."
       },
       "remove": {
         "title": "Delete device",
@@ -843,7 +845,7 @@
       },
       "choose": {
         "hint": "Pick the procedure for this device. Each one names the steps the bench will walk and what it computes.",
-        "empty": "No calibration procedure is published for this device family yet."
+        "empty": "No calibration procedure is released for this device family yet."
       },
       "connect": {
         "hint": "Plug the unit in with its USB cable and make sure it is switched on. Then select Connect device, and the browser lists this computer's ports. Select the unit's port in that list, then click the browser's Connect button.",
@@ -869,7 +871,7 @@
         "roleMissing": "Connect the instruments the run needs before continuing.",
         "unitConfirmed": "Serial {{serial}} matches this device's record.",
         "wrongUnit": "This unit reports serial {{reported}}, but this device is registered as {{expected}}. Coefficients would go to the wrong unit, so the run cannot start.",
-        "unnamedUnit": "The unit on this port did not report a serial number, so it cannot be checked against this device's record. Make sure the right one is connected.",
+        "unnamedUnit": "The unit on this port cannot be checked against this device's record. Make sure the right one is connected.",
         "unitNamed": "Reports {{serial}}"
       },
       "prompt": {
@@ -915,7 +917,7 @@
         "reject": "Reject",
         "approveFailed": "Could not approve this run.",
         "rejectFailed": "Could not reject this run.",
-        "testRun": "A test run cannot be approved. Release the calibration first.",
+        "testRun": "A test run cannot be approved. Release the calibration and run it again.",
         "previousUnknown": "nothing in force before",
         "previousLabel": "was",
         "unchanged": "unchanged",

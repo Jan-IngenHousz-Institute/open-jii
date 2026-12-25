@@ -36,6 +36,21 @@ describe("unitOnPort", () => {
     expect(unitOnPort("a4cf12aa93b0", "minipar", [AMBIT])).toMatchObject({ kind: "unregistered" });
   });
 
+  // Units share leading bytes when one maker's addresses run on, so the operator picks.
+  it("leaves the device to the operator when a MultispeQ reports four bytes of its address", () => {
+    const fleet = ["A0:B1:C2:D3:E4:F5", "A0:B1:C2:D3:00:01"].map((serialNumber, index) => ({
+      id: `22222222-2222-4222-8222-22222222222${index}`,
+      name: null,
+      serialNumber,
+      deviceType: "multispeq",
+    }));
+
+    expect(unitOnPort("a0:b1:c2:d3", "multispeq", fleet)).toEqual({
+      kind: "unregistered",
+      serial: "a0:b1:c2:d3",
+    });
+  });
+
   it("copes with a fleet that has not loaded yet", () => {
     expect(unitOnPort("a4cf12aa93b0", "ambit", undefined)).toMatchObject({ kind: "unregistered" });
   });

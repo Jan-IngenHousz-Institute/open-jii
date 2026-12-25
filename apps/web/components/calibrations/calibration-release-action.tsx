@@ -24,8 +24,9 @@ export function CalibrationReleaseAction({ definition }: CalibrationReleaseActio
   const locale = useLocale();
   const [isConfirming, setIsConfirming] = useState(false);
   const autosave = useAutosaveStatus();
-  // An edit still waiting to save would land after the copy was taken and be refused.
-  const isSaving = autosave?.status === "dirty" || autosave?.status === "saving";
+  // Releasing freezes what is saved, so an edit that has not saved would be lost for good.
+  const hasUnsavedEdit = autosave?.hasUnsavedChanges ?? false;
+  const isSaving = autosave?.status === "saving";
 
   const { mutate: release, isPending } = useReleaseCalibrationDefinition();
 
@@ -49,7 +50,12 @@ export function CalibrationReleaseAction({ definition }: CalibrationReleaseActio
 
   return (
     <>
-      <Button variant="outline" size="sm" disabled={isSaving} onClick={() => setIsConfirming(true)}>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={hasUnsavedEdit || isSaving}
+        onClick={() => setIsConfirming(true)}
+      >
         <Lock className="mr-2 h-4 w-4" />
         {t("iot.calibration.detail.release")}
       </Button>

@@ -7,10 +7,11 @@ import { getSensorFamilyLabel } from "@/util/sensor-family";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { zRegisterIotDeviceFields } from "@repo/api/domains/iot/iot.schema";
+import { isMultispeqAddress, zRegisterIotDeviceFields } from "@repo/api/domains/iot/iot.schema";
 import { zSensorFamily } from "@repo/api/domains/protocol/protocol.schema";
 import { useTranslation } from "@repo/i18n";
 import { Button } from "@repo/ui/components/button";
@@ -42,16 +43,29 @@ import { toast } from "@repo/ui/hooks/use-toast";
 
 import { OrganizationPicker } from "../organizations/organization-picker";
 
+type Translate = ReturnType<typeof useTranslation>["t"];
+
 // Name stays optional without the contract's min(1) so an empty field is valid in the form;
-// it is stripped before submit.
-const registerIotDeviceFormSchema = zRegisterIotDeviceFields.extend({
-  name: z.string().max(255).optional(),
-});
+// it is stripped before submit. The contract refuses a MultispeQ serial that is not a full
+// address too, in English; the form says it in words.
+function registerIotDeviceFormSchema(t: Translate) {
+  return zRegisterIotDeviceFields
+    .extend({ name: z.string().max(255).optional() })
+    .superRefine((values, ctx) => {
+      if (values.deviceType === "multispeq" && !isMultispeqAddress(values.serialNumber)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["serialNumber"],
+          message: t("iot.devices.dialog.multispeqAddress"),
+        });
+      }
+    });
+}
 
 // Phones register themselves through the app, never through this dialog.
 const registrableFamilies = zSensorFamily.options.filter((value) => value !== "mobile");
 
-type RegisterIotDeviceFormValues = z.infer<typeof registerIotDeviceFormSchema>;
+type RegisterIotDeviceFormValues = z.infer<ReturnType<typeof registerIotDeviceFormSchema>>;
 
 interface RegisterIotDeviceDialogProps {
   open: boolean;
@@ -72,8 +86,9 @@ export function RegisterIotDeviceDialog({
   const locale = useLocale();
   const router = useRouter();
 
+  const formSchema = useMemo(() => registerIotDeviceFormSchema(t), [t]);
   const form = useForm<RegisterIotDeviceFormValues>({
-    resolver: zodResolver(registerIotDeviceFormSchema),
+    resolver: zodResolver(formSchema),
     defaultValues: {
       serialNumber: defaultSerialNumber ?? "",
       deviceType: defaultDeviceType,

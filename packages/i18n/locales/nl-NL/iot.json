@@ -264,6 +264,7 @@
         "serialsLabel": "Serienummers",
         "serialsPlaceholder": "AA:BB:CC:DD:EE:01\nAA:BB:CC:DD:EE:02, Noordpoort",
         "serialsHint": "Eén apparaat per regel: alleen het serienummer, of serienummer, naam.",
+        "multispeqHint": "Een MultispeQ wordt geregistreerd onder zijn volledige Bluetooth-adres, zes bytes zoals A0:B1:C2:D3:E4:F5, dus een regel met alleen de vier bytes die hij meldt is ongeldig.",
         "overCap": "{{count}} apparaten; maximaal 100 per batch",
         "registryError": "Het apparaatregister kon niet worden geladen, dus geplakte serienummers kunnen niet worden gecontroleerd.",
         "tooManyLines": "Alleen de eerste {{max}} regels worden gelezen; splits grotere batches op.",
@@ -314,7 +315,8 @@
         "submit": "Registreren",
         "createSuccess": "Apparaat geregistreerd",
         "createError": "Apparaat registreren mislukt",
-        "createSuccessNext": "Volgende stap: activeren met een certificaat."
+        "createSuccessNext": "Volgende stap: activeren met een certificaat.",
+        "multispeqAddress": "Typ het volledige Bluetooth-adres van de MultispeQ, zes bytes zoals A0:B1:C2:D3:E4:F5."
       },
       "remove": {
         "title": "Apparaat verwijderen",
@@ -843,7 +845,7 @@
       },
       "choose": {
         "hint": "Kies de procedure voor dit apparaat. Elke procedure benoemt de stappen op de meetbank en wat ze berekent.",
-        "empty": "Voor deze apparaatfamilie is nog geen kalibratieprocedure gepubliceerd."
+        "empty": "Voor deze apparaatfamilie is nog geen kalibratieprocedure vrijgegeven."
       },
       "connect": {
         "hint": "Sluit de unit aan met de USB-kabel en zorg dat hij aanstaat. Kies daarna Apparaat verbinden, dan toont de browser de poorten van deze computer. Selecteer in die lijst de poort van de unit en klik daarna op de knop Verbinden van de browser.",
@@ -869,7 +871,7 @@
         "roleMissing": "Verbind de instrumenten die de meting nodig heeft voordat u verdergaat.",
         "unitConfirmed": "Serienummer {{serial}} komt overeen met het record van dit apparaat.",
         "wrongUnit": "Dit exemplaar meldt serienummer {{reported}}, maar dit apparaat staat geregistreerd als {{expected}}. De coëfficiënten zouden naar het verkeerde exemplaar gaan, dus de run kan niet starten.",
-        "unnamedUnit": "Het exemplaar op deze poort meldde geen serienummer, dus het kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
+        "unnamedUnit": "Het exemplaar op deze poort kan niet tegen het record van dit apparaat worden gecontroleerd. Zorg dat het juiste is aangesloten.",
         "unitNamed": "Meldt {{serial}}"
       },
       "prompt": {
@@ -915,7 +917,7 @@
         "reject": "Afwijzen",
         "approveFailed": "Deze run kon niet worden goedgekeurd.",
         "rejectFailed": "Deze run kon niet worden afgewezen.",
-        "testRun": "Een testrun kan niet worden goedgekeurd. Geef eerst de kalibratie vrij.",
+        "testRun": "Een testrun kan niet worden goedgekeurd. Geef de kalibratie vrij en voer haar opnieuw uit.",
         "previousUnknown": "eerder niets van kracht",
         "previousLabel": "eerder",
         "unchanged": "ongewijzigd",

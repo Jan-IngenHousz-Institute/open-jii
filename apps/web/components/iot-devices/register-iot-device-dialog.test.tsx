@@ -42,34 +42,50 @@ describe("RegisterIotDeviceDialog", () => {
   it("says why the platform refused, and stays open", async () => {
     const onOpenChange = vi.fn();
     server.mount(contract.iot.registerIotDevice, {
-      status: 400,
-      body: {
-        defined: false,
-        code: "BAD_REQUEST",
-        status: 400,
-        message: "A MultispeQ is registered under its full address",
-      },
+      status: 409,
+      body: { code: "CONFLICT", message: "This serial number is already registered" },
     });
     const user = userEvent.setup();
 
     render(<RegisterIotDeviceDialog open onOpenChange={onOpenChange} />);
     await user.type(
       screen.getByPlaceholderText("iot.devices.dialog.serialPlaceholder"),
-      "1a2b3c4d",
+      "E8:F6:0A:B1:1D:D4",
     );
     await user.click(screen.getByRole("combobox"));
-    await user.click(await screen.findByRole("option", { name: "MultispeQ" }));
+    await user.click(await screen.findByRole("option", { name: "Ambyte" }));
     await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
 
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({
           title: "iot.devices.dialog.createError",
-          description: "A MultispeQ is registered under its full address",
+          description: "This serial number is already registered",
         }),
       ),
     );
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("asks for a MultispeQ's full address before it sends anything", async () => {
+    const spy = server.mount(contract.iot.registerIotDevice, { body: createIotDevice() });
+    const user = userEvent.setup();
+
+    render(<RegisterIotDeviceDialog open onOpenChange={vi.fn()} />);
+    const serial = screen.getByPlaceholderText("iot.devices.dialog.serialPlaceholder");
+    await user.type(serial, "1a2b3c4d");
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: "MultispeQ" }));
+    await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+
+    expect(await screen.findByText("iot.devices.dialog.multispeqAddress")).toBeInTheDocument();
+    expect(spy.called).toBe(false);
+
+    await user.clear(serial);
+    await user.type(serial, "A0:B1:C2:D3:E4:F5");
+    await user.click(screen.getByRole("button", { name: "iot.devices.dialog.submit" }));
+
+    await waitFor(() => expect(spy.body).toMatchObject({ serialNumber: "A0:B1:C2:D3:E4:F5" }));
   });
 
   it("does not offer the mobile family, phones register themselves via the app", async () => {

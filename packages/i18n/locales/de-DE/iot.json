@@ -264,6 +264,7 @@
         "serialsLabel": "Seriennummern",
         "serialsPlaceholder": "AA:BB:CC:DD:EE:01\nAA:BB:CC:DD:EE:02, Nordtor",
         "serialsHint": "Ein Gerät pro Zeile: nur die Seriennummer, oder Seriennummer, Name.",
+        "multispeqHint": "Ein MultispeQ wird unter seiner vollständigen Bluetooth-Adresse registriert, sechs Bytes wie A0:B1:C2:D3:E4:F5, daher ist eine Zeile mit nur den vier Bytes, die es meldet, ungültig.",
         "overCap": "{{count}} Geräte; höchstens 100 pro Stapel",
         "registryError": "Das Geräteregister konnte nicht geladen werden, daher können eingefügte Seriennummern nicht geprüft werden.",
         "tooManyLines": "Nur die ersten {{max}} Zeilen werden gelesen; teilen Sie größere Stapel auf.",
@@ -314,7 +315,8 @@
         "submit": "Registrieren",
         "createSuccess": "Gerät registriert",
         "createError": "Gerät konnte nicht registriert werden",
-        "createSuccessNext": "Nächster Schritt: mit einem Zertifikat aktivieren."
+        "createSuccessNext": "Nächster Schritt: mit einem Zertifikat aktivieren.",
+        "multispeqAddress": "Geben Sie die vollständige Bluetooth-Adresse des MultispeQ ein, sechs Bytes wie A0:B1:C2:D3:E4:F5."
       },
       "remove": {
         "title": "Gerät löschen",
@@ -843,7 +845,7 @@
       },
       "choose": {
         "hint": "Wählen Sie das Verfahren für dieses Gerät. Jedes benennt die Schritte an der Messbank und was es berechnet.",
-        "empty": "Für diese Gerätefamilie ist noch kein Kalibrierverfahren veröffentlicht."
+        "empty": "Für diese Gerätefamilie ist noch kein Kalibrierverfahren festgeschrieben."
       },
       "connect": {
         "hint": "Schließen Sie die Einheit mit ihrem USB-Kabel an und stellen Sie sicher, dass sie eingeschaltet ist. Wählen Sie dann Gerät verbinden, und der Browser listet die Ports dieses Computers auf. Wählen Sie in dieser Liste den Port der Einheit aus und klicken Sie dann auf die Schaltfläche Verbinden des Browsers.",
@@ -869,7 +871,7 @@
         "roleMissing": "Verbinden Sie die benötigten Instrumente, bevor Sie fortfahren.",
         "unitConfirmed": "Seriennummer {{serial}} stimmt mit dem Datensatz dieses Geräts überein.",
         "wrongUnit": "Dieses Gerät meldet die Seriennummer {{reported}}, registriert ist dieses Gerät aber als {{expected}}. Die Koeffizienten gingen an das falsche Gerät, daher kann der Lauf nicht starten.",
-        "unnamedUnit": "Das Gerät an diesem Port hat keine Seriennummer gemeldet, daher lässt es sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
+        "unnamedUnit": "Das Gerät an diesem Port lässt sich nicht mit dem Datensatz dieses Geräts abgleichen. Stellen Sie sicher, dass das richtige angeschlossen ist.",
         "unitNamed": "Meldet {{serial}}"
       },
       "prompt": {
@@ -915,7 +917,7 @@
         "reject": "Ablehnen",
         "approveFailed": "Dieser Lauf konnte nicht freigegeben werden.",
         "rejectFailed": "Dieser Lauf konnte nicht abgelehnt werden.",
-        "testRun": "Ein Testlauf kann nicht freigegeben werden. Schreiben Sie zuerst die Kalibrierung fest.",
+        "testRun": "Ein Testlauf kann nicht freigegeben werden. Schreiben Sie die Kalibrierung fest und führen Sie sie erneut aus.",
         "previousUnknown": "vorher nichts in Kraft",
         "previousLabel": "vorher",
         "unchanged": "unverändert",
