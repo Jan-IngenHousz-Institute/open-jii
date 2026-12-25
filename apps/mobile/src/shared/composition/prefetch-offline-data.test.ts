@@ -19,6 +19,7 @@ vi.mock("~/shared/api/list-queries", () => ({
   },
 }));
 vi.mock("~/shared/api/orpc", () => ({ orpc: {} }));
+vi.mock("~/features/auth/services/session-cache", () => ({ getCachedSession: () => null }));
 vi.mock("~/shared/observability/product-events", () => ({ trackProductEvent: vi.fn() }));
 vi.mock("~/shared/observability/logger", () => ({
   createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
