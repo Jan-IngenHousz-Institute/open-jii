@@ -6,18 +6,17 @@ import { revalidateAuth } from "~/app/actions/revalidate";
 import { authClient } from "@repo/auth/client";
 
 /**
- * Hook to update user
+ * Hook to load the session from the server after the account changed outside the auth routes.
+ * The session cookie keeps a copy of the account for up to a day; this replaces that copy.
  */
-export function useUpdateUser() {
+export function useRefreshSession() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { name?: string; image?: string; registered?: boolean }) => {
-      const response = await authClient.updateUser(data);
-      return response;
-    },
+    mutationFn: () => authClient.getSession({ query: { disableCookieCache: true } }),
     onSuccess: async (response) => {
       if (response.data) {
+        authClient.$store.notify("$sessionSignal");
         await queryClient.invalidateQueries({ queryKey: ["auth"] });
 
         // `registered` decides whether the platform layout redirects to registration, and a
