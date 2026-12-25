@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import React from "react";
-import { View } from "react-native";
+import { TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import type { FlowNode } from "~/shared/measurements/flow-node";
 
@@ -83,5 +83,25 @@ describe("MultipleChoiceQuestion", () => {
 
     fireEvent.press(screen.getByText("Yes"));
     expect(onSelect).toHaveBeenCalledWith("");
+  });
+
+  it("fits the options to the window again after it is rotated or resized", () => {
+    const optionWidths = () =>
+      screen.UNSAFE_getAllByType(TouchableOpacity).map((option) => option.props.style.width);
+    const node = makeNode(["Yes", "No"]);
+
+    const { rerender } = render(
+      <MultipleChoiceQuestion node={node} selectedValue="" onSelect={vi.fn()} />,
+    );
+    expect(optionWidths()).toEqual([355, 355]);
+
+    vi.mocked(useWindowDimensions).mockReturnValue({
+      width: 1280,
+      height: 800,
+      scale: 2,
+      fontScale: 1,
+    });
+    rerender(<MultipleChoiceQuestion node={node} selectedValue="" onSelect={vi.fn()} />);
+    expect(optionWidths()).toEqual([620, 620]);
   });
 });
