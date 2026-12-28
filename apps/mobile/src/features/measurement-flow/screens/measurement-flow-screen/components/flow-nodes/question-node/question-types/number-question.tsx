@@ -32,18 +32,19 @@ function restoreCommas(text: string, shown: string, typed: string) {
   // The answer was cleared or changed from outside.
   if (toAnswer(typed) !== shown) return text;
 
-  if (text.startsWith(shown)) {
-    const added = text.slice(shown.length);
+  if (text.slice(0, -1) === shown) {
+    const key = text.slice(-1);
     // A second sign after 1,5 is a slip. It must not turn the answer into 15.
-    const isSlip = /^[.,]/.test(added) && !GROUPED_THOUSANDS.test(typed);
-    return isSlip ? text : typed + added;
+    const isSlip = /[.,]/.test(key) && !GROUPED_THOUSANDS.test(typed);
+    return isSlip ? text : typed + key;
   }
 
-  if (shown.startsWith(text)) {
-    const shortened = typed.slice(0, typed.length - (shown.length - text.length));
+  if (text === shown.slice(0, -1)) {
+    const shortened = typed.slice(0, -1);
     if (toAnswer(shortened) === text) return shortened;
   }
 
+  // More than one key changed, as in a paste over the whole answer.
   return text;
 }
 

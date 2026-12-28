@@ -112,6 +112,20 @@ describe("NumberQuestion", () => {
     expect(type(keys).at(-1)).toBe(saved);
   });
 
+  it("reads a paste over the whole answer as a new number", () => {
+    render(<Question />);
+    const input = screen.getByPlaceholderText("Width");
+
+    type("1,234,567");
+    fireEvent.changeText(input, "1234567,8");
+    expect(input.props.value).toBe("1234567.8");
+
+    fireEvent.press(screen.getByTestId("clear"));
+    type("1,234,567");
+    fireEvent.changeText(input, "1234");
+    expect(type(",5").at(-1)).toBe("1234.5");
+  });
+
   it("forgets the comma when the answer is replaced or cleared", () => {
     render(<Question />);
     type("1,234");
