@@ -129,6 +129,35 @@ describe("NumberQuestion", () => {
     expect(screen.getByPlaceholderText("Width").props.value).toBe(saved);
   });
 
+  it.each([
+    ["1,234.5", "1234.5"],
+    ["1,234,567", "1234567"],
+    ["1,234,567,890", "1234567890"],
+    ["-0,25", "-0.25"],
+  ])("keeps the value of %j when the next key arrives before a render", (keys, saved) => {
+    let answer = "";
+    const onChange = (next: string) => {
+      answer = next;
+    };
+    const question = (value: string) => (
+      <NumberQuestion content={content} value={value} onChange={onChange} />
+    );
+    const { rerender } = render(question(""));
+    for (let delay = 0; delay < keys.length - 1; delay++) {
+      rerender(question(""));
+      let text = "";
+      for (let i = 0; i < keys.length; i++) {
+        text += keys[i];
+        fireEvent.changeText(screen.getByPlaceholderText("Width"), text);
+        if (i !== delay) {
+          text = answer;
+          rerender(question(text));
+        }
+      }
+      expect(text).toBe(saved);
+    }
+  });
+
   it("reads a paste over the whole answer as a new number", () => {
     render(<Question />);
     const input = screen.getByPlaceholderText("Width");

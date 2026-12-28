@@ -24,13 +24,24 @@ function toAnswer(typed: string) {
   return isDecimalComma ? typed.replace(",", ".") : typed.replaceAll(",", "");
 }
 
+interface NumberEdit {
+  renderedValue: string;
+  nativeText: string;
+  typed: string;
+}
+
 /**
  * The field shows 1,234 as 1.234, so the next key comes back without the comma. This puts it back
  * into `text`, because only the next sign tells whether that comma grouped thousands.
  */
-function restoreCommas(text: string, shown: string, typed: string) {
-  // The answer was cleared or changed from outside.
-  if (toAnswer(typed) !== shown) return text;
+function restoreCommas(text: string, value: string, previous: NumberEdit) {
+  const { typed } = previous;
+  const answer = toAnswer(typed);
+  // Android can send the next key before it displays the formatted answer.
+  const appending = text.slice(0, -1) === previous.nativeText;
+  if (value !== answer && !(appending && value === previous.renderedValue)) return text;
+
+  const shown = appending ? previous.nativeText : answer;
 
   if (text.startsWith(shown)) {
     const added = text.slice(shown.length);
@@ -53,15 +64,16 @@ export function NumberQuestion({ content, value, onChange }: NumberQuestionProps
   const themeColors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
 
-  const typedRef = useRef(value);
+  const lastEdit = useRef<NumberEdit>({ renderedValue: value, nativeText: value, typed: value });
 
   const handleTextChange = (text: string) => {
-    const typed = restoreCommas(text, value, typedRef.current).replace(/[^0-9.,-]/g, "");
-    typedRef.current = typed;
+    const typed = restoreCommas(text, value, lastEdit.current).replace(/[^0-9.,-]/g, "");
+    lastEdit.current = { renderedValue: value, nativeText: text, typed };
     onChange(toAnswer(typed));
   };
 
   const handleClear = () => {
+    lastEdit.current = { renderedValue: "", nativeText: "", typed: "" };
     onChange("");
   };
 
@@ -75,7 +87,9 @@ export function NumberQuestion({ content, value, onChange }: NumberQuestionProps
         onChangeText={handleTextChange}
         onSelectionChange={({ nativeEvent: { selection } }) => {
           // Selected text can be replaced by a paste, so from here on only the shown answer counts.
-          if (selection.start !== selection.end) typedRef.current = value;
+          if (selection.start !== selection.end) {
+            lastEdit.current = { renderedValue: value, nativeText: value, typed: value };
+          }
         }}
         keyboardType="numeric"
         containerStyle={{ marginBottom: 0 }}
