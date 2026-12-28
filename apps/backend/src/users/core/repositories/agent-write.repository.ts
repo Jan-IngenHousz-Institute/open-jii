@@ -16,11 +16,13 @@ import {
   gt,
   lte,
   isNull,
+  ne,
   oauthConsents,
   sql,
 } from "@repo/database";
 import type { DatabaseInstance, Transaction } from "@repo/database";
 
+import { ASSISTANT_CLIENT } from "../../../common/config/agent-requests";
 import { ApiGrantService } from "../../../common/modules/mcp/services/auth/api-grant";
 import type {
   StartWrite,
@@ -73,8 +75,10 @@ export class AgentWriteRepository {
         requestHash,
       };
       if (key) await lockRequest(tx, [userId, clientId, operation, idempotencyKey], signal);
-      if (!(await this.grants.lockWrite(tx, request)))
-        throw AppError.forbidden("Access lost.", "access_lost");
+      const allowed = request.authorize
+        ? await request.authorize(tx)
+        : await this.grants.lockWrite(tx, request);
+      if (!allowed) throw AppError.forbidden("Access lost.", "access_lost");
       signal?.throwIfAborted();
       if (key) {
         const originals = await tx
@@ -200,6 +204,8 @@ export class AgentWriteRepository {
         and(
           eq(agentWrites.userId, userId),
           isNull(oauthConsents.id),
+          // The assistant is part of openJII, not an app someone can connect.
+          ne(agentWrites.clientId, ASSISTANT_CLIENT.id),
           gt(agentWrites.createdAt, retentionStart),
         ),
       )

@@ -13,8 +13,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 
 import { MCP_SCOPES, TOOL_REGISTRY, WRITE_OPERATION_ANNOTATIONS } from "@repo/mcp/tool-registry";
+import type { ToolName } from "@repo/mcp/tool-registry";
 
-import { agentCaller, agentLogClientId } from "../../../../config/agent-requests";
+import { agentCaller, agentLogClientId, runAsAgent } from "../../../../config/agent-requests";
 import { OperationCatalogue } from "../catalogue/operation-catalogue";
 import { createOperationRegistrar } from "../catalogue/orpc-registrar";
 import { OPERATION_CANCELLED_STATUS } from "../dispatch/internal-operation-dispatch";
@@ -395,6 +396,26 @@ export class McpCalls {
         throw error;
       }
     });
+  }
+
+  /** Records one of the assistant's operations as an agent's call is, under the same log policy. */
+  record<T>(tool: ToolName, caller: AuthInfo, run: () => Promise<T>): Promise<T> {
+    const started = performance.now();
+    const call: Call = {};
+    const finish = (settled: Settled) =>
+      this.write({ tool }, caller, started, call.settled ?? settled, call.operation);
+    return runAsAgent(caller, () =>
+      this.calls.run(call, async () => {
+        try {
+          const result = await run();
+          finish(SUCCEEDED);
+          return result;
+        } catch (error) {
+          finish(settle(error));
+          throw error;
+        }
+      }),
+    );
   }
 
   private targetOf(method: Method, params: Record<string, unknown> | undefined): McpCallTarget {

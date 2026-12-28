@@ -1,10 +1,14 @@
-interface WriteGrant {
+import type { Transaction } from "@repo/database";
+
+export interface WriteGrant {
   userId: string;
   clientId: string;
   clientName: string;
   grantId: string;
   grantVersion: number;
   writePolicyVersion: number;
+  /** Checks the permission inside the reservation. Without it, the app's OAuth consent is checked. */
+  authorize?: (tx: Transaction) => Promise<boolean>;
 }
 
 export const MCP_AGENT_WRITES = Symbol("MCP_AGENT_WRITES");

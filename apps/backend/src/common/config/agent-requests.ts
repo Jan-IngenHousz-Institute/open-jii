@@ -2,6 +2,12 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { IncomingMessage } from "node:http";
 
+/**
+ * Names the in-app assistant in change records and logs. OAuth client IDs here are generated or are
+ * metadata URLs, so no connected app can hold this one.
+ */
+export const ASSISTANT_CLIENT = { id: "openjii-assistant", name: "Ask openJII" } as const;
+
 export interface BridgedRequest {
   request: IncomingMessage;
   reportedStatus?: number;
@@ -58,6 +64,7 @@ export function clientIdDigestPrefix(clientId: string): "cimd-" | "client-" | un
 /** Never fall back to a private client ID if the verifier's digest is missing or malformed. */
 export function agentLogClientId(caller: AuthInfo | undefined): string | undefined {
   if (!caller) return undefined;
+  if (caller.clientId === ASSISTANT_CLIENT.id) return caller.clientId;
   const prefix = clientIdDigestPrefix(caller.clientId);
   if (!prefix) return caller.clientId;
   const id = caller.extra?.logClientId;

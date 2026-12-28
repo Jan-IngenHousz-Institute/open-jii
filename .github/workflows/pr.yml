@@ -566,6 +566,7 @@ jobs:
           pnpm exec vitest run --no-coverage \
             src/common/modules/mcp/services/auth/api-grant.spec.ts \
             src/common/modules/mcp/services/catalogue/api-parity.integration.spec.ts \
+            src/common/modules/mcp/services/dispatch/assistant-operations.spec.ts \
             src/common/modules/mcp/services/dispatch/conditional-writes.spec.ts
 
       - name: Save coverage artifacts for main branch upload
