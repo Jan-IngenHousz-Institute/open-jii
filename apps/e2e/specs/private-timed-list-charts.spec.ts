@@ -7,6 +7,7 @@ import {
 
 import { expect, test } from "../fixtures.ts";
 import {
+  expectedTimedSeries,
   openPrivateTimedChart,
   PRIVATE_TIMED_TABLE,
   privateTimedReadings,
@@ -72,8 +73,7 @@ test.describe("authorized private timed readings", { tag: "@store" }, () => {
     }) => {
       test.setTimeout(90_000);
       const readings = await privateTimedReadings();
-      const expected = readingsByTime(readings.flat());
-      const baselines = readingsByTime(readings.map((trace) => trace[0]));
+      const { api, chart, baselines } = expectedTimedSeries(readings);
       const { experiment } = await openPrivateTimedChart(page, type);
       const response = await page.request.post(
         `${process.env.E2E_API_URL ?? "http://localhost:3020"}/api/v1/experiments/${experiment.id}/data/query`,
@@ -88,14 +88,14 @@ test.describe("authorized private timed readings", { tag: "@store" }, () => {
       );
       expect(response.ok()).toBe(true);
       const data = zExperimentDataResponse.parse(await response.json())[0].data;
-      expect(data?.totalRows).toBe(expected.length);
+      expect(data?.totalRows).toBe(api.length);
       expect(data?.truncated).toBe(false);
       // Only booleans and counts enter failure reports, never a private reading.
       expect(
         data?.rows.every(
           (row, index) =>
-            Number(row.__openjii_reading_time) === expected[index].t &&
-            Number(row.__openjii_reading_value) === expected[index].v,
+            Number(row.__openjii_reading_time) === api[index].t &&
+            Number(row.__openjii_reading_value) === api[index].v,
         ),
       ).toBe(true);
 
@@ -104,11 +104,11 @@ test.describe("authorized private timed readings", { tag: "@store" }, () => {
       const wasReduced = type === "line" && (await showEveryPoint(page));
       await expect
         .poll(async () => (await plottedSeries(page))[0]?.x.length ?? Infinity)
-        .toBe(expected.length);
+        .toBe(chart.length);
       const drawn = await plottedSeries(page);
       expect(
         drawn[0].x.every(
-          (value, index) => value === expected[index].t && drawn[0].y[index] === expected[index].v,
+          (value, index) => value === chart[index].t && drawn[0].y[index] === chart[index].v,
         ),
       ).toBe(true);
       expect(drawn[1].x.length).toBe(baselines.length);
@@ -134,10 +134,10 @@ test.describe("authorized private timed readings", { tag: "@store" }, () => {
         await reset.click();
         await expect(reset).toBeHidden();
         // A chart can drop markers while retaining every point.
-        if (reducedCount < expected.length) {
+        if (reducedCount < chart.length) {
           await expect
             .poll(async () => (await plottedSeries(page))[0]?.x.length ?? Infinity)
-            .toBeLessThan(expected.length);
+            .toBeLessThan(chart.length);
         }
       }
       await page.reload();
@@ -146,7 +146,7 @@ test.describe("authorized private timed readings", { tag: "@store" }, () => {
         JSON.stringify({
           type,
           measurements: readings.length,
-          sourcePoints: expected.length,
+          sourcePoints: chart.length,
           initialDrawnPoints: reducedCount,
           scalarPoints: drawn[1].x.length,
           exactPairsPreserved: true,

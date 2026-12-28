@@ -23,6 +23,17 @@ export function readingsByTime(readings: readonly Reading[]) {
   return [...readings].sort((a, b) => a.t - b.t);
 }
 
+export function expectedTimedSeries(measurements: Reading[][]) {
+  // Only the chart orders by relative_time. For equal reading times, it compares
+  // the first time in each measurement before the measurement ID and list position.
+  const byX = [...measurements].sort(([a], [b]) => a.t - b.t);
+  return {
+    api: readingsByTime(measurements.flat()),
+    chart: readingsByTime(byX.flat()),
+    baselines: byX.map(([first]) => first),
+  };
+}
+
 function isTrace(value: unknown): value is Reading[] {
   return (
     Array.isArray(value) &&

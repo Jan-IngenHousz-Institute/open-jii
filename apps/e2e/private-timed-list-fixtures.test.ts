@@ -2,7 +2,11 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { privateTimedReadings, readingsByTime } from "./private-timed-list-fixtures.ts";
+import {
+  expectedTimedSeries,
+  privateTimedReadings,
+  readingsByTime,
+} from "./private-timed-list-fixtures.ts";
 
 let directory: string;
 let filename: string;
@@ -78,6 +82,27 @@ describe("private timed sample input", () => {
       { t: 1, v: 1 },
       { t: 2, v: 5 },
     ]);
+  });
+
+  it("breaks equal reading times by X for the chart and by measurement for the API", () => {
+    const { api, chart, baselines } = expectedTimedSeries([
+      [
+        { t: 2, v: 20 },
+        { t: 3, v: 30 },
+      ],
+      [
+        { t: 1, v: 10 },
+        { t: 3, v: 31 },
+        { t: 3, v: 32 },
+      ],
+      [
+        { t: 1, v: 11 },
+        { t: 3, v: 33 },
+      ],
+    ]);
+    expect(api.map(({ v }) => v)).toEqual([10, 11, 20, 30, 31, 32, 33]);
+    expect(chart.map(({ v }) => v)).toEqual([10, 11, 20, 31, 32, 33, 30]);
+    expect(baselines.map(({ v }) => v)).toEqual([10, 11, 20]);
   });
 
   it("reserves one chart row per measurement before counting readings", async () => {
