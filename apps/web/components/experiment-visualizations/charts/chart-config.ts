@@ -49,7 +49,7 @@ import type { RidgePlotChartOptions } from "./statistical/ridge-plot/options";
 import type { SPCChartOptions } from "./statistical/spc-control-chart/options";
 import type { ViolinPlotChartOptions } from "./statistical/violin-plot/options";
 
-export type ChartFormConfig = PlotlyChartConfig &
+export type ChartFormConfig = Omit<PlotlyChartConfig, "referenceLines"> &
   Partial<Omit<LineSeriesData, "x" | "y">> &
   Partial<Omit<ScatterSeriesData, "x" | "y">> &
   ColorEncodingOptions &
@@ -221,4 +221,20 @@ export function defaultAxisTypeFor(typeText: string | undefined): AxisType {
     return "category";
   }
   return "linear";
+}
+
+/** Drop defaults from an unused shared X column. Log and custom labels can still
+ * describe the numeric times carried by the readings themselves. */
+export function xAxisWithoutColumn(
+  { xAxisTitle, xAxisType }: Pick<ChartFormConfig, "xAxisTitle" | "xAxisType">,
+  column: string | undefined,
+  columnType: string | undefined,
+) {
+  const inferredScale =
+    (xAxisType === "date" || xAxisType === "category") &&
+    (!columnType || xAxisType === defaultAxisTypeFor(columnType));
+  return {
+    xAxisTitle: xAxisTitle === column ? "" : xAxisTitle,
+    xAxisType: inferredScale ? ("linear" as const) : xAxisType,
+  };
 }

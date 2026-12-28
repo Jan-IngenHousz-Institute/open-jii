@@ -9,6 +9,7 @@ import type {
   ExperimentDataAggregation,
   ExperimentDataFilter,
   ExperimentDataJoin,
+  ExperimentTimedLists,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type {
   ExperimentChartDataConfig,
@@ -32,6 +33,7 @@ export interface SharedRead {
 /** What one chart would read on its own. */
 export interface OwnRead {
   join?: ExperimentDataJoin;
+  timedLists?: ExperimentTimedLists;
   tableName: string;
   columns: string[];
   filters: ExperimentDataFilter[] | undefined;
@@ -111,7 +113,7 @@ export function useDashboardSharedRead(
   own: OwnRead,
 ): SharedReadPlan | undefined {
   const plans = useContext(DashboardSharedReadsContext);
-  const plan = own.join ? undefined : plans?.get(visualizationId);
+  const plan = own.join || own.timedLists ? undefined : plans?.get(visualizationId);
   if (plan === undefined || plan === SHARED_READ_PENDING) {
     return plan;
   }
@@ -220,6 +222,7 @@ function memberOf(
   const canJoinGroup =
     Boolean(dataConfig.tableName) &&
     !dataConfig.join &&
+    !dataConfig.dataSources.some((source) => source.timedList) &&
     !isAggregationActive(dataConfig.aggregation);
   if (!canJoinGroup) {
     return undefined;

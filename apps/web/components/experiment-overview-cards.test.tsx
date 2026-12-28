@@ -88,7 +88,7 @@ describe("ExperimentOverviewCards", () => {
       <ExperimentOverviewCards
         experiments={[
           createExperiment({
-            updatedAt: "2025-06-15T00:00:00.000Z",
+            updatedAt: "2025-06-15T12:00:00.000Z",
             ownerFirstName: "Ada",
             ownerLastName: "Lovelace",
             membersCount: 4,
