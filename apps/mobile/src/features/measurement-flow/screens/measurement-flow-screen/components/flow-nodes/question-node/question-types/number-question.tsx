@@ -32,11 +32,12 @@ function restoreCommas(text: string, shown: string, typed: string) {
   // The answer was cleared or changed from outside.
   if (toAnswer(typed) !== shown) return text;
 
-  if (text.slice(0, -1) === shown) {
-    const key = text.slice(-1);
+  if (text.startsWith(shown)) {
+    const added = text.slice(shown.length);
     // A second sign after 1,5 is a slip. It must not turn the answer into 15.
-    const isSlip = /[.,]/.test(key) && !GROUPED_THOUSANDS.test(typed);
-    return isSlip ? text : typed + key;
+    if (/^[.,]/.test(added) && !GROUPED_THOUSANDS.test(typed)) return text;
+    // One key, or a decimal part pasted behind 1,234: the visible 1.234.5 would be no number.
+    if (added.length === 1 || added.startsWith(".")) return typed + added;
   }
 
   if (text === shown.slice(0, -1)) {
@@ -72,6 +73,10 @@ export function NumberQuestion({ content, value, onChange }: NumberQuestionProps
         placeholder={content.placeholder ?? t("measurementFlow:questionTypes.number.placeholder")}
         value={value}
         onChangeText={handleTextChange}
+        onSelectionChange={({ nativeEvent: { selection } }) => {
+          // Selected text can be replaced by a paste, so from here on only the shown answer counts.
+          if (selection.start !== selection.end) typedRef.current = value;
+        }}
         keyboardType="numeric"
         containerStyle={{ marginBottom: 0 }}
         rightElement={

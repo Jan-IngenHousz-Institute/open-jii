@@ -28,12 +28,19 @@ const enter = (text: string) => {
   return onChange;
 };
 
+const select = (start: number, end: number) =>
+  fireEvent(screen.getByPlaceholderText("Width"), "selectionChange", {
+    nativeEvent: { selection: { start, end } },
+  });
+
 /** Feeds the shown text back, one key at a time, as the phone does. `<` deletes the last character. */
 const type = (keys: string) => {
   const input = screen.getByPlaceholderText("Width");
   return [...keys].map((key) => {
     const shown = String(input.props.value);
-    fireEvent.changeText(input, key === "<" ? shown.slice(0, -1) : shown + key);
+    const text = key === "<" ? shown.slice(0, -1) : shown + key;
+    fireEvent.changeText(input, text);
+    select(text.length, text.length);
     return String(input.props.value);
   });
 };
@@ -112,6 +119,16 @@ describe("NumberQuestion", () => {
     expect(type(keys).at(-1)).toBe(saved);
   });
 
+  it.each([
+    ["1,234", "1.234.5", "1234.5"],
+    ["1,234,567", "1234567.8", "1234567.8"],
+  ])("adds a decimal part pasted behind %j", (keys, text, saved) => {
+    render(<Question />);
+    type(keys);
+    fireEvent.changeText(screen.getByPlaceholderText("Width"), text);
+    expect(screen.getByPlaceholderText("Width").props.value).toBe(saved);
+  });
+
   it("reads a paste over the whole answer as a new number", () => {
     render(<Question />);
     const input = screen.getByPlaceholderText("Width");
@@ -124,6 +141,16 @@ describe("NumberQuestion", () => {
     type("1,234,567");
     fireEvent.changeText(input, "1234");
     expect(type(",5").at(-1)).toBe("1234.5");
+  });
+
+  it("reads a paste over the selected answer as a new number, also when it only adds a comma", () => {
+    render(<Question />);
+    type("1,234,567");
+    select(0, 7);
+    // Android puts the cursor behind the selection before it pastes.
+    select(7, 7);
+    fireEvent.changeText(screen.getByPlaceholderText("Width"), "1234567,");
+    expect(type("8")).toEqual(["1234567.8"]);
   });
 
   it("forgets the comma when the answer is replaced or cleared", () => {
