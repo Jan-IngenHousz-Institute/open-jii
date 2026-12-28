@@ -20,31 +20,20 @@
 #   - dev_subdomain_delegation is OMITTED — prod-only concern
 #   - Route53 REUSES the existing prod zone (no new zone created); DNS records
 #     pointing traffic to DR are only created when var.enable_dns_cutover = true
+#   - CI roles and the GitHub trust are OMITTED — a person applies this root, in
+#     prod's account for a failover, where the foundation's already exist
+#   - The state bucket is made by hand before the first init, see
+#     docs/runbooks/procedures/dr-failover.md
+#   - IAM and CloudFront names are account-wide, so they must differ from prod's
 # ─────────────────────────────────────────────────────────────────────────────
 
-module "terraform_state_s3" {
-  source      = "../../modules/s3"
-  bucket_name = "open-jii-terraform-state-${var.environment}"
+locals {
+  # A mail domain of its own, so DR's SES identity shares no DNS record with the primary's.
+  ses_subdomain = var.enable_ses_cutover ? "mail-dr" : "mail"
 
-  providers = {
-    aws    = aws
-    aws.dr = aws.dr
-  }
-}
-
-module "terraform_state_lock" {
-  source     = "../../modules/dynamodb"
-  table_name = "terraform-state-lock"
-}
-
-module "iam_oidc" {
-  source     = "../../modules/iam-oidc"
-  role_name  = "GithubActionsDeployAccess"
-  repository = "Jan-IngenHousz-Institute/open-jii"
-  aws_region = var.aws_region
-
-  environment         = var.environment
-  github_environments = [var.environment]
+  # DR's load balancer needs a name its certificate covers. CloudFront checks the certificate against
+  # the origin's name or the request's Host, and before the cutover that Host is *.cloudfront.net.
+  api_origin_domain = "api-dr-origin.${var.domain_name}"
 }
 
 module "cloudwatch" {
@@ -99,6 +88,13 @@ module "docusaurus_s3" {
 module "kinesis" {
   source      = "../../modules/kinesis"
   stream_name = "open-jii-${var.environment}-data-ingest-stream"
+
+  # Nothing reads DR's stream until someone points Databricks at it, so keep records for a week.
+  retention_period_hours = 168
+
+  role_name               = "unity-catalog-kinesis-role-${var.environment}"
+  policy_name             = "unity-catalog-kinesis-policy-${var.environment}"
+  self_trust_by_condition = true
 
   workspace_kinesis_credential_id = var.kinesis_credential_id
 }
@@ -290,6 +286,7 @@ module "secrets_rotation_trigger" {
   region           = var.aws_region
   secret_arn       = module.aurora_db.master_user_secret_arn
   environment      = var.environment
+  lambda_role_name = "secrets-rotation-lambda-role-${var.environment}"
 }
 
 # ─── ECR — data sources only (images already replicated from eu-central-1) ────
@@ -323,9 +320,8 @@ data "aws_secretsmanager_secret" "mailchimp" {
   name = "openjii-mailchimp-secrets-${var.primary_environment}"
 }
 
-# NOTE: SES creates DKIM TXT records in the prod Route53 zone.
-# This is gated behind var.enable_ses_cutover to prevent drill runs from
-# overwriting prod DKIM records and disrupting live transactional email.
+# NOTE: DR's identity is mail-dr.<domain>, not the primary's mail.<domain>, so its
+# DNS records are all new names in the shared zone and touch none of the primary's.
 # During drills (enable_ses_cutover=false) the backend sends through the
 # primary region's SES, with the SMTP address `pnpm secrets:ses-smtp dr
 # --copy-from <env>` copies into DR's secret. No DNS records are touched.
@@ -337,14 +333,14 @@ module "ses" {
 
   region                 = var.aws_region
   domain_name            = var.domain_name
-  subdomain              = "mail"
+  subdomain              = local.ses_subdomain
   environment            = var.environment
   use_environment_prefix = false
   route53_zone_id        = module.route53.route53_zone_id
 
   allowed_from_addresses = [
-    "auth@mail.${var.domain_name}",
-    "notifications@mail.${var.domain_name}",
+    "auth@${local.ses_subdomain}.${var.domain_name}",
+    "notifications@${local.ses_subdomain}.${var.domain_name}",
   ]
 
   create_smtp_user            = true
@@ -568,8 +564,8 @@ module "backend_ecs" {
   ]
 
   environment_variables = [
-    { name = "AUTH_EMAIL_FROM", value = "auth@mail.${var.domain_name}" },
-    { name = "EMAIL_FROM", value = "notifications@mail.${var.domain_name}" },
+    { name = "AUTH_EMAIL_FROM", value = "auth@${local.ses_subdomain}.${var.domain_name}" },
+    { name = "EMAIL_FROM", value = "notifications@${local.ses_subdomain}.${var.domain_name}" },
     { name = "DATABRICKS_HOST", value = var.databricks_host },
     { name = "DATABRICKS_CLIENT_ID", value = var.databricks_service_principal_client_id },
     # Older backend images read the job ids, so a rollback still boots on this task definition.
@@ -701,13 +697,29 @@ module "docs_waf" {
 }
 
 # ─── CloudFront ───────────────────────────────────────────────────────────────
+# CloudFront gives a domain to one distribution at a time, and the primary's hold
+# these until someone moves them. So DR's distributions start with the certificates
+# but no domains, and take them with var.enable_dns_cutover. The move comes first:
+# docs/runbooks/procedures/dr-failover.md
+
+resource "aws_route53_record" "api_origin" {
+  zone_id = module.route53.route53_zone_id
+  name    = local.api_origin_domain
+  type    = "A"
+
+  alias {
+    name                   = module.backend_alb.alb_dns_name
+    zone_id                = module.backend_alb.alb_zone_id
+    evaluate_target_health = false
+  }
+}
 
 module "backend_cloudfront" {
   source = "../../modules/backend-cloudfront"
 
   service_name    = "backend"
   environment     = var.environment
-  alb_domain_name = module.backend_alb.alb_dns_name
+  alb_domain_name = aws_route53_record.api_origin.fqdn
 
   custom_header_value = var.api_cloudfront_header_value
 
@@ -716,7 +728,7 @@ module "backend_cloudfront" {
   max_ttl     = 0
 
   certificate_arn = module.route53.cloudfront_certificate_arns["api"]
-  custom_domain   = module.route53.api_domain
+  custom_domain   = var.enable_dns_cutover ? module.route53.api_domain : ""
   waf_acl_id      = module.backend_waf.cloudfront_web_acl_arn
 
   enable_logging = true
@@ -735,7 +747,7 @@ module "docs_cloudfront" {
   aws_region      = var.aws_region
   bucket_name     = module.docusaurus_s3.bucket_name
   certificate_arn = module.route53.cloudfront_certificate_arns["docs"]
-  custom_domain   = module.route53.docs_domain
+  custom_domain   = var.enable_dns_cutover ? module.route53.docs_domain : ""
   waf_acl_id      = module.docs_waf.cloudfront_web_acl_arn
 
   # Fumadocs static export: legacy 301 redirects + clean-URL rewrite + real 404.
@@ -751,7 +763,9 @@ module "opennext" {
   environment  = var.environment
   region       = var.aws_region
 
-  domain_name     = module.route53.environment_domain
+  cloudfront_name_prefix = "open-jii-${var.environment}"
+
+  domain_name     = var.enable_dns_cutover ? module.route53.environment_domain : ""
   certificate_arn = module.route53.cloudfront_certificate_arns["web"]
   hosted_zone_id  = module.route53.route53_zone_id
 
@@ -827,8 +841,9 @@ data "aws_acm_certificate" "cloudfront_docs" {
 # To deploy DR stack safely (no traffic impact):
 #   terraform apply -var="enable_dns_cutover=false"
 #
-# To cut traffic over to DR (actual failover):
+# To cut traffic over to DR (actual failover), move the domains first, then:
 #   terraform apply -var="enable_dns_cutover=true"
+# The whole procedure, and the way back: docs/runbooks/procedures/dr-failover.md
 #
 module "route53" {
   source = "../../modules/route53"
@@ -839,6 +854,10 @@ module "route53" {
 
   existing_zone_id   = var.existing_route53_zone_id
   create_dns_records = var.enable_dns_cutover
+
+  # The primary's records already exist under these names.
+  overwrite_dns_records            = true
+  regional_certificate_extra_names = [local.api_origin_domain]
 
   # Reuse prod's already-validated us-east-1 CloudFront certs — no propagation wait
   existing_cloudfront_certificate_arns = {

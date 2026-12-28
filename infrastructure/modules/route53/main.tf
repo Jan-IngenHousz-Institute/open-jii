@@ -34,15 +34,8 @@ resource "aws_acm_certificate" "regional_services_cert" {
   domain_name       = "api.${local.base_domain}" # Primary domain for this cert
   validation_method = "DNS"
 
-  # Only include SANs that regional services (like ALB) would directly serve.
-  # If other domains (like root env domain or docs) are only via CloudFront,
-  # they don't need to be on this regional cert.
-  subject_alternative_names = [
-    # Potentially other regional-specific subdomains if needed in the future.
-    # For now, focused on what the ALB needs.
-    # If var.domain_name itself or other subdomains are needed by regional services, add them here.
-    # Example: If you had a regional API Gateway for "internal.env.domain.com"
-  ]
+  # Only names a regional service such as the ALB serves itself. CloudFront has its own certificates.
+  subject_alternative_names = var.regional_certificate_extra_names
 
   lifecycle {
     create_before_destroy = true
@@ -169,6 +162,8 @@ resource "aws_route53_record" "cloudfront_record" {
   name = each.key == "" ? local.base_domain : "${each.key}.${local.base_domain}"
   type = "A"
 
+  allow_overwrite = var.overwrite_dns_records ? true : null
+
   alias {
     name                   = each.value.domain_name
     zone_id                = each.value.hosted_zone_id
@@ -184,6 +179,8 @@ resource "aws_route53_record" "www_cname" {
   type    = "CNAME"
   ttl     = 300
   records = [local.base_domain]
+
+  allow_overwrite = var.overwrite_dns_records ? true : null
 }
 
 resource "aws_route53_health_check" "site_up" {

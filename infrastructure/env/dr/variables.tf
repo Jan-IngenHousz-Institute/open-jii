@@ -33,13 +33,13 @@ variable "existing_route53_zone_id" {
 }
 
 variable "enable_ses_cutover" {
-  description = "Set to true only during an actual failover (not drills). When true, creates a new SES identity in eu-west-1, with an SMTP user, and writes DKIM TXT records to the prod Route53 zone. When false (default), no DNS changes are made and prod email is unaffected. Either way the backend's SMTP address is set with `pnpm secrets:ses-smtp dr`, as docs/runbooks/procedures/dr-failover-email.md describes."
+  description = "Set to true only during an actual failover (not drills). When true, creates an SES identity for mail-dr.<domain> in eu-west-1, with an SMTP user and its own DNS records, and the backend sends from it. When false (default), the backend sends from the primary's mail.<domain>. Neither touches the primary's records. Either way the backend's SMTP address is set with `pnpm secrets:ses-smtp dr`, as docs/runbooks/procedures/dr-failover.md describes."
   type        = bool
   default     = false
 }
 
 variable "enable_dns_cutover" {
-  description = "Set to true ONLY when performing the actual DR failover. When true, the CloudFront alias A-records and www CNAME are created/updated so that openjii.org resolves to DR resources. Default false lets you deploy and validate the entire stack without touching live traffic."
+  description = "Set to true ONLY when performing the actual DR failover. When true, DR's distributions take the public domain names and the DNS records point at them. Move the names off the primary's distributions first, as docs/runbooks/procedures/dr-failover.md describes, or CloudFront refuses the apply. Default false lets you deploy and validate the entire stack without touching live traffic."
   type        = bool
   default     = false
 }
