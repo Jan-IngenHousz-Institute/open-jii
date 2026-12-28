@@ -624,6 +624,131 @@ describe("A chart read from the serving store", () => {
     expect(await read(20, "ASC", { joined: true, omitX: true })).toEqual(cut);
   });
 
+  it("returns parents newest first for a descending timestamp without moving readings", async () => {
+    const tableName = "descending-times";
+    // Two pairs of parents share a minute, one from before 2000, and parent 3 holds the readings.
+    const minutes = [
+      "1999-12-31 23:59",
+      "1999-12-31 23:59",
+      "2027-01-02 00:01",
+      "2027-01-02 00:01",
+    ];
+    const minute = (text: string) => Date.parse(`${text.replace(" ", "T")}:00Z`);
+    const times = [...minutes, "2027-01-02 00:02"].map((text) => `${text}:00`);
+    const readings = ["1999-12-31 23:59", "2027-01-02 00:01", "2027-01-02 00:02"].map(minute);
+    await testApp.store.insert({
+      table: "macro_results",
+      format: "JSONEachRow",
+      values: times.flatMap((timestamp, index) => {
+        const id = index + 1;
+        const trace = id === 3 ? readings.map((t, i) => ({ t, v: (i + 1) * 10 })) : [];
+        const row = {
+          experiment_id: experimentId,
+          id,
+          raw_id: id,
+          timestamp,
+          device_name: String(id),
+          workbook_version_id: "wv-timed",
+          questions_data: {},
+          annotations: [],
+          _commit_version: 1,
+          _commit_timestamp: timestamp,
+        };
+        const result = (macro_id: string, macro_output: object) => ({
+          ...row,
+          macro_id,
+          macro_output,
+          macro_output_text: JSON.stringify(macro_output),
+        });
+        // The first parent has no match, so its joined timestamp is null.
+        return [
+          result(tableName, { trace }),
+          ...(id === 1 ? [] : [result("matched-times", { label: id })]),
+        ];
+      }),
+    });
+    await testApp.store.insert({
+      table: "payload_schemas",
+      format: "JSONEachRow",
+      values: [
+        [tableName, "OBJECT<trace: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>>"],
+        ["matched-times", "OBJECT<label: INT>"],
+      ].map(([identifier, schema]) => ({
+        experiment_id: experimentId,
+        table_type: "macro",
+        identifier,
+        payload: "macro_output",
+        schema,
+        _commit_version: 1,
+      })),
+    });
+    const read = async (
+      orderDirection: "ASC" | "DESC",
+      limit: number,
+      { joined = false, omitX = false } = {},
+    ) => {
+      const x = joined ? "second__timestamp" : "timestamp";
+      const context = omitX ? ["id"] : ["id", x];
+      const result: SuperTestResponse<ExperimentDataResponse> = await testApp
+        .post(`/api/v1/experiments/${experimentId}/data/query`)
+        .withAuth(ben)
+        .send({
+          tableName,
+          columns: [...context, "trace"].join(","),
+          orderBy: x,
+          orderDirection,
+          limit,
+          timedLists: { columns: ["trace"], includeRows: true },
+          join: joined
+            ? {
+                tableName: "matched-times",
+                matchColumn: "device_name",
+                primaryTimeColumn: "timestamp",
+                secondaryTimeColumn: "timestamp",
+                toleranceMinutes: 0,
+              }
+            : undefined,
+        })
+        .expect(200);
+      const data = result.body[0].data;
+      expect(data).toMatchObject({ totalRows: 8, truncated: limit < 8 });
+      expect(data?.columns.map((column) => column.name)).toEqual([
+        ...context,
+        "__openjii_reading_series",
+        "__openjii_reading_time",
+        "__openjii_reading_value",
+      ]);
+      return data?.rows.map((row) =>
+        row.__openjii_reading_series === "" ? Number(row.id) : -Number(row.__openjii_reading_value),
+      );
+    };
+    // Parent ids are positive, reading values negative. Equal times keep the order of their ids.
+    expect.soft(await read("ASC", 20)).toEqual([1, 2, -10, 3, 4, -20, 5, -30]);
+    expect.soft(await read("DESC", 20)).toEqual([5, 3, -10, 4, 1, -20, 2, -30]);
+    expect.soft(await read("ASC", 5)).toEqual([3, 4, -20, 5, -30]);
+    expect.soft(await read("DESC", 5)).toEqual([5, 3, -20, 4, -30]);
+    expect.soft(await read("DESC", 5, { omitX: true })).toEqual([5, 3, -20, 4, -30]);
+    // A missing time sorts last going down, as in an ordinary read.
+    expect.soft(await read("ASC", 20, { joined: true })).toEqual([1, 2, -10, 3, 4, -20, 5, -30]);
+    expect.soft(await read("DESC", 20, { joined: true })).toEqual([5, 3, -10, 4, 2, -20, 1, -30]);
+    vi.spyOn(PageBytes, "fitting").mockImplementation((rows) => rows.slice(0, 5));
+    const clipped = await testApp
+      .post(`/api/v1/experiments/${experimentId}/data/query`)
+      .withAuth(ben)
+      .send({
+        tableName,
+        columns: "id,timestamp,trace",
+        orderBy: "timestamp",
+        orderDirection: "DESC",
+        timedLists: { columns: ["trace"], includeRows: true },
+      })
+      .expect(200);
+    const rows = (clipped.body as ExperimentDataResponse)[0].data?.rows;
+    expect(rows?.map((row) => (row.__openjii_reading_series === "" ? Number(row.id) : 0))).toEqual([
+      5, 3, 0, 4, 0,
+    ]);
+  });
+
   it("keeps the newest shared window of parents and two lists over three days", async () => {
     const macro = "three-days";
     await testApp.store.insert({

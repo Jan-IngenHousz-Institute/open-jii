@@ -5,10 +5,7 @@ import {
   READING_VALUE,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
-import {
-  READING_ORDER,
-  READING_PARENT_X,
-} from "../../../../../experiments/core/ports/experiment-table-reads.port";
+import { READING_ORDER } from "../../../../../experiments/core/ports/experiment-table-reads.port";
 import type {
   TableQuery,
   TimedListRead,
@@ -51,11 +48,14 @@ export function warehouseTimedListsQuery(query: TableQuery, read: TimedListRead)
   let time = `${point}.t`;
   const x = `${READING_ORDER}.value`;
   if (parentTime === "temporal" && orderType) {
-    time = `if(${point}.series = '', unix_millis(${timestampExpression(x, orderType)}), ${time})`;
+    const value = `unix_millis(${timestampExpression(x, orderType)})`;
+    if (read.parentKey)
+      fields.push(`if(${point}.series = '', CAST(${value} AS DOUBLE), NULL) AS ${read.parentKey}`);
+    time = `if(${point}.series = '', ${value}, ${time})`;
   } else if (parentTime === "numeric") {
     const value = `CAST(${x} AS DOUBLE)`;
-    if (read.privateParentX)
-      fields.push(`if(${point}.series = '', ${value}, NULL) AS ${READING_PARENT_X}`);
+    if (read.parentKey)
+      fields.push(`if(${point}.series = '', ${value}, NULL) AS ${read.parentKey}`);
     const { min, max } = EPOCH_TIME_BOUNDS;
     // Infinity sorts untimed parents ahead of every finite reading without changing the output.
     time = [

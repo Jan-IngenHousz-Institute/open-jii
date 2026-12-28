@@ -116,6 +116,10 @@ def test_wall_clock_parent(spark, zone, query):
     rows = session.sql(values + QUERIES[query]).collect()
     assert [(row.id, row[1]) for row in rows] == [(2, "burst"), (2, "")]
 
+    rows = session.sql(values + QUERIES[query + "Desc"]).collect()
+    keys = [(row.id, row[1], row["__openjii_reading_parent_time"]) for row in rows]
+    assert keys == [(2, "burst", None), (2, "", 1798848000000)]
+
 
 def test_finite_readings(spark):
     assert [list(row) for row in spark.sql(QUERIES["gaps"]).collect()] == [["burst", 100, None]]

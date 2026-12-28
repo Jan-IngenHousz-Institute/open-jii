@@ -13,7 +13,11 @@ import { warehouseTimedListsQuery } from "../../../common/modules/databricks/ser
 import { storeTimedListsQuery } from "../../../common/modules/serving-store/services/query-builder/timed-lists-query";
 import { assertFailure } from "../../../common/utils/fp-utils";
 import { dataFixture } from "../../../test/data-fixtures";
-import { READING_ORDER, READING_PARENT_X } from "../ports/experiment-table-reads.port";
+import {
+  READING_ORDER,
+  READING_PARENT_TIME,
+  READING_PARENT_X,
+} from "../ports/experiment-table-reads.port";
 import { timedListRead } from "./timed-list-query";
 
 const metadata: ExperimentDataColumn[] = [
@@ -84,13 +88,13 @@ function days(limit?: number, type: "TIMESTAMP" | "DATE" = "TIMESTAMP") {
   return warehouseTimedListsQuery({ sql: parentSql, columns: [], distinct: false }, plan.value).sql;
 }
 
-function cappedParents(type: string) {
+function cappedParents(type: string, direction?: "DESC") {
   const plan = timedListRead(
     ["id", "burst"],
     { columns: ["burst"], includeRows: true },
     [...metadata, { name: "x", type_name: type, type_text: type }],
     2,
-    { column: "x", rowId: "id" },
+    { column: "x", rowId: "id", direction },
   );
   if (plan.isFailure()) throw plan.error;
   const x = type === "TIMESTAMP" ? "timestamp_millis(CAST(x AS BIGINT))" : `CAST(x AS ${type})`;
@@ -187,6 +191,29 @@ describe("timed list queries", () => {
     },
   );
 
+  it.each(["TIMESTAMP", "TIMESTAMP_NTZ", "DATE"])(
+    "carries a private time only to put %s parents in descending order",
+    (type_text) => {
+      const hasKey = (direction?: "ASC" | "DESC", includeRows = true) => {
+        const plan = timedListRead(
+          ["burst", "day"],
+          { columns: ["burst"], includeRows },
+          [...metadata, { name: "day", type_name: type_text, type_text }],
+          3,
+          { column: "day", direction },
+        );
+        if (plan.isFailure()) throw plan.error;
+        return [storeTimedListsQuery, warehouseTimedListsQuery].map((build) =>
+          build(queryInput, plan.value).sql.includes(READING_PARENT_TIME),
+        );
+      };
+      expect(hasKey("DESC")).toEqual([true, true]);
+      expect(hasKey("ASC")).toEqual([false, false]);
+      expect(hasKey()).toEqual([false, false]);
+      expect(hasKey("DESC", false)).toEqual([false, false]);
+    },
+  );
+
   it("keeps filtering inside expansion and places the cap after a single expansion", () => {
     const query = warehouse(4);
     expect(query.sql).toContain("WHERE keep = true");
@@ -209,6 +236,8 @@ describe("timed list queries", () => {
       gapCount: gaps(),
       date: cappedParents("DATE"),
       ntz: cappedParents("TIMESTAMP_NTZ"),
+      dateDesc: cappedParents("DATE", "DESC"),
+      ntzDesc: cappedParents("TIMESTAMP_NTZ", "DESC"),
       parents: Object.fromEntries(
         ["TIMESTAMP", "BIGINT", "DOUBLE", "DECIMAL(20,2)", "STRING"].map((type) => [
           type,
@@ -306,7 +335,7 @@ describe("timed list queries", () => {
     expect(warehouse(undefined, { column: "id" }, true).sql).not.toContain(" + 1");
   });
 
-  it.each([READING_SERIES, READING_ORDER.toUpperCase(), READING_PARENT_X])(
+  it.each([READING_SERIES, READING_ORDER.toUpperCase(), READING_PARENT_X, READING_PARENT_TIME])(
     "rejects a column that would shadow the reading output or sort keys: %s",
     (name) => {
       const result = timedListRead([...columns, name], lists, metadata);

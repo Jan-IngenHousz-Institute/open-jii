@@ -59,7 +59,11 @@ import type { CachePort } from "../ports/cache.port";
 import { DATABRICKS_PORT } from "../ports/databricks.port";
 import type { DatabricksPort } from "../ports/databricks.port";
 import type { ExperimentTableReads, TableQuery } from "../ports/experiment-table-reads.port";
-import { READING_ORDER, READING_PARENT_X } from "../ports/experiment-table-reads.port";
+import {
+  READING_ORDER,
+  READING_PARENT_TIME,
+  READING_PARENT_X,
+} from "../ports/experiment-table-reads.port";
 import { STORE_QUERY_TOO_LARGE } from "../ports/serving-store.port";
 import { restoreParentOrder, timedListRead } from "./timed-list-query";
 
@@ -1459,13 +1463,14 @@ export class ExperimentDataRepository {
 
     const data: SchemaData = { ...dataResult.value, rows, totalRows: totalResult.value, truncated };
     if (params.parentOrder) {
-      const privateX = data.columns.at(-1)?.name === READING_PARENT_X;
+      const last = data.columns.at(-1)?.name;
+      const parentKey = [READING_PARENT_X, READING_PARENT_TIME].find((name) => name === last);
       restoreParentOrder(
         rows,
         data.columns,
-        privateX ? { ...params.parentOrder, column: READING_PARENT_X } : params.parentOrder,
+        parentKey ? { ...params.parentOrder, column: parentKey } : params.parentOrder,
       );
-      if (privateX) {
+      if (parentKey) {
         // Other callers may share the same in-flight query's columns and row arrays.
         data.columns = data.columns.slice(0, -1);
         data.rows = rows.map((row) => row.slice(0, -1));

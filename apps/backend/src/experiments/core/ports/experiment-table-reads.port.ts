@@ -20,7 +20,9 @@ export interface TableQuery extends StoreQuery {
 }
 
 export const READING_ORDER = "__openjii_reading_order";
+/** Private keys of a parent row's place in the order, removed before the response. */
 export const READING_PARENT_X = "__openjii_reading_parent_x";
+export const READING_PARENT_TIME = "__openjii_reading_parent_time";
 
 /** Without a limit the engine counts the points directly, without expanding them. */
 export interface TimedListRead {
@@ -30,7 +32,7 @@ export interface TimedListRead {
   ordering?: QueryOrdering;
   orderType?: string;
   parentTime?: "numeric" | "temporal";
-  privateParentX?: boolean;
+  parentKey?: typeof READING_PARENT_X | typeof READING_PARENT_TIME;
   limit?: number;
 }
 

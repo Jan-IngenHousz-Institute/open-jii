@@ -13,6 +13,7 @@ import type { QueryOrdering } from "../../../common/modules/databricks/services/
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
 import { AppError, failure, success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
+import { READING_PARENT_TIME, READING_PARENT_X } from "../ports/experiment-table-reads.port";
 import type { TimedListRead } from "../ports/experiment-table-reads.port";
 
 export function timedListRead(
@@ -39,18 +40,21 @@ export function timedListRead(
   const order = orderColumn(metadata, ordering?.column);
   const orderType = order?.type_text.toUpperCase();
   const kind = lists.includeRows && hasX ? getColumnKind(orderType) : undefined;
+  const isProjected = columns.some(
+    (name) =>
+      name.toLowerCase() === order?.name.toLowerCase() && orderColumn(metadata, name) === order,
+  );
+  let parentKey: TimedListRead["parentKey"];
+  if (kind === "numeric" && !isProjected) parentKey = READING_PARENT_X;
+  // Ascending times already come back in place.
+  if (kind === "temporal" && ordering?.direction === "DESC") parentKey = READING_PARENT_TIME;
   return success({
     lists: timedColumns,
     context: columns.filter((name) => !names.includes(name)),
     includeRows: lists.includeRows,
     orderType,
     parentTime: kind === "numeric" || kind === "temporal" ? kind : undefined,
-    privateParentX:
-      kind === "numeric" &&
-      !columns.some(
-        (name) =>
-          name.toLowerCase() === order?.name.toLowerCase() && orderColumn(metadata, name) === order,
-      ),
+    parentKey,
     ordering,
     limit,
   });
@@ -73,6 +77,8 @@ export function restoreParentOrder(
   const column = orderColumn(columns, ordering.column);
   if (!column || getColumnKind(column.type_text.toUpperCase()) !== "numeric") return;
   const x = columns.indexOf(column);
+  // A timestamp is a time in any year. Only a plain number can fall outside the range of times.
+  const isTime = column.name === READING_PARENT_TIME;
   const series = columns.findIndex(({ name }) => name === READING_SERIES);
   const missing: typeof rows = [];
   const below: typeof rows = [];
@@ -82,6 +88,7 @@ export function restoreParentOrder(
     if (row[series] !== "") continue;
     const value = Number(row[x]);
     if (row[x] === null || Number.isNaN(value)) missing.push(row);
+    else if (isTime) timed.push(row);
     else if (value < EPOCH_TIME_BOUNDS.min) below.push(row);
     else if (value > EPOCH_TIME_BOUNDS.max) above.push(row);
     else timed.push(row);
