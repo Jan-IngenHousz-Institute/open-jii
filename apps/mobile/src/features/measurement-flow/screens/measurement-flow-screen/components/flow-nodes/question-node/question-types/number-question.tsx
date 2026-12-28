@@ -1,5 +1,5 @@
 import { X } from "lucide-react-native";
-import React from "react";
+import React, { useRef } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { QuestionContent } from "~/shared/measurements/flow-node";
@@ -12,17 +12,51 @@ interface NumberQuestionProps {
   onChange: (text: string) => void;
 }
 
+/** Thousands in groups of three, as in 1,234 or 1,234,567. */
+const GROUPED_THOUSANDS = /^-?[1-9]\d{0,2}(,\d{3})+,?$/;
+
+/**
+ * Some keyboards type a comma as the decimal sign, so a single comma is one. Several commas, or a
+ * comma next to a point, group thousands.
+ */
+function toAnswer(typed: string) {
+  const isDecimalComma = !typed.includes(".") && typed.split(",").length === 2;
+  return isDecimalComma ? typed.replace(",", ".") : typed.replaceAll(",", "");
+}
+
+/**
+ * The field shows 1,234 as 1.234, so the next key comes back without the comma. This puts it back
+ * into `text`, because only the next sign tells whether that comma grouped thousands.
+ */
+function restoreCommas(text: string, shown: string, typed: string) {
+  // The answer was cleared or changed from outside.
+  if (toAnswer(typed) !== shown) return text;
+
+  if (text.startsWith(shown)) {
+    const added = text.slice(shown.length);
+    // A second sign after 1,5 is a slip. It must not turn the answer into 15.
+    const isSlip = /^[.,]/.test(added) && !GROUPED_THOUSANDS.test(typed);
+    return isSlip ? text : typed + added;
+  }
+
+  if (shown.startsWith(text)) {
+    const shortened = typed.slice(0, typed.length - (shown.length - text.length));
+    if (toAnswer(shortened) === text) return shortened;
+  }
+
+  return text;
+}
+
 export function NumberQuestion({ content, value, onChange }: NumberQuestionProps) {
   const themeColors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
 
+  const typedRef = useRef(value);
+
   const handleTextChange = (text: string) => {
-    // Some keyboards type a comma as the decimal sign. Several commas, as in a pasted 1,234,567,
-    // group thousands.
-    const isDecimalComma = !text.includes(".") && text.split(",").length === 2;
-    const withPoint = isDecimalComma ? text.replace(",", ".") : text;
-    const numericValue = withPoint.replace(/[^0-9.-]/g, "");
-    onChange(numericValue);
+    const typed = restoreCommas(text, value, typedRef.current).replace(/[^0-9.,-]/g, "");
+    typedRef.current = typed;
+    onChange(toAnswer(typed));
   };
 
   const handleClear = () => {

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import React from "react";
-import { View } from "react-native";
+import React, { useState } from "react";
+import { Text, View } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import type { QuestionContent } from "~/shared/measurements/flow-node";
 
@@ -11,7 +11,7 @@ vi.mock("~/shared/i18n", () => ({
 }));
 
 vi.mock("lucide-react-native", () => ({
-  X: () => React.createElement(View),
+  X: () => React.createElement(View, { testID: "clear" }),
 }));
 
 const content: QuestionContent = {
@@ -27,6 +27,26 @@ const enter = (text: string) => {
   fireEvent.changeText(screen.getByPlaceholderText("Width"), text);
   return onChange;
 };
+
+/** Feeds the shown text back, one key at a time, as the phone does. `<` deletes the last character. */
+const type = (keys: string) => {
+  const input = screen.getByPlaceholderText("Width");
+  return [...keys].map((key) => {
+    const shown = String(input.props.value);
+    fireEvent.changeText(input, key === "<" ? shown.slice(0, -1) : shown + key);
+    return String(input.props.value);
+  });
+};
+
+function Question() {
+  const [answer, setAnswer] = useState("");
+  return (
+    <>
+      <NumberQuestion content={content} value={answer} onChange={setAnswer} />
+      <Text onPress={() => setAnswer("7.125")}>scan</Text>
+    </>
+  );
+}
 
 describe("NumberQuestion", () => {
   it.each([
@@ -52,5 +72,53 @@ describe("NumberQuestion", () => {
   it("keeps the point as the decimal sign when the answer already has one", () => {
     expect(enter("1.5,")).toHaveBeenCalledExactlyOnceWith("1.5");
     expect(enter("1,234.5")).toHaveBeenCalledExactlyOnceWith("1234.5");
+  });
+
+  it("shows a typed comma as a point at once", () => {
+    render(<Question />);
+    expect(type("1,5")).toEqual(["1", "1.", "1.5"]);
+  });
+
+  it.each([
+    ["1,234", "1.234"],
+    ["1,234.5", "1234.5"],
+    ["1,234,567", "1234567"],
+    ["1,234,567,890", "1234567890"],
+    ["-1,234,567.8", "-1234567.8"],
+    ["1234,5", "1234.5"],
+    ["1.234", "1.234"],
+  ])("saves %j, typed key by key, as %j", (keys, saved) => {
+    render(<Question />);
+    expect(type(keys).at(-1)).toBe(saved);
+  });
+
+  it.each([
+    ["1,,5", "1.5"],
+    ["1,5,", "1.5"],
+    ["0,125,", "0.125"],
+    ["1.234,", "1.234"],
+  ])("ignores the second sign in %j", (keys, saved) => {
+    render(<Question />);
+    expect(type(keys).at(-1)).toBe(saved);
+  });
+
+  it.each([
+    ["a digit of a decimal", "1,2345<,567", "1234567"],
+    ["a decimal comma", "1,5<<,25", "1.25"],
+    ["a digit of a thousands group", "1,234,56<67,890", "1234567890"],
+    ["a thousands group down to a short number", "1,234,<<,5", "12.5"],
+  ])("goes on correctly after deleting %s", (_, keys, saved) => {
+    render(<Question />);
+    expect(type(keys).at(-1)).toBe(saved);
+  });
+
+  it("forgets the comma when the answer is replaced or cleared", () => {
+    render(<Question />);
+    type("1,234");
+    fireEvent.press(screen.getByText("scan"));
+    expect(type(",")).toEqual(["7.125"]);
+
+    fireEvent.press(screen.getByTestId("clear"));
+    expect(type("1,5").at(-1)).toBe("1.5");
   });
 });
