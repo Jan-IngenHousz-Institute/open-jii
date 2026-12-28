@@ -25,7 +25,7 @@ async function positions(page: Page) {
 
 // Seed with scripts/seed-ambit-over-time-qa.ts on the disposable timed-list store.
 for (const timezoneId of ["UTC", "Europe/Amsterdam", "Australia/Darwin"]) {
-  test.describe(timezoneId, () => {
+  test.describe(timezoneId, { tag: "@store" }, () => {
     test.skip(!process.env.E2E_STORE_URL, "Requires the disposable Ambit QA store");
     test.use({ timezoneId });
     for (const chartType of ["line", "scatter"] as const) {
@@ -84,7 +84,7 @@ for (const timezoneId of ["UTC", "Europe/Amsterdam", "Australia/Darwin"]) {
   });
 }
 
-test.describe("Ambit reading windows", () => {
+test.describe("Ambit reading windows", { tag: "@store" }, () => {
   test.skip(!process.env.E2E_STORE_URL, "Requires the disposable Ambit QA store");
 
   test("keeps visible elapsed readings when zooming a logarithmic X with no column", async ({

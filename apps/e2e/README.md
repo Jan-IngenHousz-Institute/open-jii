@@ -32,6 +32,12 @@ The Web E2E workflow runs nightly at 02:17 UTC and on manual dispatch. It uses a
 and its standalone server while local development uses `next dev`. Playwright starts the servers
 and waits for the backend health check and rendered login page before authentication starts.
 
+The workflow runs two suites, each on its own machine with its own database and servers. `app`
+runs every test without the `@store` tag, with no data store. `store` runs the tests tagged
+`@store`, with ClickHouse and the store flag on. Tag a test `@store` when it reads from the data
+store. Keep the databases separate: the sign-in rate limit counts requests in PostgreSQL, and it
+only starts over after a minute without requests.
+
 ## Tests and artifacts
 
 - `specs/chrome-refresh.spec.ts` covers the authenticated application shell and experiment chrome.
@@ -93,7 +99,7 @@ capture shots. Use a disposable local stack with migrations and `db:seed`
 applied. Enable `store-experiment-reads` for the seed identity on the backend.
 The store reader needs the standard grants and experiment row policies.
 
-Web E2E starts the test ClickHouse service with `db:test:data-store:start` and applies
+The `store` suite of Web E2E starts the test ClickHouse service with `db:test:data-store:start` and applies
 the migrations, grants and policies with `db:test:store`. It seeds both synthetic datasets
 and runs a local flag server that enables store reads only for the seed user.
 The private suite stays opt-in.

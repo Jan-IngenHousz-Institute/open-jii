@@ -21,7 +21,7 @@ async function showEveryPoint(page: Page) {
   return true;
 }
 
-test.describe("authorized private timed readings", () => {
+test.describe("authorized private timed readings", { tag: "@store" }, () => {
   test.skip(
     !process.env.E2E_PRIVATE_TIMED_READINGS || !process.env.E2E_STORE_URL,
     "Requires an authorized private sample and a disposable local store",

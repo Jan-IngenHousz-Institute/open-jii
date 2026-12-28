@@ -12,7 +12,7 @@ import {
   plottedSeries,
 } from "../timed-list-fixtures.ts";
 
-test.describe("timed list chart readings", () => {
+test.describe("timed list chart readings", { tag: "@store" }, () => {
   test.skip(
     !process.env.E2E_STORE_URL,
     "Requires the disposable timed-list QA store and seeded fixture",
