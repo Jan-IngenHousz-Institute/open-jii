@@ -7,6 +7,7 @@ import {
   zPaginationQuery,
   zResourceScope,
 } from "../../shared/listing.ts";
+import { requireChange, zExpectedRevision, zRowRevision } from "../../shared/revision.ts";
 import { sanitizeQuestionLabel } from "../../transforms/label-sanitization.ts";
 import { zResourceCapabilities } from "../authorization/capabilities.schema.ts";
 import { zResourceSeries } from "../metrics/metrics.schema.ts";
@@ -41,6 +42,7 @@ export const zExperiment = z.object({
   membersCount: z.number().int().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  revision: zRowRevision.optional(),
   data: zExperimentData.optional(),
   locations: zExperimentLocationList.optional(),
 });
@@ -428,47 +430,48 @@ export const zCreateExperimentBody = zCreateExperimentBodyBase.superRefine((val,
   validateEmbargoDate(val.embargoUntil, ctx, ["embargoUntil"]);
 });
 
-export const zUpdateExperimentBody = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "The name of the experiment is required")
-    .max(255, "The name must be at most 255 characters")
-    .optional()
-    .describe("Updated experiment name"),
-  description: z.string().optional().describe("Updated experiment description"),
-  status: zExperimentStatus.optional().describe("Updated experiment status"),
-  // `visibility` is deliberately absent: publishing is one-way and goes through the
-  // dedicated `setVisibility` route. Allowing it here would permit public→private.
-  embargoUntil: z
-    .string()
-    .datetime()
-    .optional()
-    .describe(
-      "Updated embargo end date and time (ISO datetime string, will be stored as UTC in database). Only editable while the experiment is still private.",
-    ),
-  anonymizeContributors: z
-    .boolean()
-    .optional()
-    .describe(
-      "When true, the API rewrites contributor name/avatar/id to deterministic pseudonyms before responding",
-    ),
-  locations: z
-    .never({
-      error:
-        "Replace locations with PUT /api/v1/experiments/{id}/locations (requires manage access).",
-    })
-    .optional(),
-});
+export const zUpdateExperimentBody = requireChange(
+  z.object({
+    expectedRevision: zExpectedRevision,
+    name: z
+      .string()
+      .trim()
+      .min(1, "The name of the experiment is required")
+      .max(255, "The name must be at most 255 characters")
+      .optional()
+      .describe("Updated experiment name"),
+    description: z.string().optional().describe("Updated experiment description"),
+    status: zExperimentStatus.optional().describe("Updated experiment status"),
+    // `visibility` is deliberately absent: publishing is one-way and goes through the
+    // dedicated `setVisibility` route. Allowing it here would permit public→private.
+    embargoUntil: z
+      .string()
+      .datetime()
+      .optional()
+      .describe(
+        "Updated embargo end date and time (ISO datetime string, will be stored as UTC in database). Only editable while the experiment is still private.",
+      ),
+    anonymizeContributors: z
+      .boolean()
+      .optional()
+      .describe(
+        "When true, the API rewrites contributor name/avatar/id to deterministic pseudonyms before responding",
+      ),
+    locations: z
+      .never({
+        error:
+          "Replace locations with PUT /api/v1/experiments/{id}/locations (requires manage access).",
+      })
+      .optional(),
+  }),
+);
 
 /**
  * Client schema for the settings embargo editor. Visibility moved to the dedicated
  * `setVisibility` route; the embargo is only editable while still private.
  */
-export const embargoSchema = zUpdateExperimentBody
-  .pick({
-    embargoUntil: true,
-  })
+export const embargoSchema = z
+  .object({ embargoUntil: zUpdateExperimentBody.shape.embargoUntil })
   .superRefine((val, ctx) => {
     validateEmbargoDate(val.embargoUntil, ctx, ["embargoUntil"]);
   });

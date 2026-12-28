@@ -18,6 +18,8 @@ export interface AssistantCaller {
   mayUseAssistant(): Promise<boolean>;
   /** Whether a change may run without a yes to it. Read again for every change. */
   changesWithoutAsking(): Promise<boolean>;
+  /** What else has to be true, and stay so until `tx` ends, for a write to be sent. */
+  holdForWrite?(tx: Transaction): Promise<boolean>;
 }
 
 /** The researcher may no longer use the assistant at all, so more than this one call has to end. */
@@ -66,7 +68,9 @@ export class SessionAuthority implements OperationAuthority {
       grantVersion: 1,
       writePolicyVersion: API_POLICY,
       authorize: async (tx: Transaction) =>
-        (await lockUserAccount(tx, userId)) && (await isLivingUser(tx, userId)),
+        (await lockUserAccount(tx, userId)) &&
+        (await isLivingUser(tx, userId)) &&
+        ((await this.caller.holdForWrite?.(tx)) ?? true),
     };
   }
 

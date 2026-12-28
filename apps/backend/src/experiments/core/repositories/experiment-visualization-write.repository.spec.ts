@@ -14,6 +14,7 @@ const dataConfig = {
 function lockedLineChart(referenceLines: Record<string, unknown>[]) {
   const chart = {
     id: crypto.randomUUID(),
+    revision: "1",
     experimentId: crypto.randomUUID(),
     name: "Readings",
     description: "Chart notes",

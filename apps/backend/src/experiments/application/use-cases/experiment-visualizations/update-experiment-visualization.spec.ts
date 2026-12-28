@@ -40,14 +40,15 @@ describe("UpdateExperimentVisualizationUseCase", () => {
   describe("execute", () => {
     const visualizationId = faker.string.uuid();
 
-    const mockUpdateRequest: Required<UpdateExperimentVisualizationDto> = {
-      name: "Updated Visualization",
-      description: "Updated Description",
-      chartFamily: "basic",
-      chartType: "line",
-      dataConfig: { tableName: "test_table", dataSources: [] },
-      config: { title: "Updated Visualization" },
-    };
+    const mockUpdateRequest: Required<Omit<UpdateExperimentVisualizationDto, "expectedRevision">> =
+      {
+        name: "Updated Visualization",
+        description: "Updated Description",
+        chartFamily: "basic",
+        chartType: "line",
+        dataConfig: { tableName: "test_table", dataSources: [] },
+        config: { title: "Updated Visualization" },
+      };
 
     it("should successfully update a visualization", async () => {
       const { experiment } = await testApp.createExperiment({
@@ -59,6 +60,7 @@ describe("UpdateExperimentVisualizationUseCase", () => {
       const mockVisualization: ExperimentVisualizationDto = {
         id: visualizationId,
         experimentId: experiment.id,
+        revision: "1",
         name: "Original Visualization",
         description: "Original Description",
         chartFamily: "basic",
@@ -201,6 +203,7 @@ describe("UpdateExperimentVisualizationUseCase", () => {
       const mockVisualization: ExperimentVisualizationDto = {
         id: visualizationId,
         experimentId: experiment.id,
+        revision: "1",
         name: "Original Visualization",
         description: "Original Description",
         chartFamily: "basic",
@@ -301,6 +304,7 @@ describe("UpdateExperimentVisualizationUseCase", () => {
       const mockVisualization: ExperimentVisualizationDto = {
         id: visualizationId,
         experimentId: experiment.id,
+        revision: "1",
         name: "Test Visualization",
         description: "Test Description",
         chartFamily: "basic",

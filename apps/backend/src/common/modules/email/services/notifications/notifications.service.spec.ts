@@ -2118,8 +2118,10 @@ describe("NotificationsService", () => {
         expect(body).toContain(
           "New permission: Depending on your permissions and enabled features, approved API actions can include creating, sharing and deleting work",
         );
-        expect(body).toContain("revoking device credentials and deleting your own account");
-        expect(body).toContain("cannot issue or rotate device credentials");
+        expect(body).toContain("changing device settings and revoking device credentials");
+        expect(body).toContain(
+          "cannot delete your account and cannot issue or rotate device credentials",
+        );
         expect(body).not.toContain("Can create and edit protocols");
       }
     });

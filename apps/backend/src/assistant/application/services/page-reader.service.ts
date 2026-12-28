@@ -12,6 +12,7 @@ import { AppError, failure, success, tryCatch } from "../../../common/utils/fp-u
 import type { Result } from "../../../common/utils/fp-utils";
 import { ExperimentDashboardRepository } from "../../../experiments/core/repositories/experiment-dashboard.repository";
 import { FetchItemUseCase } from "../../../search/application/use-cases/fetch-item/fetch-item";
+import { accessEnded } from "../../core/access-ended";
 import { itemSource } from "../../core/item-sources";
 
 const SUMMARY_MAX_LENGTH = 1000;
@@ -84,12 +85,6 @@ export class PageReaderService {
     const source = itemSource(result, "dashboard");
     return source && { source, summary: summaryOf(result.description) };
   }
-}
-
-/** The refusal the researcher gets anywhere else, because it is not about the page. */
-function accessEnded(error: AssistantAccessEnded): AppError {
-  const { message } = error;
-  return error.getStatus() === 401 ? AppError.unauthorized(message) : AppError.forbidden(message);
 }
 
 function summaryOf(description: string | null): string | null {

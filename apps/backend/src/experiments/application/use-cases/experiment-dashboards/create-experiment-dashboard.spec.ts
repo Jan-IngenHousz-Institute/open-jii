@@ -56,6 +56,7 @@ describe("CreateExperimentDashboardUseCase", () => {
     ): ExperimentDashboardDto => ({
       id: dashboardId,
       experimentId,
+      revision: "1",
       name: mockRequest.name,
       description: mockRequest.description ?? null,
       layout: { columns: 12, rowHeight: 80, gap: 16 },

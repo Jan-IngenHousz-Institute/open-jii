@@ -106,6 +106,7 @@ describe("CreateExperimentVisualizationUseCase", () => {
             {
               id: visualizationId,
               experimentId: experiment.id,
+              revision: "1",
               name: mockRequest.name,
               description: null,
               chartFamily: mockRequest.chartFamily,

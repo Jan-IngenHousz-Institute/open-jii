@@ -11,6 +11,7 @@ import { AnswerPart } from "./parts/answer-part";
 import { UsedMemories } from "./parts/memory-part";
 import { AnswerSources } from "./parts/source-part";
 import { Steps } from "./parts/step-part";
+import { UndoAll } from "./parts/undo-all";
 
 // A tab can be older than the server and get a reason it has no words for.
 const zKnownReason = zAssistantTurn.shape.failureReason.catch(null);
@@ -47,6 +48,7 @@ export function AssistantAnswer({ turn, onRetry }: AssistantAnswerProps) {
             isGrowing={isRunning && part === last}
           />
         ))}
+        {!isRunning && <UndoAll turn={turn} />}
         {!isRunning && <UsedMemories answer={answer} />}
       </AnswerSources>
       {isRunning && last?.type !== "text" && !isStepAtEnd && (

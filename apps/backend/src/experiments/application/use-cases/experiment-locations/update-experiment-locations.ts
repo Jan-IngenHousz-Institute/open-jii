@@ -80,9 +80,7 @@ export class UpdateExperimentLocationsUseCase {
           experimentId,
           error: replaceResult.error,
         });
-        return failure(
-          AppError.badRequest(`Failed to update locations: ${replaceResult.error.message}`),
-        );
+        return replaceResult;
       }
 
       this.logger.log({

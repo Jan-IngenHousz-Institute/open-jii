@@ -222,6 +222,12 @@ export const success = <T, _>(value: T): Result<T> => new Success(value);
 
 export const failure = <E extends AppError>(error: E): Result<never, E> => new Failure(error);
 
+/** The value, or the error thrown. For inside `tryCatch` and other code that throws. */
+export function unwrap<T>(result: Result<T>): T {
+  if (result.isFailure()) throw result.error;
+  return result.value;
+}
+
 /**
  * Base application error type
  */

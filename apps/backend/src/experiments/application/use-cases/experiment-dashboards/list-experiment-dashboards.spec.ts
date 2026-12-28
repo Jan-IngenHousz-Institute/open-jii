@@ -44,6 +44,7 @@ describe("ListExperimentDashboardsUseCase", () => {
     ): ExperimentDashboardDto => ({
       id: faker.string.uuid(),
       experimentId,
+      revision: "1",
       name: "Dashboard",
       description: null,
       layout: { columns: 12, rowHeight: 80, gap: 16 },

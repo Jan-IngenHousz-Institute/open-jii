@@ -23,6 +23,7 @@ import {
   ConfirmedWriteFailure,
   UnconfirmedWrite,
   DeclaredRefusal,
+  RefusedWrite,
   OperationCancelledException,
   WriteConflict,
 } from "../dispatch/internal-operation-dispatch";
@@ -143,7 +144,9 @@ export function createOperationRegistrar(
               }
               throw new ORPCError(code ?? "INTERNAL_SERVER_ERROR", {
                 message:
-                  error instanceof OperationGuidance || error instanceof UnconfirmedWrite
+                  error instanceof OperationGuidance ||
+                  error instanceof RefusedWrite ||
+                  error instanceof UnconfirmedWrite
                     ? error.message
                     : mutation
                       ? undefined

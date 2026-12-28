@@ -18,6 +18,7 @@ import { mockClient } from "aws-sdk-client-mock";
 
 import { TestHarness } from "../../../../../test/test-harness";
 import { ErrorCodes } from "../../../../utils/error-codes";
+import type { Result } from "../../../../utils/fp-utils";
 import { assertFailure, assertSuccess } from "../../../../utils/fp-utils";
 import { AwsConfigService } from "../config/config.service";
 import { AwsIotService } from "./iot.service";
@@ -46,6 +47,24 @@ describe("AwsIotService", () => {
 
   afterAll(async () => {
     await testApp.teardown();
+  });
+
+  it("answers a refusal that comes after an earlier command with a 500", async () => {
+    const refused = new InvalidRequestException({ message: "Still attached", $metadata: {} });
+    iotMock.on(CreateThingCommand).resolves({ thingName: "thing", thingArn: "arn" });
+    iotMock.on(AddThingToThingGroupCommand).rejects(refused);
+    iotMock.on(DetachThingPrincipalCommand).rejects(refused);
+    iotMock.on(DeleteThingCommand).rejects(refused);
+
+    const results: Result<unknown>[] = [
+      await service.createThing({ thingName: "thing", attributes: {} }),
+      await service.detachThingPrincipal("thing", "arn"),
+      await service.deleteThing("thing"),
+    ];
+    for (const result of results) {
+      assertFailure(result);
+      expect(result.error.statusCode).toBe(500);
+    }
   });
 
   describe("createThing", () => {

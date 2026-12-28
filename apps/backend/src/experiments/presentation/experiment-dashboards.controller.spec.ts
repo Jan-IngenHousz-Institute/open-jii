@@ -29,6 +29,7 @@ const createMockDashboardDto = (
 ): ExperimentDashboardDto => ({
   id: faker.string.uuid(),
   experimentId,
+  revision: "1",
   name: "Test Dashboard",
   description: "Test Description",
   layout: { columns: 12, rowHeight: 80, gap: 16 },

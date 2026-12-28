@@ -35,6 +35,15 @@ export class UpdateExperimentUseCase {
         return failure(AppError.notFound(`Experiment with ID ${id} not found`));
       }
 
+      // A stale edit gets the refusal that tells its author to read again, before any rule about
+      // the state they have not seen. The write checks the revision once more for the race.
+      if (
+        updateData.expectedRevision !== undefined &&
+        updateData.expectedRevision !== experiment.revision
+      ) {
+        return failure(AppError.staleSource());
+      }
+
       // An embargo only means "stay private until X", so once public there is
       // nothing left to embargo. Reject rather than silently ignore the change.
       if (updateData.embargoUntil !== undefined && experiment.visibility === "public") {
@@ -56,7 +65,9 @@ export class UpdateExperimentUseCase {
       // Archived-state handling remains here because it is a domain rule
       // describing which updates are legal, not who may update.
       if (experiment.status === "archived") {
-        const updateFields = Object.keys(updateData).filter((key) => updateData[key] !== undefined);
+        const updateFields = Object.keys(updateData).filter(
+          (key) => key !== "expectedRevision" && updateData[key] !== undefined,
+        );
         if (updateFields.length !== 1 || updateFields[0] !== "status") {
           this.logger.warn({
             msg: "Attempt to update fields other than status on archived experiment",
@@ -85,6 +96,7 @@ export class UpdateExperimentUseCase {
       const updateResult = await this.experimentRepository.update(id, updateData);
       return updateResult.chain((updatedExperiments: ExperimentDto[]) => {
         if (updatedExperiments.length === 0) {
+          if (data.expectedRevision !== undefined) return failure(AppError.staleSource());
           this.logger.error({
             msg: "Failed to update experiment",
             errorCode: ErrorCodes.EXPERIMENT_UPDATE_FAILED,

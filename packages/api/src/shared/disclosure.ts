@@ -18,7 +18,8 @@ export function excludedFromBasicReads(reason: BasicReadExclusion) {
   });
 }
 
-// Native callers may request a credential. Never hand a bearer capability to a delegated app.
+// Only for the researcher in our own apps: routes that hand out a bearer capability, and closing
+// the account. Never for a connected app or the assistant.
 export const nonDelegable = oc.meta({
   name: "openjii/non-delegable",
   init: (meta) => ({ ...meta, nonDelegable: true }),

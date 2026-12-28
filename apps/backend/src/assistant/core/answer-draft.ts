@@ -1,4 +1,5 @@
 import type {
+  AssistantChangePart,
   AssistantChartPart,
   AssistantLogEvent,
   AssistantMemoryPart,
@@ -37,6 +38,13 @@ export interface TurnUsage extends TokenUsage {
   isUsageEstimated: boolean;
 }
 
+interface OpenCall {
+  model: AssistantModel;
+  inputTokens: number;
+  characters: number;
+  isSent: boolean;
+}
+
 /** What the runner holds of an answer that the database does not have yet. */
 export class AnswerDraft {
   /** The end of the model's text, while it can still become a mark. */
@@ -49,10 +57,10 @@ export class AnswerDraft {
   private stored: Promise<unknown> = Promise.resolve();
   /** The reader's number of each source the text marks, by the number the model knows it by. */
   private readonly cited = new Map<number, number>();
-  private readonly counted: TokenUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
+  private readonly counted = new Map<AssistantModel, TokenUsage>();
   private isEstimated = false;
   // The call in progress, for which the provider has not reported anything yet.
-  private open: { inputTokens: number; characters: number; isSent: boolean } | null = null;
+  private open: OpenCall | null = null;
 
   constructor(
     private readonly model: AssistantModel,
@@ -60,21 +68,22 @@ export class AnswerDraft {
   ) {}
 
   /**
-   * Starts counting another call, which may still be refused. One before it that broke off without a
-   * report keeps its estimate.
+   * Starts counting another call, which may still be refused. One before it that was sent and broke
+   * off without a report keeps its estimate. Gives back what says whether it is sent.
    */
-  startCall(inputCharacters: number): void {
-    if (this.open) {
-      this.counted.inputTokens += this.open.inputTokens;
-      this.counted.outputTokens += estimateTokens(this.open.characters);
+  startCall(inputCharacters: number, model = this.model): (isSent: boolean) => void {
+    if (this.open?.isSent) {
+      count(this.counted, this.open.model, estimateOf(this.open));
       this.isEstimated = true;
     }
-    this.open = { inputTokens: estimateTokens(inputCharacters), characters: 0, isSent: false };
-  }
-
-  /** Says whether the call goes to the provider. */
-  settleCall(isSent: boolean): void {
-    this.open = isSent && this.open ? { ...this.open, isSent } : null;
+    const inputTokens = estimateTokens(inputCharacters);
+    const call = { model, inputTokens, characters: 0, isSent: false };
+    this.open = call;
+    return (isSent) => {
+      call.isSent = isSent;
+      // Another call can have started since.
+      if (!isSent && this.open === call) this.open = null;
+    };
   }
 
   get hasText(): boolean {
@@ -88,7 +97,7 @@ export class AnswerDraft {
 
   /** Whether all of the text fitted. */
   add(text: string): boolean {
-    this.open ??= { inputTokens: 0, characters: 0, isSent: true };
+    this.open ??= { model: this.model, inputTokens: 0, characters: 0, isSent: true };
     this.open.characters += text.length;
     // Postgres stores no NUL in JSON.
     this.unread += text.replaceAll("\0", "");
@@ -113,11 +122,6 @@ export class AnswerDraft {
     this.push({ type: "step", step, code, state: "finished", guide });
   }
 
-  /** Its source goes first, under the number that a mark of the same source has. */
-  addChart({ source, ...chart }: Omit<AssistantChartPart, "type">): void {
-    this.push({ type: "chart", ...chart, source: this.cite(source) });
-  }
-
   /** Every event not yet written and then `part`, for a write that has to store them together. */
   eventsWith(part: AssistantMemoryPart): PositionedEvent[] {
     return [...this.events(), { position: this.position + 1, event: part }];
@@ -128,10 +132,13 @@ export class AnswerDraft {
     this.push(part);
   }
 
+  /** Its source goes first, under the number that a mark of the same source has. */
+  addChart({ source, ...chart }: Omit<AssistantChartPart, "type">): void {
+    this.push({ type: "chart", ...chart, source: this.cite(source) });
+  }
+
   addUsage(usage: TokenUsage): void {
-    this.counted.inputTokens += usage.inputTokens;
-    this.counted.cachedInputTokens += usage.cachedInputTokens;
-    this.counted.outputTokens += usage.outputTokens;
+    count(this.counted, this.open?.model ?? this.model, usage);
     this.open = null;
   }
 
@@ -141,16 +148,19 @@ export class AnswerDraft {
    */
   usage({ isLast = false } = {}): TurnUsage {
     const open = isLast && !this.open?.isSent ? null : this.open;
+    const counted = new Map(this.counted);
+    if (open) count(counted, open.model, estimateOf(open));
     const usage = {
-      inputTokens: this.counted.inputTokens + (open?.inputTokens ?? 0),
-      cachedInputTokens: this.counted.cachedInputTokens,
-      outputTokens: this.counted.outputTokens + estimateTokens(open?.characters ?? 0),
-    };
-    return {
-      ...usage,
-      costMicroUsd: costMicroUsd(this.model, usage),
+      ...{ inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, costMicroUsd: 0 },
       isUsageEstimated: this.isEstimated || open !== null,
     };
+    for (const [model, used] of counted) {
+      usage.inputTokens += used.inputTokens;
+      usage.cachedInputTokens += used.cachedInputTokens;
+      usage.outputTokens += used.outputTokens;
+      usage.costMicroUsd += costMicroUsd(model, used);
+    }
+    return usage;
   }
 
   /** Every event not yet written. They keep their positions, so writing one twice is harmless. */
@@ -165,13 +175,18 @@ export class AnswerDraft {
     return [...this.unwritten];
   }
 
-  /** Stores what is pending. Each write waits for the one before, so usage never goes backwards. */
+  /**
+   * Stores what is pending. Each write waits for the one before, so usage never goes backwards. A
+   * `change` goes with this write or not at all.
+   */
   store(
     write: (events: PositionedEvent[], usage: TurnUsage) => Promise<Result<boolean>>,
+    change?: AssistantChangePart,
   ): Promise<Result<boolean>> {
     const stored = this.stored.then(async () => {
       const events = this.events();
-      const written = await write(events, this.usage());
+      const part = change ? [{ position: ++this.position, event: change }] : [];
+      const written = await write([...events, ...part], this.usage());
       if (written.isSuccess() && written.value) {
         this.unwritten = this.unwritten.slice(events.length);
       }
@@ -263,4 +278,17 @@ export class AnswerDraft {
     this.text = "";
     this.unwritten.push({ position: ++this.position, event: { type: "text", text } });
   }
+}
+
+const estimateOf = ({ inputTokens, characters }: OpenCall): TokenUsage => ({
+  ...{ inputTokens, cachedInputTokens: 0, outputTokens: estimateTokens(characters) },
+});
+
+function count(counted: Map<AssistantModel, TokenUsage>, model: AssistantModel, usage: TokenUsage) {
+  const before = counted.get(model);
+  counted.set(model, {
+    inputTokens: (before?.inputTokens ?? 0) + usage.inputTokens,
+    cachedInputTokens: (before?.cachedInputTokens ?? 0) + usage.cachedInputTokens,
+    outputTokens: (before?.outputTokens ?? 0) + usage.outputTokens,
+  });
 }

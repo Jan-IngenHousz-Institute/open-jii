@@ -2,7 +2,10 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { AnswerModelError } from "../../../../../assistant/core/ports/answer-model.port";
-import type { AnswerRequest } from "../../../../../assistant/core/ports/answer-model.port";
+import type {
+  AnswerRequest,
+  DecisionRequest,
+} from "../../../../../assistant/core/ports/answer-model.port";
 import { TestHarness } from "../../../../../test/test-harness";
 import { AppError, failure, success } from "../../../../utils/fp-utils";
 import { DatabricksAuthService } from "../auth/auth.service";
@@ -353,6 +356,96 @@ describe("DatabricksResponsesService", () => {
     expect(everything).not.toContain("synthetic leaf");
     expect(everything).not.toContain("first-token");
   }
+
+  describe("a decision", () => {
+    const schema = { type: "object", properties: { isAsked: { type: "boolean" } } };
+    const decide = (changes: Partial<DecisionRequest> = {}) =>
+      app.module.get(DatabricksResponsesService).decide({
+        ...request(),
+        ...{ effort: "low", instructions: "Decide.", input: QUESTION, schema },
+        ...changes,
+      });
+    const reply = (body: object, status = 200) => {
+      respond = (response) =>
+        response
+          .writeHead(status, { "Content-Type": "application/json" })
+          .end(JSON.stringify(body));
+    };
+    const usage = {
+      ...{ input_tokens: 900, input_tokens_details: { cached_tokens: 100 }, output_tokens: 50 },
+    };
+    const said = (text: string) => ({
+      ...{ status: "completed", usage },
+      output: [
+        { type: "reasoning", content: [{ type: "reasoning_text", text: PROVIDER_TEXT }] },
+        { type: "message", content: [{ type: "output_text", text }] },
+      ],
+    });
+
+    it("sends exactly this request and gives what the model said and used", async () => {
+      reply(said('{"isAsked":true}'));
+      const onUsage = vi.fn();
+      const confirmSend = vi.fn().mockResolvedValue(true);
+      expect(await decide({ onUsage, confirmSend })).toEqual({ isAsked: true });
+      expect(onUsage.mock.calls).toEqual([
+        [{ inputTokens: 900, cachedInputTokens: 100, outputTokens: 50 }],
+      ]);
+      const [{ url, headers, body }] = received;
+      expect(url).toBe("/ai-gateway/mlflow/v1/responses");
+      expect(body).toEqual({
+        ...{ model: "system.ai.gpt-6-1-terra", instructions: "Decide." },
+        input: [{ role: "user", content: QUESTION }],
+        ...{ reasoning: { effort: "low" }, max_output_tokens: 1200 },
+        text: { format: { type: "json_schema", name: "decision", strict: true, schema } },
+      });
+      expect(confirmSend.mock.calls).toEqual([[JSON.stringify(body).length]]);
+      expect(JSON.parse(String(headers["databricks-ai-gateway-request-tags"]))).toEqual({
+        turn_id: request().turnId,
+        user_id: request().userId,
+        organization_id: request().organizationId,
+      });
+    });
+
+    it("sends nothing without a yes", async () => {
+      await expect(decide({ confirmSend: () => Promise.resolve(false) })).rejects.toThrow(
+        AnswerModelError,
+      );
+      expect(received).toEqual([]);
+    });
+
+    it.each([
+      ["a refused request", { message: PROVIDER_TEXT }, 400],
+      ["a fault", { message: PROVIDER_TEXT }, 500],
+      ["an answer that is not JSON", said(PROVIDER_TEXT), 200],
+      ["an answer that was cut", { ...said('{"isAsked":true}'), status: "incomplete" }, 200],
+    ])("fails without the provider's words after %s", async (_, body, status) => {
+      reply(body, status);
+      const error = await decide().catch((thrown: unknown) => thrown);
+      expect(error).toBeInstanceOf(AnswerModelError);
+      expect(error).toMatchObject({ status });
+      expect(String(error)).not.toContain(PROVIDER_TEXT);
+      expect(lines.join("")).not.toContain(PROVIDER_TEXT);
+    });
+
+    it("counts what an answer used that was cut", async () => {
+      reply({ ...said("{"), status: "incomplete" });
+      const onUsage = vi.fn();
+      await expect(decide({ onUsage })).rejects.toThrow(AnswerModelError);
+      expect(onUsage).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends the request when it is aborted, also between the headers and the answer", async () => {
+      const closed = Promise.withResolvers<void>();
+      const abort = new AbortController();
+      respond = (response) => {
+        response.on("close", () => closed.resolve());
+        response.writeHead(200, { "Content-Type": "application/json" }).write("{");
+        abort.abort();
+      };
+      await expect(decide({ signal: abort.signal })).rejects.toThrow(AnswerModelError);
+      await closed.promise;
+    });
+  });
 });
 
 type Stream = ReturnType<typeof openStream>;

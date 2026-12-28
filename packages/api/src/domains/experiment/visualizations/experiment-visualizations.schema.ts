@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { zExpectedRevision, zRowRevision } from "../../../shared/revision.ts";
 import {
   aggregateKind,
   hasRowWindowGroupingConflict,
@@ -286,6 +287,7 @@ export const zExperimentVisualization = z.object({
   createdByName: z.string().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+  revision: zRowRevision.optional(),
 });
 
 export const zExperimentVisualizationList = z.array(zExperimentVisualization);
@@ -305,6 +307,7 @@ export const zCreateExperimentVisualizationBody = z
 // Update visualization request
 export const zUpdateExperimentVisualizationBody = z
   .object({
+    expectedRevision: zExpectedRevision,
     name: z.string().min(1).max(255),
     description: z.string().optional(),
     chartFamily: zExperimentChartFamily,

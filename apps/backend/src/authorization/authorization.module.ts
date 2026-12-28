@@ -8,7 +8,7 @@ import { CanAccessGuard } from "./can-access.guard";
 import { CanCreateInOrgGuard } from "./can-create-in-org.guard";
 import { EmailVisibilityService } from "./email-visibility.service";
 import { McpCaller } from "./mcp-caller";
-import { readBindingsProvider } from "./native-read-bindings";
+import { readBindingsProvider, ROUTE_ACCESS, routeAccessProvider } from "./native-read-bindings";
 
 /**
  * Provides the single authorization entry point (org-scoped, per-resource) and
@@ -20,6 +20,7 @@ import { readBindingsProvider } from "./native-read-bindings";
   imports: [UserRepositoryModule],
   providers: [
     readBindingsProvider,
+    routeAccessProvider,
     { provide: McpIdentity, useExisting: McpCaller },
     AuthorizationService,
     CanAccessGuard,
@@ -29,6 +30,7 @@ import { readBindingsProvider } from "./native-read-bindings";
   ],
   exports: [
     MCP_READ_BINDINGS,
+    ROUTE_ACCESS,
     McpIdentity,
     AuthorizationService,
     CanAccessGuard,

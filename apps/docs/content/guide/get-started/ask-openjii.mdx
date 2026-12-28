@@ -1,0 +1,292 @@
+---
+title: "Ask openJII"
+description: "Ask questions about your experiments, protocols and data inside openJII, check the sources of an answer, save a chart, approve changes, and manage your chats and what is remembered."
+---
+
+{/* verified: code@003d03920 2026-12-24 */}
+
+Ask openJII is a chat panel in the web platform. You ask a question in your own
+words. It looks things up in openJII and answers with the sources it used. It can also
+make changes for you.
+
+It is only there when Ask openJII is enabled for your account. If you don't see
+the button described below, your account doesn't have it. To use an assistant app of
+your own instead, see [Connect an assistant](/guide/get-started/connect-an-assistant).
+
+<Callout type="warn">
+  The answers come from an AI model and can be wrong. Check the sources before you rely on a number
+  or a method. openJII sends that model your question, earlier messages of the chat and what it
+  remembers about how you work. It also sends what it looks up for the answer, which can include
+  data from your private experiments.
+</Callout>
+
+## Open the panel
+
+Select **Ask openJII** at the top right of any platform page. On a narrow screen
+the button shows only a speech bubble. You can also press <kbd>Ctrl</kbd>+<kbd>J</kbd>
+to open or close the panel. On macOS, press <kbd>⌘</kbd>+<kbd>J</kbd>. The command
+palette has **Ask openJII** too.
+
+Type your question and press <kbd>Enter</kbd>. <kbd>Shift</kbd>+<kbd>Enter</kbd>
+starts a new line. The panel also suggests three questions that fit the page you
+are on. Selecting one puts it in the box, so you can change it before you send it.
+
+You can move to another page or close the panel while an answer arrives. It carries
+on without you. Select the square button to stop it.
+
+### Ask about the page you are on
+
+On the page of an experiment, protocol, macro, workbook or dashboard, the question
+box shows the name of that item. Your question is then about that item, so "What
+does this protocol measure?" is enough. Select the **X** beside the name to ask
+about something else.
+
+## What it can look up
+
+- **Your work in openJII.** It can find and read the experiments, protocols, macros,
+  workbooks, devices, dashboards and other items that you can open yourself. Your
+  [access](/guide/access) also applies here, so it can't show you a private experiment
+  that nobody shared with you.
+- **Measurements.** It can read rows of an experiment's data tables, filter them, and
+  have openJII calculate a mean, a count or another summary.
+- **This documentation**, and JII's method guides for MultispeQ, Ambit, Ambyte,
+  workbooks and macros.
+- **Scientific papers**, if JII has approved them for Ask openJII.
+
+Name the experiment, the table and the column when you know them. "What is the mean
+Phi2 for each line in Tomatoes under heat?" gives it more to go on than "How are my
+tomatoes doing?"
+
+A search doesn't find archived experiments. Open the archived experiment first and
+ask from its page.
+
+Above an answer you see the steps it took, such as **Read the measurements**. After
+the answer they fold into one line. Select the line to open it.
+
+## Check an answer
+
+The small numbers in an answer mark what a statement is based on. Select a number to
+highlight that entry in the **Sources** list below the answer. A statement without a
+number has no source in openJII. It can be general knowledge about plants, and the
+answer should then say so.
+
+Select the title of an openJII source to open its page. For a page of the
+documentation or a paper, open the entry to read the passage that was used, with a
+link to the whole text.
+
+### Read a data source
+
+A data source says which rows an answer rests on. This is an example.
+
+```text
+Measurements · light = 1000 · without flagged rows · 36 matching rows
+```
+
+It means that the answer used the **Measurements** table, only where `light` is 1000,
+and left out the rows that somebody flagged. 36 rows match. The answer may have read
+only some of them.
+
+When openJII calculated something from the rows, the source says what.
+
+```text
+Measurements · mean of phi2 by line and treatment · 6 groups
+```
+
+Here openJII took the mean of `phi2` for each combination of line and treatment.
+The answer saw six of these means. If you expected eight, a line or a treatment is
+missing from the data, was filtered out, or was left out of what the answer read.
+
+Check three things before you use a number.
+
+1. Is it the right table and the right column?
+2. Do the filters match your question? A source with no filter looked at the whole table.
+   If it isn't a mean, a count or another summary, the answer may have read only the first
+   rows.
+3. Is it grouped the way you need? A mean by line hides the difference between
+   treatments.
+
+To see the rows, select the title of the source and set the same filters on the
+[Data page](/guide/data-analysis/viewing-data).
+
+## Charts
+
+Ask for a chart, for example "Show Phi2 by treatment as a box plot". An answer can
+hold up to two. Select **Enlarge the chart** in its corner to see it at full size.
+
+A chart shows the data as it is now, so it can differ from the text of an older answer.
+Check the line under the chart. It says so when the chart shows only part of the data. The
+text beside a chart may rest on only the first 100 rows, so ask for a mean or a count when
+you need a number for the whole table. If you lose access to the experiment, the chart is no
+longer shown.
+
+A chart in a chat isn't saved in the experiment. If you have **Can edit** on the
+experiment and it isn't archived, you can keep the chart and put it on a dashboard.
+
+1. Select **Save to experiment** under the chart.
+2. Select **Saved. Open the visualization** to check it. It is now one of the
+   experiment's [visualizations](/guide/data-analysis/viewing-data#build-a-saved-visualization),
+   and everybody who can open the experiment can see it.
+3. Open the dashboard in the editor and select **Visualization** in its toolbar. Click an
+   empty place on the dashboard to put the widget there.
+4. With the widget selected, choose **Pick a visualization** in the toolbar and then your
+   chart.
+
+## Your chats
+
+openJII saves each chat under your account. Select the title at the top of the panel
+to see your chats, with the latest first. Select one to continue it. The menu beside
+a chat has **Rename** and **Delete**. Deleting a chat also deletes its answers, and
+you can't get them back. What openJII [remembers](#what-it-remembers) from that chat
+stays until you delete it from the memory.
+
+Select the pencil button for a new chat. A new chat starts without the earlier
+conversations, so start one when you change the subject. What openJII
+[remembers](#what-it-remembers) about how you work still applies.
+
+## What it remembers
+
+Ask openJII remembers how you like to work. If you write "From now on, give Phi2
+with two decimals", it keeps that sentence and follows it in every chat. You don't
+have to say "remember". It is told to keep only preferences, habits and corrections
+like this one, and no measurement values or facts about other people.
+
+You can see when it happens. An answer that saves something shows **Remembered** with
+your sentence and a **Delete** button. An answer that uses something you told it
+earlier shows **From memory** with that sentence.
+
+To see everything, select the title at the top of the panel and open **Memory**. Only
+you can see this list. Select the name of the chat below an item to open that chat. Select
+the bin beside an item to delete it. When there are two or more, select **Delete all** below
+the list to delete them together.
+
+<Callout type="info">
+  Deleting an item from the memory doesn't change your chats. Your sentence stays in the chat it
+  came from, and in the answers that show it under **From memory**. Delete those chats too if you
+  want it gone there as well.
+</Callout>
+
+The memory holds up to 100 sentences of up to 300 characters each. When it is full, Ask
+openJII adds nothing more until you delete some.
+
+## Make a change
+
+You can also ask for a change, for example "Rename this protocol to Fast light curve" or
+"Add the leaf number to this macro's result". Ask openJII can only change what you are
+allowed to change yourself. When it can't make a change for you, it says so, and you make it
+on the item's own page.
+
+Each change gets a card in the chat. The card names the item and lists every field that
+changes, with the old and the new value where openJII can show both. Long content, such as
+code, has **Compare old and new**.
+
+### Choose when it asks you
+
+The question box shows the mode you are in, **Auto** or **Ask first**. You start in Auto.
+Select the name to change it. openJII keeps your choice for all your chats.
+
+- **Auto.** A change that you asked for is made straight away, and the card shows you what
+  was done. A change that you did not ask for stops and waits for your yes.
+- **Ask first.** Nothing changes until you approve the card.
+
+When changes are turned off for openJII, the question box shows neither name and Ask openJII
+only reads.
+
+<Callout type="warn">
+  In Auto, Ask openJII also deletes, publishes or shares something straight away when it understands
+  that you asked for it. Choose Ask first to see each change before it happens.
+</Callout>
+
+### Approve or reject a card
+
+A card with **Needs your yes** has changed nothing yet. Read the fields, then select the
+button with the name of the change, such as **Make public**, or select **Reject**. In
+Ask first, writing "yes" in the chat doesn't approve a card.
+
+A card stays open for 24 hours, and its last line says until when. After that it shows
+**Expired** and nothing has changed. In your list of chats, a chat with an open card says
+**waiting for your yes**.
+
+openJII looks at the item again just before it makes the change. If somebody changed the same
+values while the card was open, it makes no change and the card shows **Expired**. For an
+experiment, protocol, macro, workbook, visualization or dashboard, any edit counts. Ask again,
+so that the change starts from what the item says now. A card also expires when a newer card
+in the chat takes its place. If you lose access to the item, nothing is
+changed either.
+
+### When Auto stops a change
+
+In Auto, openJII compares each change with your own messages in the chat before it makes it.
+If it can't tell that you asked for exactly this, the card shows
+**Stopped before it was made**, and nothing has changed.
+
+The card gives the reason. For example, the change is about another item, saves another
+value or does more than you asked for. It also stops when the check itself didn't work.
+Approve the card if you do want the change, or reject it.
+
+The check only looks at whether you asked for the change. It doesn't tell you whether the
+new value is right, so read the card in Auto too.
+
+### See what was done
+
+The card stays in the chat as a record of the change. The label at the top says what became
+of it.
+
+| Label             | What it means                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------- |
+| **Saved**         | The change was made.                                                                |
+| **Undone**        | You undid the change, and the earlier values are back.                              |
+| **Saved in part** | Only a part was saved. Open the item to see which part.                             |
+| **Not confirmed** | openJII doesn't know if it was saved. Look at the item before you ask again.        |
+| **Not saved**     | Nothing was changed. The card says why when openJII knows it.                       |
+| **Rejected**      | You said no, so nothing was changed.                                                |
+| **Expired**       | Nothing was changed. The 24 hours were over, or the card no longer fitted the item. |
+
+### Undo a change
+
+Select **Undo** on a saved card. The earlier values come back straight away, and the card
+shows **Undone**. When an answer made two or more changes that can be undone, **Undo all**
+below them undoes these together and names the ones that stay.
+
+A card without **Undo** says why:
+
+- Somebody edited the same item again. openJII doesn't take back their work.
+- The item is gone, or you no longer have access to it.
+- openJII can't undo this kind of change, such as giving somebody access. Change it back on
+  the item's own page.
+
+A new item has no **Undo**. If you don't want it, delete it on its own page.
+
+Deleting something can't be undone, and neither can making an item public. A card for such a
+change says **This cannot be undone**, also while it waits for your yes.
+
+## When an answer is wrong
+
+Say in the chat what is wrong, for example "Use the calibrated table instead". It
+looks things up again for each question.
+
+Tell us as well. When you select the pencil button to leave a chat with a written
+answer, the panel asks **Was the last chat helpful?** Choose **No**, write what was
+wrong or missing, and select **Send**. It asks once for each chat, and
+your reply is saved with that chat.
+
+If openJII itself shows wrong data, [report a bug](/guide/reference/getting-help).
+Bug reports are public, so leave out private data, names and the text of a private
+chat.
+
+## What it does not do
+
+- It doesn't open anything that you can't open yourself.
+- It doesn't search the web. The sources are openJII, this documentation and the
+  approved papers.
+- It doesn't read all rows of a large table one by one. Ask for a summary and openJII
+  calculates it over all matching rows.
+- It isn't in the mobile app.
+
+## Limits
+
+The question box shows how many questions you have left today. The count starts again at
+midnight UTC. You can still read your chats when you have none left.
+
+A question can have up to 4,000 characters, and an answer can take up to two minutes.
+When an answer takes too long, ask for less at once, for example about one experiment.
+If an answer fails before any text arrives, the question doesn't count.

@@ -2,7 +2,7 @@ import { oc } from "@orpc/contract";
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
-import { excludedFromBasicReads } from "../../shared/disclosure.ts";
+import { excludedFromBasicReads, nonDelegable } from "../../shared/disclosure.ts";
 import {
   zImportFromOrcidBody,
   zImportFromOrcidResponse,
@@ -72,7 +72,7 @@ export const userContract = {
     .meta(openapi({ method: "PUT", path: "/api/v1/users/me/affiliation", successStatus: 200 }))
     .input(zSetAffiliationFromRorBody)
     .output(zSetAffiliationFromRorResponse),
-  deleteUser: oc
+  deleteUser: nonDelegable
     .meta(openapi({ method: "DELETE", path: "/api/v1/users/{id}", successStatus: 204 }))
     .input(zUserIdPathParam)
     .output(z.void()),

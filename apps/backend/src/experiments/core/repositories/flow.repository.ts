@@ -1,9 +1,10 @@
 import { Injectable, Inject } from "@nestjs/common";
 
-import { eq, flows } from "@repo/database";
+import { and, eq, flows } from "@repo/database";
 import type { DatabaseInstance, DbOrTx } from "@repo/database";
 
-import { Result, tryCatch } from "../../../common/utils/fp-utils";
+import { AppError, Result, tryCatch } from "../../../common/utils/fp-utils";
+import { atRevision } from "../../../common/utils/row-revision";
 import type { FlowDto, FlowGraphDto } from "../models/flow.model";
 
 @Injectable()
@@ -37,13 +38,20 @@ export class FlowRepository {
     });
   }
 
-  async update(experimentId: string, graph: FlowGraphDto): Promise<Result<FlowDto>> {
+  async update(
+    experimentId: string,
+    graph: FlowGraphDto,
+    expectedRevision?: string,
+  ): Promise<Result<FlowDto>> {
     return tryCatch(async () => {
       const updated = await this.database
         .update(flows)
         .set({ graph })
-        .where(eq(flows.experimentId, experimentId))
+        .where(
+          and(eq(flows.experimentId, experimentId), atRevision(flows.revision, expectedRevision)),
+        )
         .returning();
+      if (updated.length === 0 && expectedRevision !== undefined) throw AppError.staleSource();
       const row = updated[0];
       return row as FlowDto;
     });

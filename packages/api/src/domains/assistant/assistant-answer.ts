@@ -33,6 +33,8 @@ export function withAssistantEvent(
       const part = { type, number, source };
       return last ? [...answer.slice(0, -1), part, last] : [...answer, part];
     }
+    case "change":
+      return [...answer, { type: event.type, changeId: event.changeId }];
     case "memory": {
       const { type, action, id, kind, text, previousText } = event;
       return [...answer, { type, action, id, kind, text, previousText }];

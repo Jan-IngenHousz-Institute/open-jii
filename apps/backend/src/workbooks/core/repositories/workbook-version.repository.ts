@@ -3,7 +3,6 @@ import { Injectable, Inject } from "@nestjs/common";
 import { zProtocolFamily } from "@repo/api/domains/protocol/protocol.schema";
 import {
   and,
-  sql,
   desc,
   eq,
   inArray,
@@ -20,6 +19,7 @@ import {
   Result,
   tryCatch,
 } from "../../../common/utils/fp-utils";
+import { atRevision } from "../../../common/utils/row-revision";
 import {
   sameWorkbookDesign,
   workbookReferences,
@@ -154,7 +154,7 @@ export class WorkbookVersionRepository {
           .where(
             and(
               eq(workbooks.id, data.workbookId),
-              sql`${workbooks.revision}::text = ${options.revision}`,
+              atRevision(workbooks.revision, options.revision),
             ),
           )
           .for("update");

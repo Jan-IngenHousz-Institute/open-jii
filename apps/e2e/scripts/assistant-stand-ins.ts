@@ -2,6 +2,9 @@ import { createServer } from "node:http";
 import type { ServerResponse } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
 
+import { zExperimentIdPathParam } from "@repo/api/domains/experiment/experiment.schema";
+import { zRowRevision } from "@repo/api/shared/revision";
+
 /**
  * Plays the two services Ask openJII needs and a local stack lacks, so the real backend and web app
  * run unchanged: PostHog, which switches it on, and the model behind the AI gateway. The question
@@ -50,18 +53,43 @@ const USAGE = {
   output_tokens_details: { reasoning_tokens: 0 },
 };
 
-/** Asks for the researcher's experiments before anything else is said. */
-const LOOKUP = {
-  type: "function_call",
-  id: "fc_1",
-  call_id: "call_1",
-  name: "list_experiments",
-  arguments: "{}",
-  status: "completed",
-};
+interface ToolCall {
+  name: string;
+  input: object;
+}
 
-/** Streams the text, or the lookup when there is no text yet. */
-async function streamAnswer(response: ServerResponse, text: string | null) {
+/** Asks for the researcher's experiments before anything else is said. */
+const LOOKUP: ToolCall = { name: "list_experiments", input: {} };
+
+/** Reads the experiment that is open, gives it the new name, and says so. */
+function renaming(newName: string, page: string, outputs: string[]): ToolCall | string {
+  const { path } = JSON.parse(page.slice(page.indexOf("{"))) as { path: string };
+  const { id } = zExperimentIdPathParam.parse({ id: path.split("/").at(-1) });
+  const call = (name: string, input: object) => ({
+    name: "call_operation",
+    input: { name, input },
+  });
+  if (outputs.length === 0) return call("experiments.getExperiment", { id });
+  if (outputs.length > 1) return "The card shows the new name.";
+  const { result } = JSON.parse(outputs[0]) as { result: { revision: unknown } };
+  const expectedRevision = zRowRevision.parse(result.revision);
+  return call("experiments.updateExperiment", { id, expectedRevision, name: newName });
+}
+
+/** The check before a change in Auto. It finds that the newest message asks for the change. */
+function checkAnswer(input: string) {
+  const { chat } = JSON.parse(input) as { chat: { message?: number; researcher?: string }[] };
+  const { message, researcher: words } = chat.filter((entry) => entry.message).at(-1) ?? {};
+  const text = JSON.stringify({ message, words, problem: "none", sentence: "" });
+  return {
+    status: "completed",
+    output: [{ content: [{ type: "output_text", text }] }],
+    usage: USAGE,
+  };
+}
+
+/** Streams a text or a tool call. */
+async function streamAnswer(response: ServerResponse, said: string | ToolCall, step: number) {
   let sequence = 0;
   const emit = (type: string, body: object) =>
     response.write(
@@ -82,15 +110,20 @@ async function streamAnswer(response: ServerResponse, text: string | null) {
 
   response.writeHead(200, { "content-type": "text/event-stream" });
   emit("response.created", { response: result });
-  if (text === null) {
-    const started = { ...LOOKUP, arguments: "", status: "in_progress" };
+  if (typeof said === "object") {
+    const args = JSON.stringify(said.input);
+    const item_id = `fc_${step}`;
+    const call = {
+      ...{ type: "function_call", id: item_id, call_id: `call_${step}`, name: said.name },
+      ...{ arguments: args, status: "completed" },
+    };
+    const started = { ...call, arguments: "", status: "in_progress" };
     emit("response.output_item.added", { output_index: 0, item: started });
-    const { id: item_id, arguments: args } = LOOKUP;
     emit("response.function_call_arguments.delta", { output_index: 0, item_id, delta: args });
     emit("response.function_call_arguments.done", { output_index: 0, item_id, arguments: args });
-    emit("response.output_item.done", { output_index: 0, item: LOOKUP });
+    emit("response.output_item.done", { output_index: 0, item: call });
     emit("response.completed", {
-      response: { ...result, status: "completed", output: [LOOKUP], usage: USAGE },
+      response: { ...result, status: "completed", output: [call], usage: USAGE },
     });
     response.end();
     return;
@@ -100,13 +133,13 @@ async function streamAnswer(response: ServerResponse, text: string | null) {
     ...position,
     part: { type: "output_text", text: "", annotations: [] },
   });
-  for (const delta of text.split(/(?<=\s)/)) {
+  for (const delta of said.split(/(?<=\s)/)) {
     if (response.destroyed) return;
     emit("response.output_text.delta", { ...position, delta });
     await wait(WORD_MS);
   }
 
-  const content = [{ type: "output_text", text, annotations: [] }];
+  const content = [{ type: "output_text", text: said, annotations: [] }];
   const message = { ...item, status: "completed", content };
   emit("response.output_item.done", { output_index: 0, item: message });
   emit("response.completed", {
@@ -115,11 +148,18 @@ async function streamAnswer(response: ServerResponse, text: string | null) {
   response.end();
 }
 
-/** The last thing the researcher wrote, wherever the request keeps it. */
-function lastQuestion(body: string): string {
-  const { input } = JSON.parse(body) as { input: { role?: string; content?: unknown }[] };
-  const asked = input.filter(({ role }) => role === "user");
-  return JSON.stringify(asked.at(-1)?.content ?? "");
+interface ModelRequest {
+  stream?: boolean;
+  input: { role?: string; content?: string | { text: string }[]; output?: string }[];
+}
+
+const textOf = ({ content = "" }: ModelRequest["input"][number]) =>
+  typeof content === "string" ? content : content.map(({ text }) => text).join("");
+
+/** The question, and the message before it, which names the page when the question has one. */
+function questionAndPage({ input }: ModelRequest) {
+  const texts = input.filter(({ role }) => role === "user").map(textOf);
+  return { question: texts.at(-1) ?? "", page: texts.at(-2) ?? "" };
 }
 
 const server = createServer((request, response) => {
@@ -153,10 +193,20 @@ const server = createServer((request, response) => {
       return json({ access_token: "stand-in", token_type: "Bearer", expires_in: 3600 });
     }
     if (pathname === "/ai-gateway/mlflow/v1/responses") {
-      const body = Buffer.concat(chunks).toString();
-      const { text, isRefused } = answerTo(lastQuestion(body));
-      const hasLookedUp = body.includes('"function_call_output"');
-      if (!isRefused) return streamAnswer(response, text === CITED && !hasLookedUp ? null : text);
+      const asked = JSON.parse(Buffer.concat(chunks).toString()) as ModelRequest;
+      if (!asked.stream) return json(checkAnswer(textOf(asked.input[0])));
+
+      const { question, page } = questionAndPage(asked);
+      const outputs = asked.input.flatMap(({ output }) => output ?? []);
+      const newName = /Rename this experiment to (.+)/.exec(question)?.[1];
+      if (newName) {
+        return streamAnswer(response, renaming(newName, page, outputs), outputs.length);
+      }
+      const { text, isRefused } = answerTo(question);
+      if (!isRefused) {
+        const said = text === CITED && outputs.length === 0 ? LOOKUP : text;
+        return streamAnswer(response, said, outputs.length);
+      }
       response.writeHead(500);
       return response.end();
     }

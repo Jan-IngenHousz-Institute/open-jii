@@ -16,6 +16,8 @@ interface AssistantComposerProps {
   onTextChange: (text: string) => void;
   /** What the question is about, shown above it. */
   page: React.ReactNode;
+  /** The choice whether changes wait for a yes. */
+  mode: React.ReactNode;
   /** Whether the question is on its way, or an answer is arriving. */
   state: "idle" | "sending" | "answering";
   /** Whether the server would refuse any question now. */
@@ -30,6 +32,7 @@ export function AssistantComposer({
   text,
   onTextChange,
   page,
+  mode,
   state,
   isBlocked,
   questionsLeft,
@@ -79,14 +82,15 @@ export function AssistantComposer({
           }}
         />
         <InputGroupAddon align="block-end" className="pb-2 pr-2">
-          <span className="text-xs font-normal">
+          {mode}
+          <span className="ml-auto text-right text-xs font-normal">
             {questionsLeft !== undefined && t("composer.left", { count: questionsLeft })}
           </span>
           {/* One button, so that the focus stays on it when a question becomes an answer. */}
           <InputGroupButton
             variant="default"
             size="icon-sm"
-            className="ml-auto aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             aria-label={t(isAnswering ? "composer.stop" : "composer.send")}
             title={t(isAnswering ? "composer.stop" : "composer.send")}
             aria-disabled={!isAnswering && !canSend}

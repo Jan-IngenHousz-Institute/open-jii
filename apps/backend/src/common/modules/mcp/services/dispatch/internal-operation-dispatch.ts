@@ -48,6 +48,16 @@ export class UnconfirmedWrite extends HttpException {
   }
 }
 
+/**
+ * A 4xx that the contract does not declare. It says that the change was refused, so a handler that
+ * fails after it saved something has to answer with a 5xx.
+ */
+export class RefusedWrite extends HttpException {
+  constructor(status: number) {
+    super(`${STATUS_CODES[status] ?? "Request refused"}. The change was refused.`, status);
+  }
+}
+
 export class ConfirmedWriteFailure extends HttpException {
   constructor(tooLarge = false) {
     super(
@@ -458,7 +468,7 @@ export class InternalOperationDispatch implements OnApplicationShutdown {
             throw new DeclaredRefusal(code, status, guidance);
           }
         }
-        if (access === "write") throw new UnconfirmedWrite(status);
+        if (access === "write") throw new RefusedWrite(status);
         throw new HttpException(STATUS_CODES[status] ?? "Request refused", status);
       }
       throw new NativeReadRefusal(refusal.data.message, status);

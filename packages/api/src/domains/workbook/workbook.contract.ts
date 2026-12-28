@@ -8,7 +8,7 @@ import {
   requireEdit,
   staleSourceError,
   withoutUnsupportedWriteOptions,
-  zRowRevision,
+  zExpectedRevision,
 } from "../../shared/revision.ts";
 import { zSetVisibilityBody, zSetVisibilityResponse } from "../visibility/visibility.schema.ts";
 import {
@@ -92,7 +92,7 @@ export const workbookContract = {
     .meta(openapi({ method: "POST", path: "/api/v1/workbooks/{id}/versions", successStatus: 200 }))
     .input(
       withoutUnsupportedWriteOptions(
-        zWorkbookIdPathParam.extend({ expectedRevision: zRowRevision.optional() }),
+        zWorkbookIdPathParam.extend({ expectedRevision: zExpectedRevision }),
       ),
     )
     .output(zWorkbookVersion),

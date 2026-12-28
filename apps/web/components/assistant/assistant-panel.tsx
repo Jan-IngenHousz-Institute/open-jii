@@ -28,6 +28,7 @@ import type { Assistant } from "./assistant-context";
 import { AssistantFeedback } from "./assistant-feedback";
 import { AssistantHeader } from "./assistant-header";
 import { AssistantLists } from "./assistant-lists";
+import { AssistantMode } from "./assistant-mode";
 import { AssistantNotice } from "./assistant-notice";
 import { AssistantPageChip, useAssistantPage } from "./assistant-page";
 import { AssistantPrompts } from "./assistant-prompts";
@@ -276,7 +277,11 @@ export function AssistantPanel({ assistant }: { assistant: Assistant }) {
                       open();
                     }}
                   />
-                  <p className="text-muted-foreground">{t("firstOpen.reads")}</p>
+                  <p className="text-muted-foreground">
+                    {t("firstOpen.reads")}{" "}
+                    {status.data &&
+                      t(status.data.canMakeChanges ? "firstOpen.changes" : "firstOpen.onlyReads")}
+                  </p>
                   <p className="text-muted-foreground">{t("firstOpen.caution")}</p>
                 </>
               )}
@@ -300,6 +305,7 @@ export function AssistantPanel({ assistant }: { assistant: Assistant }) {
               text={text}
               onTextChange={(next) => setDraft({ text: next })}
               page={page && <AssistantPageChip page={page} onLeaveOut={leaveOut} />}
+              mode={status.data?.canMakeChanges && <AssistantMode userId={userId} />}
               state={ask.isPending ? "sending" : running ? "answering" : "idle"}
               isBlocked={isBlocked}
               questionsLeft={status.data?.questionsLeft}

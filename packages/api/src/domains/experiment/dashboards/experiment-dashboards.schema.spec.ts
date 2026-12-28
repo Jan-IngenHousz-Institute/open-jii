@@ -264,7 +264,6 @@ describe("Dashboard schemas", () => {
     });
 
     it("update body makes every field optional including name", () => {
-      expect(zUpdateExperimentDashboardBody.parse({})).toEqual({});
       expect(zUpdateExperimentDashboardBody.parse({ description: "new" })).toEqual({
         description: "new",
       });

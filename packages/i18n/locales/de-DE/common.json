@@ -1073,7 +1073,7 @@
       "allowApiRead": "API-Lesezugriff erlauben (optional)",
       "allowApiWrite": "Änderungen über die API erlauben (optional)",
       "apiRead": "Die App kann über freigegebene API-Abfragen private Einträge, Kontaktdaten und Geräteinformationen lesen, die Sie einsehen können. Die App kann keinen Beitrittscode für ein Experiment abrufen oder erstellen. Sie erhält keine temporären Cloud-Zugangsdaten oder signierten Links für Uploads oder den Download von Exporten. openJII kann Suchanfragen zu Orten und Forschungseinrichtungen an externe Dienste senden. Neue Abfragen müssen geprüft werden.",
-      "apiWrite": "Je nach Ihren Rechten und den aktivierten Funktionen kann die App über freigegebene API-Aktionen Inhalte erstellen, teilen und löschen, Analysen ausführen, Geräteeinstellungen ändern, Zugangsdaten für Geräte widerrufen und Ihr eigenes Konto löschen. Mit den entsprechenden Rechten kann die App einen ihr vorliegenden Beitrittscode einlösen oder einen Beitrittscode widerrufen. Sie kann keine Zugangsdaten für Geräte ausstellen oder erneuern. Neue Aktionen müssen geprüft werden. Es gelten die API-Standardwerte. Neue Arbeitsmappen sind zum Beispiel öffentlich, sofern die App sie nicht als privat anlegt. openJII fragt nicht vor jeder Aktion nach.",
+      "apiWrite": "Je nach Ihren Rechten und den aktivierten Funktionen kann die App über freigegebene API-Aktionen Inhalte erstellen, teilen und löschen, Analysen ausführen, Geräteeinstellungen ändern und Zugangsdaten für Geräte widerrufen. Mit den entsprechenden Rechten kann die App einen ihr vorliegenden Beitrittscode einlösen oder einen Beitrittscode widerrufen. Sie kann Ihr Konto nicht löschen und keine Zugangsdaten für Geräte ausstellen oder erneuern. Neue Aktionen müssen geprüft werden. Es gelten die API-Standardwerte. Neue Arbeitsmappen sind zum Beispiel öffentlich, sofern die App sie nicht als privat anlegt. openJII fragt nicht vor jeder Aktion nach.",
       "renewApi": "Die Zustimmung ersetzt Ihre bisherigen Berechtigungen. Wählen Sie alle API-Rechte aus, die Sie behalten möchten. Wenn Sie ablehnen, bleibt die aktuelle Verbindung unverändert.",
       "share": "Wenn Sie zustimmen, kann {{app}} alles lesen, was Sie in openJII öffnen können, einschließlich privater Experimente, Messdaten und sichtbarer Angaben zu Mitwirkenden. Dazu gehören auch Ihr Name, Ihre E-Mail-Adresse, Ihre Organisationen und Ihre Rollen dort. openJII sendet die angeforderten Daten an {{app}} und den Anbieter. Sie entscheiden, ob Sie diese Daten teilen, und tragen die Verantwortung dafür. Prüfen Sie vor der Zustimmung die Bedingungen des Anbieters. Wenn Sie die Verbindung trennen, bleiben bereits übermittelte Daten beim Anbieter.",
       "write": "Darf Protokolle, Makros und Arbeitsmappen erstellen und bearbeiten, Versionen von Arbeitsmappen veröffentlichen und die Version eines Experiments wechseln.",
@@ -1162,7 +1162,8 @@
       "ASSISTANT_DAILY_LIMIT": "Sie haben alle {{limit}} Fragen für heute gestellt. Ab Mitternacht UTC können Sie wieder fragen.",
       "ASSISTANT_ANSWER_RUNNING": "In dieser Unterhaltung läuft noch eine Antwort. Warten Sie darauf oder stoppen Sie sie zuerst.",
       "ASSISTANT_QUESTION_TOO_LONG": "Diese Frage ist zu lang. Erlaubt sind {{maxLength}} Zeichen.",
-      "ASSISTANT_PAGE_UNAVAILABLE": "Diese Seite ist für Sie nicht verfügbar."
+      "ASSISTANT_PAGE_UNAVAILABLE": "Diese Seite ist für Sie nicht verfügbar.",
+      "ASSISTANT_CHANGE_CLOSED": "Dieser Vorschlag ist geschlossen. Auf der Karte steht, was damit passiert ist."
     },
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundDescription": "Diese Seite scheint nicht zu existieren. <0>Klicken Sie hier</0>, um zur Startseite zurückzukehren.",

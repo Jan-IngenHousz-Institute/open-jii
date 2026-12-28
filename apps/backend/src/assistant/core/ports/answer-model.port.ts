@@ -36,6 +36,25 @@ export interface AnswerRequest {
   onUsage: (usage: TokenUsage) => void;
 }
 
+/** One question with an answer of a fixed shape. */
+export interface DecisionRequest
+  extends Pick<
+    AnswerRequest,
+    | "turnId"
+    | "userId"
+    | "organizationId"
+    | "model"
+    | "effort"
+    | "signal"
+    | "confirmSend"
+    | "onUsage"
+  > {
+  instructions: string;
+  input: string;
+  /** The JSON Schema that the answer has to fit. */
+  schema: Record<string, unknown>;
+}
+
 /** Says why the provider gave no complete answer, and nothing the provider said. */
 export class AnswerModelError extends Error {
   constructor(
@@ -53,4 +72,7 @@ export interface AnswerModel {
    * fails. Ends the request once it is left.
    */
   answer(request: AnswerRequest): AsyncIterable<string>;
+
+  /** Asks once, without tools. Throws an `AnswerModelError` when the provider gives no answer. */
+  decide(request: DecisionRequest): Promise<unknown>;
 }

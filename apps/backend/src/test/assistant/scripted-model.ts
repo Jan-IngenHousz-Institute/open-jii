@@ -1,5 +1,5 @@
 import { AnswerModelError } from "../../assistant/core/ports/answer-model.port";
-import type { AnswerRequest } from "../../assistant/core/ports/answer-model.port";
+import type { AnswerRequest, DecisionRequest } from "../../assistant/core/ports/answer-model.port";
 import { DatabricksResponsesService } from "../../common/modules/databricks/services/gateway/responses.service";
 import type { TestHarness } from "../test-harness";
 
@@ -99,5 +99,39 @@ export function useScriptedModel(
       },
     );
   }
+  useScriptedCheck(apps, sayAsked);
   return calls;
+}
+
+/** What the check before a change reads. */
+export interface CheckInput {
+  chat: { message?: number; researcher?: string; openPage?: string; record?: object }[];
+  change: Record<string, unknown>;
+}
+
+/** Finds that the newest message asks for the change. */
+export function sayAsked({ chat }: CheckInput): unknown {
+  const { message, researcher } = chat.findLast((entry) => entry.researcher) ?? {};
+  return { message, words: researcher, problem: "none", sentence: "" };
+}
+
+/** Replaces the check before a change of every given app, and gives what it was asked. */
+export function useScriptedCheck(
+  apps: TestHarness[],
+  reply: (input: CheckInput, request: DecisionRequest) => unknown,
+) {
+  const checks: { input: CheckInput; request: DecisionRequest }[] = [];
+  for (const app of apps) {
+    vi.spyOn(app.module.get(DatabricksResponsesService), "decide").mockImplementation(
+      async (request) => {
+        if (!(await request.confirmSend(request.input.length))) {
+          throw new AnswerModelError("provider_error");
+        }
+        const input = JSON.parse(request.input) as CheckInput;
+        checks.push({ input, request });
+        return reply(input, request);
+      },
+    );
+  }
+  return checks;
 }

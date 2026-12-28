@@ -11,8 +11,17 @@ export interface DiffLine {
  * rendering. Empty input is treated as zero lines (not one blank line).
  */
 export function lineDiff(oldText: string, newText: string): DiffLine[] {
-  const a = oldText.length ? oldText.split("\n") : [];
-  const b = newText.length ? newText.split("\n") : [];
+  const oldLines = oldText.length ? oldText.split("\n") : [];
+  const newLines = newText.length ? newText.split("\n") : [];
+  // The table grows with both lengths, so what the texts start and end with in common stays out.
+  const shorter = Math.min(oldLines.length, newLines.length);
+  let start = 0;
+  while (start < shorter && oldLines[start] === newLines[start]) start++;
+  let end = 0;
+  while (end < shorter - start && oldLines.at(-1 - end) === newLines.at(-1 - end)) end++;
+  const a = oldLines.slice(start, oldLines.length - end);
+  const b = newLines.slice(start, newLines.length - end);
+  const same = (text: string): DiffLine => ({ type: "same", text });
   const m = a.length;
   const n = b.length;
 
@@ -24,12 +33,12 @@ export function lineDiff(oldText: string, newText: string): DiffLine[] {
     }
   }
 
-  const out: DiffLine[] = [];
+  const out = oldLines.slice(0, start).map(same);
   let i = 0;
   let j = 0;
   while (i < m && j < n) {
     if (a[i] === b[j]) {
-      out.push({ type: "same", text: a[i] });
+      out.push(same(a[i]));
       i++;
       j++;
     } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
@@ -42,7 +51,7 @@ export function lineDiff(oldText: string, newText: string): DiffLine[] {
   }
   while (i < m) out.push({ type: "del", text: a[i++] });
   while (j < n) out.push({ type: "add", text: b[j++] });
-  return out;
+  return [...out, ...oldLines.slice(oldLines.length - end).map(same)];
 }
 
 /** Whether a diff contains any add/del lines. */

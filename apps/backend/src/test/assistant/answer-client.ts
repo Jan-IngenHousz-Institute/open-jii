@@ -38,6 +38,41 @@ export class AnswerClient {
     );
   }
 
+  threads() {
+    return this.signedIn(this.app.get(this.app.resolveOrpcPath(routes.listThreads)));
+  }
+
+  allowChanges(allowChanges: boolean) {
+    const path = this.app.resolveOrpcPath(routes.updatePreferences);
+    return this.signedIn(this.app.patch(path)).send({ allowChanges });
+  }
+
+  change(threadId: string, changeId: string) {
+    const params = { id: threadId, changeId };
+    return this.signedIn(this.app.get(this.app.resolveOrpcPath(routes.getChange, params)));
+  }
+
+  apply(threadId: string, changeId: string, inputDigest: string) {
+    const params = { id: threadId, changeId };
+    const path = this.app.resolveOrpcPath(routes.applyChange, params);
+    return this.signedIn(this.app.post(path)).send({ inputDigest });
+  }
+
+  reject(threadId: string, changeId: string) {
+    const params = { id: threadId, changeId };
+    return this.signedIn(this.app.post(this.app.resolveOrpcPath(routes.rejectChange, params)));
+  }
+
+  undo(threadId: string, changeId: string) {
+    const params = { id: threadId, changeId };
+    return this.signedIn(this.app.post(this.app.resolveOrpcPath(routes.undoChange, params)));
+  }
+
+  undoTurn(threadId: string, turnId: string) {
+    const params = { id: threadId, turnId };
+    return this.signedIn(this.app.post(this.app.resolveOrpcPath(routes.undoTurn, params)));
+  }
+
   status() {
     return this.signedIn(this.app.get(this.app.resolveOrpcPath(routes.getStatus)));
   }

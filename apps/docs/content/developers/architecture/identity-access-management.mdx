@@ -158,11 +158,12 @@ information within the researcher's permissions. With a supplied join code,
 it can preview an experiment. API changes allow it to redeem that code or
 revoke a code for an experiment the researcher can share.
 
-Nine operations have a `nonDelegable` marker. They fetch or create experiment
+Ten operations have a `nonDelegable` marker. Nine fetch or create experiment
 join codes, issue temporary credentials, issue or rotate device credentials
-individually or by group, or sign upload or export download URLs.
-They remain in OpenAPI for native clients. Neither
-basic nor API approval makes them available to connected apps. Routes marked
+individually or by group, or sign upload or export download URLs. The tenth
+deletes the researcher's own account. They remain in OpenAPI for native
+clients. Neither basic nor API approval makes them available to connected apps
+or to the assistant. Routes marked
 `published: false` stay out of both OpenAPI and the delegated API.
 
 Use `tools/list` for the current connection. The API operation

@@ -158,7 +158,7 @@ describe("AddExperimentLocationsUseCase", () => {
     expect(memberResult.error.message).toContain("Cannot modify an archived experiment");
   });
 
-  it("should handle repository errors when creating locations fails", async () => {
+  it("does not call it a refusal when the database fails", async () => {
     // Arrange
     const { experiment } = await testApp.createExperiment({
       name: "Test Experiment",
@@ -187,7 +187,6 @@ describe("AddExperimentLocationsUseCase", () => {
     // Assert
     expect(result.isFailure()).toBe(true);
     assertFailure(result);
-    expect(result.error.message).toContain("Failed to create locations");
-    expect(result.error.message).toContain("Database connection failed");
+    expect(result.error.statusCode).toBe(500);
   });
 });

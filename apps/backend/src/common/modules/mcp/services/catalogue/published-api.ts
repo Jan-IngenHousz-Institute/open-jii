@@ -73,6 +73,18 @@ export function publishedOperations(
         receipt: mutation ? writeReceipt(input, output) : undefined,
         acceptsResult: (value: unknown) => response.safeParse(value).success,
         ...(mutation && { requiredScope: MCP_SCOPES.write }),
+        /**
+         * The input as it is sent, without what the contract does not know. Refuses what the
+         * contract does, also by its rules that a JSON Schema cannot say.
+         */
+        check(fields: Record<string, unknown>) {
+          const { error } = input.safeParse(fields);
+          if (!error) return z.record(z.string(), z.unknown()).parse(project(fields));
+          const refusal = invalidInput(inputSchema, error);
+          const [{ code, message }] = error.issues;
+          if (code !== "custom") throw refusal;
+          throw new OperationGuidance(400, `${refusal.message} ${message}`);
+        },
         async encode(fields: Record<string, unknown>) {
           // Never let an unknown field silently turn a conditional change into an unconditional one.
           if (mutation) {

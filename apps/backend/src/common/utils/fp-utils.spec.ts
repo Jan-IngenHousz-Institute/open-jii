@@ -15,6 +15,7 @@ import {
   isSuccess,
   success,
   tryCatch,
+  unwrap,
   validate,
 } from "./fp-utils";
 
@@ -127,6 +128,12 @@ describe("Functional Programming Utilities", () => {
         const result = success("test");
         expect(() => assertFailure(result)).toThrow();
       });
+    });
+
+    it("unwrap gives the value, or throws the error", () => {
+      const error = new AppError("error", "CODE");
+      expect(unwrap(success("test"))).toBe("test");
+      expect(() => unwrap(failure(error))).toThrow(error);
     });
   });
 

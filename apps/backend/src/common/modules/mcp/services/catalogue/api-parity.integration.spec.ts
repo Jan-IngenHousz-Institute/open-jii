@@ -23,7 +23,7 @@ import { API_POLICY, API_READ, API_WRITE } from "@repo/mcp/tool-registry";
 import { GetExperimentDataUseCase } from "../../../../../experiments/application/use-cases/experiment-data/get-experiment-data/get-experiment-data";
 import { ResourceDeletedNotifier } from "../../../../../notifications/application/services/resource-deleted-notifier";
 import {
-  credentialOperations,
+  nonDelegableOperations,
   reviewedDelegatedOperations,
 } from "../../../../../test/mcp/delegated-inventory";
 import { protocolEras, useMcpHarness } from "../../../../../test/mcp/mcp-harness";
@@ -124,7 +124,7 @@ it.each(protocolEras)(
 
 describe.each(protocolEras)("published operations over %s", (era) => {
   it.each([false, true])(
-    "refuses valid join-code requests before dispatch or reservation with write consent %s",
+    "refuses valid join-code and account deletion requests before dispatch or reservation with write consent %s",
     async (write) => {
       const actor = await researcher(era, write);
       const dispatch = app.module.get(InternalOperationDispatch);
@@ -136,6 +136,7 @@ describe.each(protocolEras)("published operations over %s", (era) => {
         for (const [name, input] of [
           ["experiments.getJoinCode", { id }],
           ["experiments.createJoinCode", { id, expiresIn: "7d" }],
+          ["users.deleteUser", { id: actor.userId }],
         ] as const) {
           await expect(actor.call(name, input)).rejects.toThrow("not found");
           const denied = await actor.call(name, input, true);
@@ -177,7 +178,7 @@ describe.each(protocolEras)("published operations over %s", (era) => {
             (read || (write && agentWritesEnabled));
           await checkDotted(client, name, allowed);
           const dotted = { name: "call_operation", arguments: { name, input: {} } };
-          if (credentialOperations.includes(name)) {
+          if (nonDelegableOperations.includes(name)) {
             await expect(client.callTool({ name: wire, arguments: {} })).rejects.toThrow(
               "not found",
             );
@@ -588,7 +589,7 @@ it.each(protocolEras)(
             });
             expect(found.structuredContent, name).toMatchObject({ operations: [{ name }] });
           } else {
-            if (credentialOperations.includes(name)) {
+            if (nonDelegableOperations.includes(name)) {
               if (client === basic || approved) {
                 await checkDotted(client, name, false);
               } else {

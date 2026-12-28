@@ -52,6 +52,7 @@ describe("UpdateExperimentDashboardUseCase", () => {
     ): ExperimentDashboardDto => ({
       id: dashboardId,
       experimentId,
+      revision: "1",
       name: "Original Dashboard",
       description: "Original Description",
       layout: { columns: 12, rowHeight: 80, gap: 16 },

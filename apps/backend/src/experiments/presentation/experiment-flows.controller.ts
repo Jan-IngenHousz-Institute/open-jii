@@ -52,8 +52,13 @@ export class ExperimentFlowsController {
   @Implement(experimentFlowsContract.updateFlow)
   updateFlow(@Session() session: UserSession) {
     return implement(experimentFlowsContract.updateFlow).handler(async ({ input }) => {
-      const { id, ...body } = input;
-      const result = await this.updateFlowUseCase.execute(id, session.user.id, body);
+      const { id, expectedRevision, ...graph } = input;
+      const result = await this.updateFlowUseCase.execute(
+        id,
+        session.user.id,
+        graph,
+        expectedRevision,
+      );
       if (result.isSuccess()) {
         return formatDates(result.value);
       }

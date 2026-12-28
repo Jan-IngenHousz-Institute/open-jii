@@ -108,7 +108,9 @@ beforeEach(() => {
   vi.mocked(useSession).mockReturnValue(
     createUseSessionResult({ data: createSession({ user: { id: USER_ID } }) }),
   );
-  server.mount(routes.getStatus, { body: createAssistantStatus() });
+  server.mount(routes.getStatus, {
+    body: createAssistantStatus({ canMakeChanges: false }),
+  });
 });
 
 /** As without a network: nothing arrives, and the browser says so. */
@@ -141,6 +143,19 @@ describe("the list", () => {
     expect(await screen.findByRole("button", { name: "lists.open:NPQ macro" })).toBeVisible();
     expect(screen.getByRole("textbox", { name: "composer.label" })).toHaveFocus();
     expect(assistantPanelState()?.threadId).toBe(NPQ);
+  });
+
+  it("marks a chat that waits for a yes and one whose last answer failed", async () => {
+    threads[0].isWaitingForYes = true;
+    threads[1].didLastAnswerFail = true;
+    mountChats();
+    await openList();
+    expect(await screen.findByRole("button", { name: /^PSII efficiency/ })).toHaveTextContent(
+      /· chats\.waiting$/,
+    );
+    expect(screen.getByRole("button", { name: /^NPQ macro/ })).toHaveTextContent(
+      /· chats\.lastFailed$/,
+    );
   });
 
   it("shows further chats on request and moves the focus to the first of them", async () => {

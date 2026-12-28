@@ -53,6 +53,7 @@ import {
   resourceRoleExpression,
 } from "../../../common/utils/resource-access-scope";
 import type { ResourceRoleName } from "../../../common/utils/resource-access-scope";
+import { atRevision } from "../../../common/utils/row-revision";
 import {
   listingOrder,
   listingScope,
@@ -614,11 +615,12 @@ export class ExperimentRepository {
     id: string,
     updateExperimentDto: UpdateExperimentDto,
   ): Promise<Result<ExperimentDto[]>> {
+    const { expectedRevision, ...changes } = updateExperimentDto;
     return tryCatch(() =>
       this.database
         .update(experiments)
-        .set(updateExperimentDto)
-        .where(eq(experiments.id, id))
+        .set(changes)
+        .where(and(eq(experiments.id, id), atRevision(experiments.revision, expectedRevision)))
         .returning(experimentColumns),
     );
   }
@@ -726,19 +728,7 @@ export class ExperimentRepository {
   > {
     return tryCatch(async () => {
       const experimentFields = {
-        id: experiments.id,
-        name: experiments.name,
-        description: experiments.description,
-        status: experiments.status,
-        visibility: experiments.visibility,
-        embargoUntil: experiments.embargoUntil,
-        anonymizeContributors: experiments.anonymizeContributors,
-        workbookId: experiments.workbookId,
-        workbookVersionId: experiments.workbookVersionId,
-        organizationId: experiments.organizationId,
-        createdAt: experiments.createdAt,
-        createdBy: experiments.createdBy,
-        updatedAt: experiments.updatedAt,
+        ...experimentColumns,
         ownerFirstName: getAnonymizedFirstName(),
         ownerLastName: getAnonymizedLastName(),
         organizationName: owningOrganizationNameSql("experiments"),

@@ -51,13 +51,17 @@ export class AwsIotService {
   async createThing(input: CreateThingInput): Promise<Result<CreatedThing>> {
     return tryCatch(
       async () => {
-        const response = await this.iotClient.send(
-          new CreateThingCommand({
-            thingName: input.thingName,
-            thingTypeName: this.awsConfig.deviceThingTypeName,
-            attributePayload: { attributes: input.attributes },
-          }),
-        );
+        const response = await this.iotClient
+          .send(
+            new CreateThingCommand({
+              thingName: input.thingName,
+              thingTypeName: this.awsConfig.deviceThingTypeName,
+              attributePayload: { attributes: input.attributes },
+            }),
+          )
+          .catch((error: unknown) => {
+            throw this.refusedInput(error, ErrorCodes.AWS_IOT_CREATE_THING_FAILED) ?? error;
+          });
 
         if (!response.thingName || !response.thingArn) {
           throw AppError.internal(
@@ -325,23 +329,22 @@ export class AwsIotService {
     );
   }
 
+  // AWS rejecting the request's content is the caller's error, not an
+  // outage. ValidationException covers attribute payloads,
+  // InvalidRequestException malformed names and other bad input. Only for the
+  // caller's own names and attributes: the other commands send values of ours,
+  // often after an earlier command already changed something.
+  private refusedInput(error: unknown, code: ErrorCodes): AppError | null {
+    const isRefused =
+      error instanceof Error &&
+      (error.name === "ValidationException" || error.name === "InvalidRequestException");
+    return isRefused ? AppError.badRequest(error.message, code) : null;
+  }
+
   private mapError(error: unknown, code: ErrorCodes): AppError {
     if (error instanceof AppError) {
       return error;
     }
-
-    const message = error instanceof Error ? error.message : "Unknown error";
-
-    // AWS rejecting the request's content is the caller's error, not an
-    // outage. ValidationException covers attribute payloads,
-    // InvalidRequestException malformed names and other bad input.
-    if (
-      error instanceof Error &&
-      (error.name === "ValidationException" || error.name === "InvalidRequestException")
-    ) {
-      return AppError.badRequest(message, code);
-    }
-
-    return AppError.internal(message, code);
+    return AppError.internal(error instanceof Error ? error.message : "Unknown error", code);
   }
 }
