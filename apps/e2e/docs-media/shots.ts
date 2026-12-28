@@ -3,9 +3,16 @@ import postgres from "postgres";
 
 import { databaseUrl, dismissCookieBanner } from "../helpers.ts";
 import { appName, authorization, withOAuthApp } from "../oauth-fixtures.ts";
+import { FixtureWarehouse } from "../ticket-screens/fixture-warehouse.ts";
 import type { FrameName } from "./frames.ts";
 import { enterPulseExample, pulseExample } from "./multispeq.ts";
-import { choose, chooseOrderedBy, configureGap, openSyntheticChart } from "./ordered-aggregates.ts";
+import {
+  SENSOR_RUNS,
+  choose,
+  chooseOrderedBy,
+  configureGap,
+  openSyntheticChart,
+} from "./ordered-aggregates.ts";
 import {
   connectExampleOrcid,
   disconnectExampleOrcid,
@@ -236,8 +243,39 @@ const privacyShots: readonly Shot[] = privacyCaptureEmail
     ]
   : [];
 
+const exportCaptureExperiment = process.env.E2E_EXPORT_CAPTURE_EXPERIMENT;
+
+const exportShots: readonly Shot[] = exportCaptureExperiment
+  ? (["seed", "newcomer"] as const).map((session) => {
+      const reader = session === "newcomer";
+      const slug = reader ? "export-dialog-reader" : "export-dialog";
+      const experiment = () => experimentId(exportCaptureExperiment);
+
+      return {
+        slug,
+        publish: `img/guide/web/${slug}.webp`,
+        frame: "desktop",
+        session,
+        route: async () => `/platform/experiments/${await experiment()}/data`,
+        async prepare(page) {
+          await new FixtureWarehouse(experiment, [SENSOR_RUNS]).install(page);
+          await page.reload({ waitUntil: "networkidle" });
+          await page.getByRole("button", { name: "Download table" }).click();
+          const dialog = page.getByRole("dialog", { name: "Export Dataset" });
+          await dialog.getByText("Anonymized", { exact: true }).waitFor();
+          const expected = reader ? "Anonymity is required" : "Contributor names";
+          await dialog.getByText(expected, { exact: !reader }).waitFor();
+        },
+        scope: reader
+          ? "Export list for a reader of an experiment that requires contributor anonymity"
+          : "Export list showing both contributor anonymity labels as an experiment manager",
+      };
+    })
+  : [];
+
 export const SHOTS: readonly Shot[] = [
   ...privacyShots,
+  ...exportShots,
   {
     slug: "ordered-aggregates-gap",
     publish: "img/guide/web/ordered-aggregates-gap.webp",

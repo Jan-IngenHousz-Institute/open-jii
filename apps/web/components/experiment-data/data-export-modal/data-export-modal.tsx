@@ -5,6 +5,7 @@ import { Download } from "lucide-react";
 import * as React from "react";
 import { DocsHelpLink } from "~/components/docs-help-link";
 import { useExperiment } from "~/hooks/experiment/useExperiment/useExperiment";
+import { useExperimentAccess } from "~/hooks/experiment/useExperimentAccess/useExperimentAccess";
 import { useInitiateExport } from "~/hooks/experiment/useInitiateExport/useInitiateExport";
 import { parseApiError } from "~/util/apiError";
 
@@ -46,8 +47,21 @@ export function DataExportModal({
   // Toggle inherits the experiment's stored setting; user can override per-export.
   const { data: experimentData } = useExperiment(experimentId);
   const experimentAnonymize = experimentData?.anonymizeContributors;
+  const {
+    data: access,
+    isLoading: accessLoading,
+    isError: accessError,
+  } = useExperimentAccess(experimentId);
+  const anonymityLocked =
+    experimentAnonymize === true &&
+    !accessLoading &&
+    (accessError || !access?.capabilities.canManage);
+  const canChooseAnonymity =
+    experimentAnonymize !== undefined &&
+    !accessLoading &&
+    (experimentAnonymize === false || (!accessError && access?.capabilities.canManage === true));
   const [anonymizeOverride, setAnonymizeOverride] = React.useState<boolean | undefined>();
-  const effectiveAnonymize = anonymizeOverride ?? experimentAnonymize;
+  const effectiveAnonymize = anonymityLocked || (anonymizeOverride ?? experimentAnonymize);
 
   React.useEffect(() => {
     if (!open) {
@@ -79,9 +93,10 @@ export function DataExportModal({
         tableName,
         format,
         // Omit when not overridden so backend falls back to the stored setting.
-        ...(anonymizeOverride !== undefined && {
-          anonymizeContributors: anonymizeOverride,
-        }),
+        ...(canChooseAnonymity &&
+          anonymizeOverride !== undefined && {
+            anonymizeContributors: anonymizeOverride,
+          }),
       },
       {
         onError: (error) => {
@@ -114,26 +129,39 @@ export function DataExportModal({
           <DocsHelpLink path="/guide/data-analysis/exporting-data" className="mt-1" />
         </DialogHeader>
 
-        <InsetPanel className="-mb-2 flex items-center gap-2">
-          <Checkbox
-            id="export-anonymize-contributors"
-            checked={Boolean(effectiveAnonymize)}
-            disabled={experimentAnonymize === undefined}
-            onCheckedChange={(checked) => setAnonymizeOverride(checked === true)}
-          />
-          <Label
-            htmlFor="export-anonymize-contributors"
-            className="cursor-pointer text-xs font-medium"
-          >
-            {t("experimentData.exportModal.anonymizeContributors")}
-            {anonymizeOverride !== undefined &&
-              experimentAnonymize !== undefined &&
-              anonymizeOverride !== experimentAnonymize && (
-                <span className="text-muted-foreground ml-1.5 font-normal">
-                  ({t("experimentData.exportModal.overridingDefault")})
-                </span>
-              )}
-          </Label>
+        <InsetPanel className="-mb-2 flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="export-anonymize-contributors"
+              checked={Boolean(effectiveAnonymize)}
+              disabled={!canChooseAnonymity}
+              aria-describedby={anonymityLocked ? "export-anonymity-hint" : undefined}
+              onCheckedChange={(checked) => {
+                if (canChooseAnonymity) {
+                  setAnonymizeOverride(checked === true);
+                }
+              }}
+            />
+            <Label
+              htmlFor="export-anonymize-contributors"
+              className={`text-xs font-medium ${canChooseAnonymity ? "cursor-pointer" : "cursor-default"}`}
+            >
+              {t("experimentData.exportModal.anonymizeContributors")}
+              {!anonymityLocked &&
+                anonymizeOverride !== undefined &&
+                experimentAnonymize !== undefined &&
+                anonymizeOverride !== experimentAnonymize && (
+                  <span className="text-muted-foreground ml-1.5 font-normal">
+                    ({t("experimentData.exportModal.overridingDefault")})
+                  </span>
+                )}
+            </Label>
+          </div>
+          {anonymityLocked && (
+            <p id="export-anonymity-hint" className="text-muted-foreground text-xs">
+              {t("experimentData.exportModal.anonymityLocked")}
+            </p>
+          )}
         </InsetPanel>
 
         <ExportListStep

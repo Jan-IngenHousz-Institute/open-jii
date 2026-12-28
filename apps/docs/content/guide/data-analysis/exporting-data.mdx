@@ -39,9 +39,10 @@ with the underlying measurements in R or Python, create a dataset export.
 ## Create an export
 
 1. Open the experiment's **Data** tab and select a dataset.
-2. Open **Export Dataset** from the table actions.
-3. If needed, choose whether to anonymize contributors for this export. This can
-   override the experiment's stored setting.
+2. Select **Download table** to open the **Export Dataset** dialog.
+3. Choose whether to anonymize contributors for this export. When the experiment
+   anonymizes contributors, only its managers can export contributor names. Other
+   readers cannot change this setting or see and download exports with names.
 4. Select a format:
    - **CSV** for spreadsheets and broad compatibility;
    - **NDJSON** for streaming one JSON object per line;
@@ -62,11 +63,13 @@ Excel stores integers with more than 15 digits as text to preserve every digit.
 Integers with up to 15 digits stay numeric.
 
 Each export in the list shows its number, its status (**Queued**, **Pending**,
-**Preparing**, **Completed**, **Failed** or **Expired**), its format and when it was
-created, with the row count and size once they are known. A failed export says why it
+**Preparing**, **Completed**, **Failed** or **Expired**), its format, and when it was
+created. When the anonymity setting is available for an export, its row says
+**Anonymized** or **Contributor names**. It also shows the row count and size once
+they are known. A failed export says why it
 failed. Excel and JSON Array exports, for example, hold at most 1,048,575 rows, so a
-larger table has to be exported as CSV, NDJSON or Parquet. The list covers the
-dataset's exports by everyone who can open the experiment, not only yours.
+larger table has to be exported as CSV, NDJSON or Parquet. The list includes exports created by other readers, subject to the anonymity
+restriction above.
 
 An export holds each measurement once. A phone that lost its connection can send a
 measurement again, and the data table may for now show both copies; the export keeps the
@@ -88,9 +91,13 @@ An export is kept for 30 days. After that it shows as **Expired** and can no lon
 downloaded, so create a new export when you need the data again.
 
 {/* NEEDS-LIVE-CHECK: create and download all five formats from a representative dataset; compare row counts, contributor anonymization, nested/raw values, and export-vs-table values. */}
-![The Export Dataset dialog with all five formats and the contributor-anonymization option](/img/guide/web/export-dialog.png)
+![The Export Dataset dialog for a manager showing an editable anonymity checkbox and two completed exports labeled Anonymized and Contributor names](/img/guide/web/export-dialog.webp)
 
-{/* MEDIA-PARTIAL: the format and anonymization controls were observed without creating an export. Completed downloads remain covered by the live-check above. */}
+Readers see a checked, locked checkbox and only the anonymized export.
+
+![The Export Dataset dialog for a reader showing the locked anonymity checkbox, the reason it is locked, and one Anonymized export](/img/guide/web/export-dialog-reader.webp)
+
+{/* MEDIA-PARTIAL: both roles were captured with seeded export records. File generation and downloads remain covered by the live check above. */}
 
 ## Before analysis
 

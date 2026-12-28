@@ -56,6 +56,9 @@
       "creationError": "Export aanmaken mislukt",
       "backToList": "Terug naar exports",
       "anonymizeContributors": "Bijdragers anonimiseren in het geëxporteerde bestand",
+      "anonymityLocked": "Anonimisering is vereist volgens de instellingen van dit experiment.",
+      "anonymized": "Geanonimiseerd",
+      "contributorNames": "Namen van bijdragers",
       "overridingDefault": "overschrijft experimentstandaard",
       "formats": {
         "csv": "CSV",

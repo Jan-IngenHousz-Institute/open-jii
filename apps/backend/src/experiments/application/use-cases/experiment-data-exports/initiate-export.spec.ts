@@ -119,6 +119,54 @@ describe("InitiateExportUseCase", () => {
     expect(trigger.mock.calls.map(([input]) => input.anonymizeContributors)).toEqual([true, false]);
   });
 
+  it("forces anonymization when a reader asks for a manager's non-anonymized export", async () => {
+    const owner = await testApp.createTestUser({});
+    const { experiment } = await testApp.createExperiment({
+      name: "Anonymised",
+      userId: owner,
+      anonymizeContributors: true,
+    });
+    const readerId = await testApp.createTestUser({});
+    await testApp.addExperimentCollaborator(experiment.id, readerId);
+    const trigger = vi
+      .spyOn(databricksPort, "triggerDataExportJob")
+      .mockResolvedValue(success({ run_id: 1, number_in_job: 1 }));
+
+    const result = await useCase.execute(experiment.id, readerId, {
+      tableName: "raw_data",
+      format: "csv",
+      anonymizeContributors: false,
+    });
+
+    assertSuccess(result);
+    expect(result.value.anonymizeContributors).toBe(true);
+    expect(trigger).toHaveBeenCalledWith(expect.objectContaining({ anonymizeContributors: true }));
+    const [stored] = await storedExports();
+    expect(stored).toMatchObject({ anonymizeContributors: true });
+  });
+
+  it("keeps a reader's request for anonymization when the experiment does not anonymize", async () => {
+    const owner = await testApp.createTestUser({});
+    const { experiment } = await testApp.createExperiment({
+      name: "Open",
+      userId: owner,
+      anonymizeContributors: false,
+    });
+    const readerId = await testApp.createTestUser({});
+    await testApp.addExperimentCollaborator(experiment.id, readerId);
+    const trigger = vi
+      .spyOn(databricksPort, "triggerDataExportJob")
+      .mockResolvedValue(success({ run_id: 1, number_in_job: 1 }));
+
+    await useCase.execute(experiment.id, readerId, {
+      tableName: "raw_data",
+      format: "csv",
+      anonymizeContributors: true,
+    });
+
+    expect(trigger).toHaveBeenCalledWith(expect.objectContaining({ anonymizeContributors: true }));
+  });
+
   it("returns not found when the experiment does not exist", async () => {
     const result = await useCase.execute(faker.string.uuid(), testUserId, {
       tableName: "raw_data",

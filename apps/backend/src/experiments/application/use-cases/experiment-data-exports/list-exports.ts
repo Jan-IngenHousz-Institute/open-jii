@@ -7,6 +7,7 @@ import { Result, failure, AppError, success } from "../../../../common/utils/fp-
 import { toExportRecord } from "../../../core/models/experiment-data-exports.model";
 import { ExperimentDataExportsRepository } from "../../../core/repositories/experiment-data-exports.repository";
 import { ExperimentRepository } from "../../../core/repositories/experiment.repository";
+import { ExportAnonymityPolicy } from "../../services/export-anonymity-policy";
 
 /**
  * Use case for listing the latest exports of an experiment table
@@ -18,6 +19,7 @@ export class ListExportsUseCase {
   constructor(
     private readonly experimentRepository: ExperimentRepository,
     private readonly exportsRepository: ExperimentDataExportsRepository,
+    private readonly anonymityPolicy: ExportAnonymityPolicy,
   ) {}
 
   async execute(
@@ -40,7 +42,13 @@ export class ListExportsUseCase {
       return failure(AppError.notFound("Experiment not found"));
     }
 
-    const exportsResult = await this.exportsRepository.listForTable(experimentId, query.tableName);
+    const experiment = experimentResult.value;
+    const anonymizedOnly =
+      experiment.anonymizeContributors &&
+      !(await this.anonymityPolicy.mayHaveNamedExports(experiment, userId));
+    const exportsResult = await this.exportsRepository.listForTable(experimentId, query.tableName, {
+      anonymizedOnly,
+    });
     if (exportsResult.isFailure()) {
       this.logger.error({
         msg: "Failed to list exports",

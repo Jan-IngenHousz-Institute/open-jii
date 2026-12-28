@@ -138,6 +138,31 @@ describe("ExperimentDataExportsRepository", () => {
       assertSuccess(result);
       expect(result.value.map((record) => record.id)).toEqual([newer.id, older.id]);
     });
+
+    it("applies the anonymized-only filter before the limit, not after", async () => {
+      const anonymized = await created({ format: "csv", anonymizeContributors: true });
+      await testApp.database
+        .update(experimentExports)
+        .set({ createdAt: new Date(Date.now() - 60 * 60_000) })
+        .where(eq(experimentExports.id, anonymized.id));
+
+      // Fill every other row of this table with non-anonymized, newer exports: more
+      // than LIST_LIMIT (50) of them, so the anonymized export is older than all of
+      // them. Only filtering before the limit, inside the WHERE clause, keeps it in
+      // the result; filtering after a 50-row limit would have already dropped it.
+      for (let i = 0; i < 55; i++) {
+        const named = await created({ format: "parquet" });
+        const completed = await repository.complete(named.id, manifest(named.id));
+        assertSuccess(completed);
+      }
+
+      const result = await repository.listForTable(experimentId, "raw_data", {
+        anonymizedOnly: true,
+      });
+
+      assertSuccess(result);
+      expect(result.value.map((record) => record.id)).toEqual([anonymized.id]);
+    });
   });
 
   describe("findById", () => {

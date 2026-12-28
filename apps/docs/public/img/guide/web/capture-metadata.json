@@ -167,29 +167,25 @@
       ]
     },
     {
-      "asset": "export-dialog.png",
-      "sha256": "7fe0277a9261b1054bebdebfa76624461e488b189bec440dfca9401caf7e5928",
-      "script": "apps/web/e2e/docs_media/capture_export_dialog.py",
-      "environment": "dev.openjii.org",
+      "asset": "export-dialog.webp",
+      "sha256": "7d0d53b126273a4cd7628f40de77664e37149dda84f665af3d2d3f571ce2724b",
+      "script": "apps/e2e/scripts/capture-docs-media.ts",
+      "environment": "isolated local stack",
       "route": "/en-US/platform/experiments/<experiment-id>/data",
-      "captured_at": "2026-07-19T22:11:26.546869+00:00",
+      "captured_at": "2026-12-17T10:31:05Z",
       "viewport": {
-        "width": 1440,
-        "height": 1024
+        "width": 1920,
+        "height": 1200
       },
       "color_scheme": "light",
       "locale": "en-US",
       "review_status": "approved",
-      "reviewed_at": "2026-07-19T22:17:36.275573+00:00",
-      "reviewer": "ticket-06-media-pass",
-      "review_notes": "Export Dataset dialog fully loaded with anonymization option and CSV, NDJSON, JSON Array, Parquet, and Excel menu; no export created.",
-      "redactions": [
-        "visible email addresses replaced with [email hidden]",
-        "testing-account avatar hidden",
-        "visible UUID identifiers replaced with [id hidden]"
-      ],
+      "reviewed_at": "2026-12-17",
+      "reviewer": "User",
+      "review_notes": "The owner approved the manager's Export Dataset dialog with synthetic measurements and seeded export records.",
+      "redactions": [],
       "live_checks_observed": [
-        "Export format selection and contributor anonymization control observed on dev; no export created."
+        "The manager's checkbox is editable, and both anonymity labels are visible."
       ]
     },
     {
