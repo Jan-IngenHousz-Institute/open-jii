@@ -1,12 +1,16 @@
 import type { Page } from "@playwright/test";
 
-import { zExperimentDataResponse } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  DATA_QUERY_MAX_LIMIT,
+  zExperimentDataResponse,
+} from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { expect, test } from "../fixtures.ts";
 import {
   openPrivateTimedChart,
   PRIVATE_TIMED_TABLE,
   privateTimedReadings,
+  readingsByTime,
   seedPrivateTimedReadings,
 } from "../private-timed-list-fixtures.ts";
 import { plottedSeries } from "../timed-list-fixtures.ts";
@@ -34,6 +38,7 @@ test.describe("authorized private timed readings", { tag: "@store" }, () => {
     const readings = await privateTimedReadings();
     const longest = Math.max(...readings.map((trace) => trace.length));
     const index = readings.findIndex((trace) => trace.length === longest);
+    const expectedBurst = readingsByTime(readings[index]);
     await openPrivateTimedChart(page, "line", index + 1);
     async function checkBurst() {
       await showEveryPoint(page);
@@ -44,7 +49,7 @@ test.describe("authorized private timed readings", { tag: "@store" }, () => {
       expect(
         burst.x.every(
           (time, point) =>
-            time === readings[index][point].t && burst.y[point] === readings[index][point].v,
+            time === expectedBurst[point].t && burst.y[point] === expectedBurst[point].v,
         ),
       ).toBe(true);
     }
@@ -67,7 +72,8 @@ test.describe("authorized private timed readings", { tag: "@store" }, () => {
     }) => {
       test.setTimeout(90_000);
       const readings = await privateTimedReadings();
-      const expected = readings.flat().sort((a, b) => a.t - b.t);
+      const expected = readingsByTime(readings.flat());
+      const baselines = readingsByTime(readings.map((trace) => trace[0]));
       const { experiment } = await openPrivateTimedChart(page, type);
       const response = await page.request.post(
         `${process.env.E2E_API_URL ?? "http://localhost:3020"}/api/v1/experiments/${experiment.id}/data/query`,
@@ -76,7 +82,7 @@ test.describe("authorized private timed readings", { tag: "@store" }, () => {
             tableName: PRIVATE_TIMED_TABLE,
             columns: "trace",
             timedLists: { columns: ["trace"], includeRows: false },
-            limit: 100_000,
+            limit: DATA_QUERY_MAX_LIMIT,
           },
         },
       );
@@ -105,11 +111,11 @@ test.describe("authorized private timed readings", { tag: "@store" }, () => {
           (value, index) => value === expected[index].t && drawn[0].y[index] === expected[index].v,
         ),
       ).toBe(true);
-      expect(drawn[1].x.length).toBe(200);
+      expect(drawn[1].x.length).toBe(baselines.length);
       expect(
         drawn[1].x.every(
           (value, index) =>
-            value === readings[index][0].t && drawn[1].y[index] === readings[index][0].v,
+            value === baselines[index].t && drawn[1].y[index] === baselines[index].v,
         ),
       ).toBe(true);
 

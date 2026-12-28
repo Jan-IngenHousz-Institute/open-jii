@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 
+import { DATA_QUERY_MAX_LIMIT } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import {
   zExperimentVisualization,
   zExperimentVisualizationList,
@@ -16,6 +17,10 @@ const api = process.env.E2E_API_URL ?? "http://localhost:3020";
 interface Reading {
   t: number;
   v: number;
+}
+
+export function readingsByTime(readings: readonly Reading[]) {
+  return [...readings].sort((a, b) => a.t - b.t);
 }
 
 function isTrace(value: unknown): value is Reading[] {
@@ -76,6 +81,10 @@ export async function privateTimedReadings() {
   }
   if (!Array.isArray(parsed) || parsed.length !== 200 || !parsed.every(isTrace))
     throw new Error("Expected 200 measurements containing only finite numeric t/v pairs");
+  // The chart also returns one baseline row per measurement.
+  const maxReadings = DATA_QUERY_MAX_LIMIT - parsed.length;
+  if (parsed.reduce((count, trace) => count + trace.length, 0) > maxReadings)
+    throw new Error(`The full chart check accepts at most ${maxReadings} readings`);
   const origin = parsed.reduce(
     (minimum, trace) => trace.reduce((time, point) => Math.min(time, point.t), minimum),
     Infinity,

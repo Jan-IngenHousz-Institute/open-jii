@@ -2,7 +2,7 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { privateTimedReadings } from "./private-timed-list-fixtures.ts";
+import { privateTimedReadings, readingsByTime } from "./private-timed-list-fixtures.ts";
 
 let directory: string;
 let filename: string;
@@ -58,5 +58,37 @@ describe("private timed sample input", () => {
   it("requires all 200 measurements", async () => {
     await writeFile(filename, JSON.stringify(sample().slice(1)));
     await expect(privateTimedReadings()).rejects.toThrow("Expected 200 measurements");
+  });
+
+  it("orders a burst by time without changing its baseline or reordering ties", async () => {
+    const input = sample();
+    input[0] = [
+      { t: 102, v: 5 },
+      { t: 100, v: 4 },
+      { t: 100, v: 2 },
+    ];
+    await writeFile(filename, JSON.stringify(input));
+    const [burst, next] = await privateTimedReadings();
+    expect(readingsByTime(burst)).toEqual([
+      { t: 0, v: 4 },
+      { t: 0, v: 2 },
+      { t: 2, v: 5 },
+    ]);
+    expect(readingsByTime([burst[0], next[0]])).toEqual([
+      { t: 1, v: 1 },
+      { t: 2, v: 5 },
+    ]);
+  });
+
+  it("reserves one chart row per measurement before counting readings", async () => {
+    const readings = sample().map(([point]) => Array.from({ length: 499 }, () => point));
+    await writeFile(filename, JSON.stringify(readings));
+    expect((await privateTimedReadings()).flat()).toHaveLength(99_800);
+
+    readings[0].push({ t: 500, v: 1 });
+    await writeFile(filename, JSON.stringify(readings));
+    await expect(privateTimedReadings().then((rows) => rows.length)).rejects.toThrow(
+      "at most 99800 readings",
+    );
   });
 });

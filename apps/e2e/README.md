@@ -157,8 +157,10 @@ how to align the series.
 ### Authorized private traces
 
 For an explicitly authorized production-data check, keep the export outside Git.
-`E2E_PRIVATE_TIMED_READINGS` accepts a JSON array of 200 measurements, each an array
-of numeric `{t, v}` pairs with no other fields. Use a mode-0600 file in a mode-0700
+`E2E_PRIVATE_TIMED_READINGS` accepts a JSON array of 200 measurements, each a nonempty
+array of finite numeric `{t, v}` pairs with no other fields. The sample can contain
+at most 99,800 readings in total. The 200 baseline rows take the remaining places
+in the chart's 100,000-row limit. Use a mode-0600 file in a mode-0700
 folder under `/tmp`. The helper removes the common time origin and loads only the
 `private_timed_qa` dataset of the disposable seeded experiment. It generates local
 row metadata; production identifiers are never needed.
@@ -167,7 +169,8 @@ Use the same loopback stack settings as above. The private suite verifies the
 expanded API count, exact plotted time/value pairs, scalar context,
 zoom and reload for line and scatter. When the chart reduces a line, the test
 selects **Show every point** before comparing readings. A parent filter
-also checks one complete longest burst. It prints only
+also checks one complete longest burst in time order. Each baseline uses the first
+reading in the original measurement, even when the times are out of order. The suite prints only
 counts and boolean results, and disables browser recordings and failure captures.
 It skips unless both private input and local store settings are provided.
 
