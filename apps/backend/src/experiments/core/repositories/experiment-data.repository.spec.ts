@@ -372,6 +372,73 @@ describe("ExperimentDataRepository", () => {
       expect(await read(20, "ASC", { omitX: true, empty: true })).toEqual([]);
     });
 
+    it.each([
+      { direction: "ASC" as const, omitX: false, expected: ["2", "3", "1"] },
+      { direction: "ASC" as const, omitX: true, expected: ["2", "3", "1"] },
+      { direction: "DESC" as const, omitX: false, expected: ["3", "2", "1"] },
+      { direction: "DESC" as const, omitX: true, expected: ["3", "2", "1"] },
+    ])(
+      "puts warehouse parents without a number answer last: %j",
+      async ({ direction, omitX, expected }) => {
+        const column = (name: string, type: string, position: number) => ({
+          name,
+          type_name: type,
+          type_text: type,
+          position,
+        });
+        vi.spyOn(databricksPort, "getExperimentTableMetadata").mockResolvedValue(
+          success([
+            {
+              identifier: "macro_1",
+              tableType: "macro",
+              displayName: null,
+              rowCount: 3,
+              latestRowAt: null,
+              schemaRevision: "r1",
+              macroSchema: burstSchema,
+              questionsSchema: "STRUCT<height: DOUBLE>",
+            },
+          ]),
+        );
+        vi.spyOn(databricksPort, "getExperimentTableColumns").mockResolvedValue(
+          success(viewColumns(["id", "macro_output", "questions_data"])),
+        );
+        vi.spyOn(repository, "getTableColumns").mockResolvedValue(
+          success([column("id", "BIGINT", 0), column("height", "DOUBLE", 1), burst]),
+        );
+        const x = omitX ? "__openjii_reading_parent_x" : "height";
+        // The limit keeps numbers first, so a parent without one comes last from the engine.
+        const kept = direction === "ASC" ? ["3", "2", "1"] : ["2", "3", "1"];
+        const heights: Record<string, string | null> = { "1": null, "2": "5", "3": "7" };
+        const execute = vi.spyOn(databricksPort, "executeSqlQuery").mockResolvedValueOnce(
+          success({
+            columns: [
+              column("id", "BIGINT", 0),
+              column("__openjii_reading_series", "STRING", 1),
+              column(x, "DOUBLE", 2),
+            ],
+            rows: kept.map((id) => [id, "", heights[id]]),
+            totalRows: 3,
+            truncated: false,
+          }),
+        );
+        const result = await repository.getTableData({
+          ...baseParams,
+          tableName: "macro_1",
+          columns: ["id", ...(omitX ? [] : ["height"]), "burst"],
+          orderBy: "height",
+          orderDirection: direction,
+          limit: 10,
+          timedLists: { columns: ["burst"], includeRows: true },
+        });
+        assertSuccess(result);
+        expect(execute.mock.calls[0][1]).toContain(
+          `.value ${direction === "ASC" ? "DESC" : "ASC"} NULLS FIRST`,
+        );
+        expect(result.value[0].data?.rows.map((row) => row.id)).toEqual(expected);
+      },
+    );
+
     it("should successfully get table data with pagination", async () => {
       const mockMetadata: ExperimentTableMetadata[] = [
         {

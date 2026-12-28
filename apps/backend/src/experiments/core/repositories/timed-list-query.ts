@@ -112,9 +112,12 @@ export function restoreParentOrder(
     below.forEach(place);
     missing.forEach(place);
   } else {
-    missing.forEach(place);
+    // A question's numbers sort missing answers last in both directions, other columns first.
+    const isMissingLast = ordering.mode?.kind === "number";
+    if (!isMissingLast) missing.forEach(place);
     below.forEach(place);
     timed.forEach(place);
     above.forEach(place);
+    if (isMissingLast) missing.forEach(place);
   }
 }

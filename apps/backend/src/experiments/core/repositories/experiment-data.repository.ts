@@ -1242,7 +1242,7 @@ export class ExperimentDataRepository {
           ? build()
           : this.countQuery(experimentId, shape, { ...counted, isChartRead: true }),
       newestFirst: query.timedLists !== undefined,
-      parentOrder: query.timedLists?.includeRows ? ordering : undefined,
+      parentOrder: query.timedLists?.includeRows ? this.rowOrdering(shape, ordering) : undefined,
       ceiling,
       read,
     });

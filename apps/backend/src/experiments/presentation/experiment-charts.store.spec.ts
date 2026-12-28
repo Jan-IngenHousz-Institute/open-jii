@@ -624,6 +624,88 @@ describe("A chart read from the serving store", () => {
     expect(await read(20, "ASC", { joined: true, omitX: true })).toEqual(cut);
   });
 
+  it("keeps parents without an X where an ordinary read of the same rows puts them", async () => {
+    const tableName = "missing-answers";
+    const time = Date.UTC(2027, 0, 2);
+    const timestamp = "2027-01-02 00:00:00";
+    const numbers = [null, 5, time, null, -3, 1e15];
+    const texts = [null, "10", "2", "", "abc", "1.5"];
+    await testApp.store.insert({
+      table: "macro_results",
+      format: "JSONEachRow",
+      values: numbers.map((height, index) => {
+        const id = index + 1;
+        const macro_output = { trace: id === 3 ? [{ t: time + 1, v: 10 }] : [] };
+        return {
+          experiment_id: experimentId,
+          id,
+          raw_id: id,
+          timestamp,
+          latitude: height,
+          device_name: "d",
+          macro_id: tableName,
+          workbook_version_id: "wv-timed",
+          macro_output,
+          macro_output_text: JSON.stringify(macro_output),
+          questions_data: { height, note: texts[index] },
+          annotations: [],
+          _commit_version: 1,
+          _commit_timestamp: timestamp,
+        };
+      }),
+    });
+    await testApp.store.insert({
+      table: "payload_schemas",
+      format: "JSONEachRow",
+      values: [
+        ["macro_output", "OBJECT<trace: ARRAY<OBJECT<t: DOUBLE, v: DOUBLE>>>"],
+        ["questions_data", "OBJECT<height: DOUBLE, note: STRING>"],
+      ].map(([payload, schema]) => ({
+        experiment_id: experimentId,
+        table_type: "macro",
+        identifier: tableName,
+        payload,
+        schema,
+        _commit_version: 1,
+      })),
+    });
+    const read = async (orderBy: string, orderDirection: string, columns: string[], limit = 20) => {
+      const timedLists = columns.includes("trace")
+        ? { columns: ["trace"], includeRows: true }
+        : undefined;
+      const result: SuperTestResponse<ExperimentDataResponse> = await testApp
+        .post(`/api/v1/experiments/${experimentId}/data/query`)
+        .withAuth(ben)
+        .send({ tableName, columns: columns.join(","), orderBy, orderDirection, limit, timedLists })
+        .expect(200);
+      return result.body[0].data?.rows.map((row) =>
+        row.__openjii_reading_series === "trace" ? 0 : Number(row.id),
+      );
+    };
+    // Zero is the reading. Parents 1 and 4 have no number, and no text or an empty one.
+    const cases: [string, string, number[]][] = [
+      ["height", "ASC", [5, 2, 3, 0, 6, 1, 4]],
+      ["height", "DESC", [6, 3, 2, 0, 5, 1, 4]],
+      ["latitude", "ASC", [1, 4, 5, 0, 2, 3, 6]],
+      ["latitude", "DESC", [6, 3, 2, 0, 5, 1, 4]],
+      ["note", "ASC", [0, 6, 3, 2, 5, 4, 1]],
+      ["note", "DESC", [0, 2, 3, 6, 5, 4, 1]],
+    ];
+    for (const [x, direction, expected] of cases) {
+      const parents = expected.filter((id) => id !== 0);
+      expect.soft(await read(x, direction, ["id"]), `${x} ${direction}`).toEqual(parents);
+      for (const columns of [
+        ["id", x, "trace"],
+        ["id", "trace"],
+      ]) {
+        const label = `${x} ${direction} ${columns.join()}`;
+        expect.soft(await read(x, direction, columns), label).toEqual(expected);
+      }
+    }
+    // One parent without a number is cut, and the one that stays keeps its place.
+    expect.soft(await read("height", "ASC", ["id", "trace"], 6)).toEqual([5, 2, 0, 3, 6, 4]);
+  });
+
   it("returns parents newest first for a descending timestamp without moving readings", async () => {
     const tableName = "descending-times";
     // Two pairs of parents share a minute, one from before 2000, and parent 3 holds the readings.
