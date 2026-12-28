@@ -14,7 +14,12 @@ vi.mock("lucide-react-native", () => ({
   X: () => React.createElement(View),
 }));
 
-const content = { kind: "number", text: "Leaf width", placeholder: "Width" } as QuestionContent;
+const content: QuestionContent = {
+  kind: "number",
+  text: "Leaf width",
+  placeholder: "Width",
+  required: false,
+};
 
 const enter = (text: string) => {
   const onChange = vi.fn();
