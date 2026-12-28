@@ -54,6 +54,7 @@ import {
   resourceGrants,
   resourceVisits,
   apiKeys,
+  libraryDocuments,
   ensurePersonalOrganization,
   eq,
   newsletterOperations,
@@ -355,6 +356,7 @@ export class TestHarness {
     await this.database.delete(verifications).execute();
     // Kept when their account goes, so nothing cascades them either.
     await this.database.delete(newsletterOperations).execute();
+    await this.database.delete(libraryDocuments).execute();
     // Test clients can register without an owner, so deleting users leaves them behind.
     await this.database.delete(oauthClients).execute();
     await this.database.delete(users).execute();

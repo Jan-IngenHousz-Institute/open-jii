@@ -166,7 +166,7 @@ async function probeUploadScript(uploadScript) {
 
     const deleteClasses = commands.find((line) => line.startsWith("s3 rm "));
     assert.match(deleteClasses, /--recursive/);
-    for (const pattern of ["*.html", "*.xml", "*.txt"]) {
+    for (const pattern of ["*.html", "*.xml", "*.txt", "library.json"]) {
       assert.ok(deleteClasses.includes(`--include ${pattern}`));
     }
 
@@ -175,14 +175,15 @@ async function probeUploadScript(uploadScript) {
     const html = syncs.find((line) => line.includes("max-age=0, must-revalidate"));
     const text = syncs.find((line) => line.includes("max-age=86400"));
     assert.ok(staticAssets?.includes("--delete"));
-    for (const pattern of ["*.html", "*.xml", "*.txt"]) {
+    for (const pattern of ["*.html", "*.xml", "*.txt", "library.json"]) {
       assert.ok(staticAssets.includes(`--exclude ${pattern}`));
     }
-    assert.ok(html?.includes("--exclude * --include *.html"));
+    assert.ok(html?.includes("--exclude * --include *.html --include library.json"));
     assert.equal(html.includes("*.xml"), false);
     assert.equal(html.includes("*.txt"), false);
     assert.ok(text?.includes("--exclude * --include *.xml --include *.txt"));
     assert.equal(text.includes("*.html"), false);
+    assert.equal(text.includes("library.json"), false);
   } finally {
     await rm(root, { force: true, recursive: true });
   }

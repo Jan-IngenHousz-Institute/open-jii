@@ -232,13 +232,14 @@ jobs:
           # Remove routing/text classes first. The static-assets sync excludes
           # these classes, so an explicit delete ensures legacy Docusaurus HTML,
           # sitemap, and robots files cannot survive the clean replacement.
-          echo "Deleting previous HTML, XML, and TXT objects..."
+          echo "Deleting previous HTML, XML, TXT, and library objects..."
           aws s3 rm "s3://${DOCS_BUCKET}/" \
             --recursive \
             --exclude "*" \
             --include "*.html" \
             --include "*.xml" \
             --include "*.txt" \
+            --include "library.json" \
             --quiet
 
           # Upload all other static assets once with long cache duration. The
@@ -250,13 +251,16 @@ jobs:
             --exclude "*.html" \
             --exclude "*.xml" \
             --exclude "*.txt" \
+            --exclude "library.json" \
             --quiet
 
-          # Upload HTML exactly once with no cache for clean routing/cutover.
-          echo "Uploading HTML page files with no cache..."
+          # Upload HTML exactly once with no cache for clean routing/cutover. The
+          # assistant syncs from library.json, so a stale copy would undo page changes.
+          echo "Uploading HTML page files and library.json with no cache..."
           aws s3 sync . "s3://${DOCS_BUCKET}/" \
             --exclude "*" \
             --include "*.html" \
+            --include "library.json" \
             --cache-control "public, max-age=0, must-revalidate" \
             --quiet
 
