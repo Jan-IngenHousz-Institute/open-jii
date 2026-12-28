@@ -161,7 +161,7 @@ describe("WorkspaceCanvas", () => {
       columns: ["burst"],
       includeRows: false,
     });
-    expect(screen.getByText("charts.newestWindow")).toBeInTheDocument();
+    expect(screen.getByText("charts.highestWindow")).toBeInTheDocument();
   });
 
   it("warns when the preview hits the limit before a timed series appears", async () => {

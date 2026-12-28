@@ -597,9 +597,16 @@ The chart treats timestamps stored as text as rows without a time, even
 when you choose **Date** for X. It keeps those rows first too. Rows with
 missing dates or missing numeric values come last.
 
+If a list counts its times from the start of each measurement, the chart has
+no dates to compare. At the limit it keeps the readings with the highest
+times, so every curve can lose its start. The notice then says that the rows
+with the highest times are shown. Filter to fewer measurements to see whole
+curves.
+
 The notice shows the row count and the range of times the chart received.
 It tells you if any rows took priority, if no list readings fit or if a
-series is missing. Filter by time to see earlier readings.
+series is missing. If the times are dates, filter by time to see earlier
+readings.
 
 Timed lists use raw readings. To aggregate readings or group them into time
 buckets, remove the timed lists first. For long lists, the chart draws fewer

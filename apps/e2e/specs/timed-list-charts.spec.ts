@@ -154,7 +154,9 @@ test.describe("timed list chart readings", () => {
     ]);
     expect(data.totalRows).toBe(DATA_QUERY_MAX_LIMIT + 1);
     expect(data.truncated).toBe(true);
-    await expect(page.getByText(/newest 100,000 of 100,001 rows, from 1 to 100,000/)).toBeVisible();
+    await expect(
+      page.getByText(/100,000 of 100,001 rows with the highest times, from 1 to 100,000/),
+    ).toBeVisible();
     const pointCount = () =>
       page
         .locator(".js-plotly-plot")

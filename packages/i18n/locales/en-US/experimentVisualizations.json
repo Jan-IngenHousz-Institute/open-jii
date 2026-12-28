@@ -98,6 +98,7 @@
     "truncated": "Showing {{shown}} of {{total}} rows. Add a filter to see all matching rows.",
     "rowCount": "Showing {{shown}} of {{total}} rows.",
     "newestWindow": "Showing the newest {{shown}} of {{total}} rows, from {{from}} to {{to}}.",
+    "highestWindow": "Showing the {{shown}} of {{total}} rows with the highest times, from {{from}} to {{to}}.",
     "keptFirst": "Showing {{shown}} of {{total}} rows. Rows without a timestamp or Unix-millisecond X are kept first.",
     "timeRange": "Times shown range from {{from}} to {{to}}.",
     "noReadings": "No list readings fit within the limit.",

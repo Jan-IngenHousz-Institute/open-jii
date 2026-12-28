@@ -54,7 +54,7 @@ export function ChartWithReadNotice({
       };
       truncationNotice = keptFirst
         ? `${t("charts.keptFirst", counts)} ${t("charts.timeRange", bounds)}`
-        : t("charts.newestWindow", { ...counts, ...bounds });
+        : t(utc ? "charts.newestWindow" : "charts.highestWindow", { ...counts, ...bounds });
     } else if (keptFirst) {
       truncationNotice = t("charts.keptFirst", counts);
     } else {

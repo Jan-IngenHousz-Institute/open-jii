@@ -756,6 +756,7 @@ it.each([zExperimentDataQuery, zExperimentDataReadBody])(
       "__openjii_reading_series",
       "__openjii_reading_time",
       "__openjii_reading_value",
+      "highest times",
       "newest",
       "finite time",
       "heuristic",

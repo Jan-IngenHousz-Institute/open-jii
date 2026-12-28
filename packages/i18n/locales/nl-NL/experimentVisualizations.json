@@ -96,6 +96,7 @@
     "truncated": "{{shown}} van {{total}} rijen weergegeven. Voeg een filter toe om alle overeenkomende rijen te zien.",
     "rowCount": "Je ziet {{shown}} van {{total}} rijen.",
     "newestWindow": "Je ziet de nieuwste {{shown}} van {{total}} rijen, van {{from}} tot {{to}}.",
+    "highestWindow": "Je ziet de {{shown}} van {{total}} rijen met de hoogste tijden, van {{from}} tot {{to}}.",
     "keptFirst": "Je ziet {{shown}} van {{total}} rijen. Rijen zonder tijdstempel of Unix-tijd in milliseconden op de X-as krijgen voorrang.",
     "timeRange": "De getoonde tijden lopen van {{from}} tot {{to}}.",
     "noReadings": "Er was geen ruimte meer voor metingen uit lijsten.",

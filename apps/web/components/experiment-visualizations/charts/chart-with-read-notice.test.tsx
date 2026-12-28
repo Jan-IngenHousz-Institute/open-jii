@@ -187,8 +187,30 @@ it("groups the bounds of a capped list and preserves fractional times", async ()
     readingWindow: { from: 1.12345, to: 100000 },
   });
   expect(
-    screen.getByText("Showing the newest 100,000 of 100,001 rows, from 1.12345 to 100,000."),
+    screen.getByText(
+      "Showing the 100,000 of 100,001 rows with the highest times, from 1.12345 to 100,000.",
+    ),
   ).toBeVisible();
+});
+
+it.each([
+  ["en-US", "Showing the 3 of 7 rows with the highest times, from 18,700 to 37,400."],
+  [
+    "de-DE",
+    "Angezeigt werden die 3 von 7 Zeilen mit den höchsten Zeitwerten, von 18.700 bis 37.400.",
+  ],
+  ["nl-NL", "Je ziet de 3 van 7 rijen met de hoogste tijden, van 18.700 tot 37.400."],
+])("does not call elapsed times the newest in %s and its PNG", async (lng, expected) => {
+  await show(lng, { shown: 3, total: 7, readingWindow: { from: 18_700, to: 37_400 } });
+  expectChartAndExport(expected);
+});
+
+it("does not call a window from an elapsed time to a date the newest", async () => {
+  const to = Date.UTC(2025, 10, 27, 9);
+  await show("en-US", { shown: 3, total: 7, readingWindow: { from: 250, to } });
+  expectChartAndExport(
+    `Showing the 3 of 7 rows with the highest times, from 250 to ${to.toLocaleString("en-US")}.`,
+  );
 });
 
 it.each(["de-DE", "nl-NL"])("formats UTC reading times in %s", async (lng) => {
