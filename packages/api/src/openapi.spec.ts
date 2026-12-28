@@ -101,6 +101,23 @@ it("requires a real edit on versioned updates and permits a revision alone on pu
   );
 });
 
+it("caps the run settings a caller sends, but not the ones a run reads back", async () => {
+  const { paths } = await generateOpenApiDocument();
+
+  for (const path of [
+    "/api/v1/devices/{deviceId}/calibration-runs",
+    "/api/v1/devices/{deviceId}/calibration-runs/external",
+  ] as const) {
+    expect(paths?.[path]?.post?.requestBody).toHaveProperty(
+      ["content", "application/json", "schema", "properties", "params", "maxProperties"],
+      64,
+    );
+  }
+  expect(JSON.stringify(paths?.["/api/v1/calibration-runs/{runId}"]?.get?.responses)).not.toContain(
+    "maxProperties",
+  );
+});
+
 describe("OpenAPI tables listing", () => {
   it("keeps the tables as the body and names the answering source in a header", async () => {
     const document = await generateOpenApiDocument();

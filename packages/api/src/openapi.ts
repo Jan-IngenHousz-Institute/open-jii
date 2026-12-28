@@ -54,8 +54,10 @@ const generator = new OpenAPIGenerator({
       metadata,
       override({ zodSchema, jsonSchema }) {
         // The local component registry replaces Zod's default description lookup.
-        const description = z.globalRegistry.get(zodSchema)?.description;
-        if (description) jsonSchema.description = description;
+        const meta = z.globalRegistry.get(zodSchema);
+        if (meta?.description) jsonSchema.description = meta.description;
+        // Zod has no entry cap on a record, so one travels as metadata the converter skips.
+        if (typeof meta?.maxProperties === "number") jsonSchema.maxProperties = meta.maxProperties;
       },
     }),
   ],
