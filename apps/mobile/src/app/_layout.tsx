@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { useMigrations } from "drizzle-orm/expo-sqlite/migrator";
 import { useFonts } from "expo-font";
@@ -12,7 +11,7 @@ import * as SplashScreen from "expo-splash-screen";
 import * as SystemUI from "expo-system-ui";
 import { useColorScheme } from "nativewind";
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AlertsBar } from "~/features/alerts/components/alerts-container";
 import { usePostRegistrationRedirect } from "~/features/auth/hooks/use-post-registration-redirect";
@@ -25,8 +24,11 @@ import { db } from "~/shared/db/client";
 import { shouldHideSplash } from "~/shared/device/should-hide-splash";
 import { useI18nReady } from "~/shared/i18n";
 import { createLogger } from "~/shared/observability/logger";
+import { fontFiles } from "~/shared/theme/fonts";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { installGlobalErrorHandlers } from "~/shared/ui/error-boundary";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import migrations from "../../drizzle/migrations";
 
@@ -70,14 +72,13 @@ function RootLayoutNav({ onReadyChange }: { onReadyChange?: (ready: boolean) => 
         headerStyle: {
           backgroundColor: themeColors.background,
         },
-        headerTintColor: themeColors.onSurface,
+        headerTintColor: themeColors.foreground,
         headerTitleStyle: {
-          fontWeight: "bold",
-          fontFamily: "Poppins-Bold",
+          fontFamily: themeFonts.bold,
         },
         headerShadowVisible: false,
         contentStyle: {
-          backgroundColor: themeColors.surface,
+          backgroundColor: themeColors.muted,
         },
       }}
     >
@@ -111,12 +112,7 @@ export default function RootLayout() {
 function MigrationWrapper({ onRetry }: { onRetry: () => void }) {
   const [loaded, error] = useFonts({
     ...FontAwesome.font,
-    "Poppins-Bold": require("../../assets/fonts/Poppins-Bold.ttf"),
-    "Overpass-Regular": require("../../assets/fonts/Overpass-Regular.ttf"),
-    "Overpass-Medium": require("../../assets/fonts/Overpass-Medium.ttf"),
-    "Overpass-Bold": require("../../assets/fonts/Overpass-Bold.ttf"),
-    "Overpass-ExtraBold": require("../../assets/fonts/Overpass-ExtraBold.ttf"),
-    "Overpass-Black": require("../../assets/fonts/Overpass-Black.ttf"),
+    ...fontFiles,
   });
 
   const { success: migrationsReady, error: migrationsError } = useMigrations(db, migrations);
@@ -211,7 +207,7 @@ function GatedApp() {
   const navBase = colorScheme === "dark" ? DarkTheme : DefaultTheme;
   const navTheme = {
     ...navBase,
-    colors: { ...navBase.colors, background: themeColors.background, card: themeColors.surface },
+    colors: { ...navBase.colors, background: themeColors.background, card: themeColors.muted },
   };
 
   // Match the native root view to the in-app theme. The OS-level DayNight

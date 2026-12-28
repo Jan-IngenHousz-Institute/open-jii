@@ -336,7 +336,7 @@ export function QuestionCellComponent({
                 type="button"
                 variant="link"
                 aria-label={`Rename question (current: ${cell.name})`}
-                className="text-node-question h-auto px-0.5 py-0"
+                className="h-auto px-0.5 py-0 text-inherit"
               >
                 {cell.name}
               </Button>

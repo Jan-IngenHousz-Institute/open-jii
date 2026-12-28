@@ -1,8 +1,9 @@
 import { HardHat, User } from "lucide-react-native";
-import { View, Text } from "react-native";
+import { View } from "react-native";
 import type { ColorValue } from "react-native";
-import { colors } from "~/shared/constants/colors";
 import { useIsDevelopment } from "~/shared/device/use-is-development";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface Props {
   size: number;
@@ -10,13 +11,14 @@ interface Props {
 }
 
 export function DevIndicator({ size, color, focused }: Props & { focused?: boolean }) {
+  const colors = useThemeColors();
   const isDevelopment = useIsDevelopment();
 
   if (!isDevelopment) {
     return <User size={size} color={color} />;
   }
 
-  const devColor = focused ? colors.semantic.warning : "#FCD34B";
+  const devColor = focused ? colors.statusStaleForeground : colors.mutedForeground;
 
   return (
     <View style={{ width: size, height: size }} className="items-center justify-center">
@@ -28,9 +30,9 @@ export function DevIndicator({ size, color, focused }: Props & { focused?: boole
           right: -size * 0.1,
           backgroundColor: devColor,
         }}
-        className="border-surface absolute rounded-[3px] border-[1.5px] px-[3px]"
+        className="border-muted absolute rounded-[3px] border-[1.5px] px-[3px]"
       >
-        <Text style={{ fontSize: size * 0.25 }} className="text-surface font-black">
+        <Text style={{ fontSize: size * 0.25 }} className="text-muted font-bold">
           DEV
         </Text>
       </View>

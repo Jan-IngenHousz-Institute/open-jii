@@ -1,8 +1,7 @@
 import clsx from "clsx";
-import { LinearGradient } from "expo-linear-gradient";
 import React, { ReactNode } from "react";
-import { ScrollView, Text, TouchableOpacity, View } from "react-native";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { ScrollView, TouchableOpacity, View } from "react-native";
+import { Text } from "~/shared/ui/text";
 
 export interface Tab<K extends string = string> {
   key: K;
@@ -43,7 +42,6 @@ export function TabBar<K extends string = string>({
 }
 
 function PillTabBar<K extends string = string>({ tabs, activeTab, onTabChange }: TabBarProps<K>) {
-  const { colors, classes } = useTheme();
   return (
     <ScrollView
       horizontal
@@ -61,24 +59,14 @@ function PillTabBar<K extends string = string>({ tabs, activeTab, onTabChange }:
               activeOpacity={0.7}
             >
               {isActive ? (
-                <LinearGradient
-                  colors={["#002F2F", "#005E5E"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 0, y: 1 }}
-                  style={{ paddingHorizontal: 12, paddingVertical: 6 }}
-                >
-                  <Text
-                    className="text-center text-base font-semibold"
-                    style={{ color: colors.onPrimary }}
-                  >
+                <View className="bg-primary px-[12px] py-[6px]">
+                  <Text className="text-primary-foreground text-center text-base font-semibold">
                     {tab.label}
                   </Text>
-                </LinearGradient>
+                </View>
               ) : (
                 <View style={{ paddingHorizontal: 12, paddingVertical: 6 }}>
-                  <Text className={clsx("text-base font-medium", classes.textMuted)}>
-                    {tab.label}
-                  </Text>
+                  <Text className="text-muted-foreground text-base font-medium">{tab.label}</Text>
                 </View>
               )}
             </TouchableOpacity>
@@ -118,7 +106,7 @@ function UnderlineTabBar<K extends string = string>({
                 <Text
                   className={clsx(
                     "text-[14px] font-medium",
-                    isActive ? "text-primary" : "text-muted-body",
+                    isActive ? "text-primary" : "text-muted-foreground",
                   )}
                 >
                   {tab.label}
@@ -127,14 +115,14 @@ function UnderlineTabBar<K extends string = string>({
                   <View
                     className={clsx(
                       "ml-2 items-center justify-center rounded-full px-2",
-                      isActive ? "bg-jii-mint" : "bg-muted",
+                      isActive ? "bg-secondary" : "bg-muted",
                     )}
                     style={{ minWidth: 22, height: 20 }}
                   >
                     <Text
                       className={clsx(
                         "text-[11px] font-medium",
-                        isActive ? "text-primary" : "text-on-surface",
+                        isActive ? "text-primary" : "text-foreground",
                       )}
                     >
                       {tab.count}

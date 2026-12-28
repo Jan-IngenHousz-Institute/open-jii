@@ -7,14 +7,16 @@ import {
 import type { BottomSheetFooterProps } from "@gorhom/bottom-sheet";
 import { ExternalLink, FileText, WifiOff, X } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useWhatsNew } from "~/features/release-notes/hooks/use-whats-new";
 import { useWhatsNewSheetStore } from "~/features/release-notes/stores/use-whats-new-sheet-store";
 import { useTranslation } from "~/shared/i18n";
 import { useEnvVar } from "~/shared/stores/environment-store";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 import { resolveExternalUrl } from "~/shared/utils/resolve-external-url";
 
 import { WhatsNewFeed } from "./whats-new-feed";
@@ -29,15 +31,17 @@ function WhatsNewOfflineState() {
   return (
     <View className="items-center gap-3 px-6 py-16">
       <View className="border-border h-16 w-16 items-center justify-center rounded-full border">
-        <WifiOff size={28} color={themeColors.inactive} />
+        <WifiOff size={28} color={themeColors.mutedForeground} />
       </View>
       <Text
-        className="text-on-surface text-center"
-        style={{ fontFamily: "Poppins-SemiBold", fontSize: 16 }}
+        className="text-foreground text-center"
+        style={{ fontFamily: themeFonts.semibold, fontSize: 16 }}
       >
         {t("offline.title")}
       </Text>
-      <Text className="text-muted-body text-center text-sm leading-5">{t("offline.subtitle")}</Text>
+      <Text className="text-muted-foreground text-center text-sm leading-5">
+        {t("offline.subtitle")}
+      </Text>
     </View>
   );
 }
@@ -49,15 +53,17 @@ function WhatsNewEmptyState() {
   return (
     <View className="items-center gap-3 px-6 py-16">
       <View className="border-border h-16 w-16 items-center justify-center rounded-full border">
-        <FileText size={28} color={themeColors.inactive} />
+        <FileText size={28} color={themeColors.mutedForeground} />
       </View>
       <Text
-        className="text-on-surface text-center"
-        style={{ fontFamily: "Poppins-SemiBold", fontSize: 16 }}
+        className="text-foreground text-center"
+        style={{ fontFamily: themeFonts.semibold, fontSize: 16 }}
       >
         {t("empty")}
       </Text>
-      <Text className="text-muted-body text-center text-sm leading-5">{t("emptySubtitle")}</Text>
+      <Text className="text-muted-foreground text-center text-sm leading-5">
+        {t("emptySubtitle")}
+      </Text>
     </View>
   );
 }
@@ -106,15 +112,20 @@ export function WhatsNewSheet() {
       <View>
         <View className="items-center pb-1 pt-2.5">
           <View
-            style={{ width: 40, height: 4, borderRadius: 4, backgroundColor: themeColors.inactive }}
+            style={{
+              width: 40,
+              height: 4,
+              borderRadius: 4,
+              backgroundColor: themeColors.mutedForeground,
+            }}
           />
         </View>
         <View className="border-border flex-row items-center justify-between border-b px-4 pb-3 pt-1">
-          <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 20 }}>
+          <Text className="text-foreground" style={{ fontFamily: themeFonts.bold, fontSize: 20 }}>
             {t("title")}
           </Text>
           <Pressable onPress={() => sheetRef.current?.dismiss()} hitSlop={8} className="p-1">
-            <X size={22} color={themeColors.onSurface} />
+            <X size={22} color={themeColors.foreground} />
           </Pressable>
         </View>
       </View>
@@ -137,7 +148,7 @@ export function WhatsNewSheet() {
             className="flex-row items-center gap-1.5 self-start"
           >
             <Text className="text-primary text-sm font-semibold">{t("fullChangelog")}</Text>
-            <ExternalLink size={14} color={themeColors.brand} />
+            <ExternalLink size={14} color={themeColors.primary} />
           </Pressable>
         </View>
       </BottomSheetFooter>

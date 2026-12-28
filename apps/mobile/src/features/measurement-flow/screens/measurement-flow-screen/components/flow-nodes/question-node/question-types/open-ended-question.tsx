@@ -1,10 +1,11 @@
 import { ScanQrCode } from "lucide-react-native";
 import React from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, TouchableOpacity } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { QuestionContent } from "~/shared/measurements/flow-node";
 import { Input } from "~/shared/ui/Input";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface OpenEndedQuestionProps {
   content: QuestionContent;
@@ -34,7 +35,7 @@ export function OpenEndedQuestion({ content, value, onChange, onQRPress }: OpenE
           <>
             {value.length > 0 && (
               <TouchableOpacity
-                className="bg-gray-background absolute bottom-2 left-2 rounded-md px-2 py-1"
+                className="bg-muted absolute bottom-2 left-2 rounded-md px-2 py-1"
                 onPress={() => onChange("")}
               >
                 <Text className="text-foreground text-sm font-semibold">
@@ -44,10 +45,10 @@ export function OpenEndedQuestion({ content, value, onChange, onQRPress }: OpenE
             )}
             {onQRPress && (
               <TouchableOpacity
-                className="bg-gray-background absolute bottom-2 right-2 rounded-md p-1"
+                className="bg-muted absolute bottom-2 right-2 rounded-md p-1"
                 onPress={onQRPress}
               >
-                <ScanQrCode size={20} color={themeColors.onSurface} />
+                <ScanQrCode size={20} color={themeColors.foreground} />
               </TouchableOpacity>
             )}
           </>

@@ -17,12 +17,6 @@ vi.mock("~/shared/i18n", () => ({
       options?.message ? `${key}: ${options.message}` : key,
   }),
 }));
-vi.mock("~/shared/ui/hooks/use-theme", () => ({
-  useTheme: () => ({
-    classes: { text: "", textSecondary: "", card: "", border: "" },
-    colors: { brand: "#000000" },
-  }),
-}));
 vi.mock("~/shared/ui/TabBar", () => ({ TabBar: () => null }));
 vi.mock("~/shared/ui/measurement/chart", () => ({
   Chart: (props: { name: string; values: number[] }) => {

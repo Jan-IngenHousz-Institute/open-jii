@@ -1,6 +1,6 @@
 import { BottomSheetBackdrop, BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
 import React, { forwardRef, useCallback, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   JOIN_MESSAGE_MAX_LENGTH,
@@ -12,6 +12,7 @@ import { Button } from "~/shared/ui/Button";
 import { Input } from "~/shared/ui/Input";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface ExperimentJoinRequestSheetProps {
   experimentId: string;
@@ -63,17 +64,17 @@ export const ExperimentJoinRequestSheet = forwardRef<
       ref={ref}
       enableDynamicSizing
       backdropComponent={renderBackdrop}
-      handleIndicatorStyle={{ backgroundColor: themeColors.inactive }}
+      handleIndicatorStyle={{ backgroundColor: themeColors.mutedForeground }}
       backgroundStyle={{ backgroundColor: themeColors.card }}
       stackBehavior="push"
       keyboardBehavior="interactive"
       android_keyboardInputMode="adjustResize"
     >
       <BottomSheetView className="bg-card px-4" style={{ paddingBottom: insets.bottom + 16 }}>
-        <Text className="text-on-surface font-poppins-bold text-[17px]">
+        <Text className="text-foreground text-[17px] font-bold">
           {t("experiments:join.sheetTitle", { name: experimentName })}
         </Text>
-        <Text className="text-muted-body mt-1 text-[12.5px]">
+        <Text className="text-muted-foreground mt-1 text-[12.5px]">
           {t("experiments:join.sheetHint")}
         </Text>
 
@@ -92,7 +93,7 @@ export const ExperimentJoinRequestSheet = forwardRef<
             containerStyle={{ marginBottom: 0 }}
             style={{ height: 88 }}
           />
-          <Text className="text-muted-body mt-1 text-right text-[11px]">
+          <Text className="text-muted-foreground mt-1 text-right text-[11px]">
             {t("experiments:join.messageCounter", {
               n: message.length,
               max: JOIN_MESSAGE_MAX_LENGTH,
@@ -109,7 +110,7 @@ export const ExperimentJoinRequestSheet = forwardRef<
             size="lg"
           />
           {isOffline ? (
-            <Text className="text-muted-body text-center text-[12px]">
+            <Text className="text-muted-foreground text-center text-[12px]">
               {t("experiments:join.offlineHint")}
             </Text>
           ) : null}

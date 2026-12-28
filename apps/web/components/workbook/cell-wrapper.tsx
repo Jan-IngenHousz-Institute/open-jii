@@ -178,7 +178,11 @@ export function CellWrapper({
             {label && (
               <span
                 className="min-w-0 truncate font-bold"
-                style={{ color: accentColor, fontSize: "15px" }}
+                // The accent alone is too light for text on its own tint in light mode.
+                style={{
+                  color: `color-mix(in srgb, ${accentColor} 80%, var(--foreground))`,
+                  fontSize: "15px",
+                }}
                 title={typeof label === "string" ? label : labelText}
               >
                 {label}

@@ -1,11 +1,12 @@
 import React from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { useMacroOutputs } from "~/features/measurement-flow/hooks/use-macro-outputs";
 import { useMeasurementMacroPreview } from "~/features/recent-measurements/hooks/use-measurement-macro-preview";
 import type { StoredMeasurement } from "~/shared/db/measurements-storage";
 import { useTranslation } from "~/shared/i18n";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { MeasurementResult } from "~/shared/ui/measurement/measurement-result";
+import { Text } from "~/shared/ui/text";
 
 interface Props {
   measurement: StoredMeasurement;
@@ -45,12 +46,12 @@ export function MeasurementMacroPreview({ measurement }: Props) {
 
       {state.status === "loading" && (
         <View className="items-center py-6">
-          <ActivityIndicator color={colors.brand} />
+          <ActivityIndicator color={colors.primary} />
         </View>
       )}
 
       {state.status === "unavailable" && (
-        <View className="bg-surface border-border rounded-xl border px-3 py-3">
+        <View className="bg-muted border-border rounded-xl border px-3 py-3">
           <Text className="text-muted-foreground text-sm">
             {t(`recentMeasurements:macroPreview.${state.blocker}`)}
           </Text>

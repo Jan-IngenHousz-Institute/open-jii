@@ -1,5 +1,6 @@
 import React from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { Text } from "~/shared/ui/text";
 
 // temporary component to be replaced with a proper scan view
 export function JSONViewer({ data, indent = 0 }) {
