@@ -51,11 +51,23 @@ describe("withAssistantEvent", () => {
     ]);
   });
 
-  it("puts a chart after the text before it, with its source first", () => {
-    const source = {
-      ...{ kind: "docs" as const, title: "Charts", heading: null },
-      ...{ url: "https://docs.example.org/charts", passage: "Any source" },
+  it("keeps a saved memory where it happened, between two pieces of text", () => {
+    const saved = {
+      ...{ type: "memory" as const, action: "added" as const, id: crypto.randomUUID() },
+      ...{ kind: "preference" as const, text: "I use metric units", previousText: null },
     };
+
+    expect(
+      draw([
+        { type: "text", position: 1, text: "Noted. " },
+        { ...saved, position: 2 },
+        { type: "text", position: 3, text: "Anything else?" },
+      ]),
+    ).toEqual([{ type: "text", text: "Noted. " }, saved, { type: "text", text: "Anything else?" }]);
+  });
+
+  it("puts a chart after the text before it, with its source first", () => {
+    const source = { kind: "memory" as const, id: crypto.randomUUID(), text: "Any source" };
     const chart = {
       ...{ type: "chart" as const, experimentId: crypto.randomUUID(), source: 1 },
       chart: {

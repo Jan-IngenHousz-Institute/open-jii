@@ -27,7 +27,7 @@ export function getProtocolColumns(
     {
       header: t("protocols.columns.macros"),
       sortId: "macros",
-      className: "hidden w-56 xl:table-cell",
+      className: "hidden w-56 xl:table-cell beside-assistant:@max-4xl:hidden",
       cell: (protocol) => (
         <CompatibleMacrosCell
           protocolId={protocol.id}

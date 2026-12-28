@@ -29,7 +29,7 @@ export function IotDevicesTable({ devices, isLoading, sorting }: IotDevicesTable
   const { t } = useTranslation("iot");
 
   return (
-    <div className="border-border overflow-hidden rounded-md border">
+    <div className="border-border beside-assistant:@container overflow-hidden rounded-md border">
       <Table className="table-fixed">
         <TableHeader>
           <TableRow className="bg-muted/50 border-border hover:bg-transparent">

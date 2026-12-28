@@ -48,6 +48,32 @@
   }
 }
 
+/* While the assistant's panel takes room beside the page. Below xl it lies over the page. */
+@custom-variant beside-assistant {
+  @media (width >= 80rem) {
+    body:has([data-assistant-panel]:not([hidden])) & {
+      @slot;
+    }
+  }
+}
+
+/* Toasts keep clear of the assistant's question box: beside its panel, or at the top of a phone. */
+body:has([data-assistant-panel]:not([hidden])) [data-toast-viewport] {
+  top: 0;
+  bottom: auto;
+
+  @media (width >= 48rem) {
+    top: auto;
+    bottom: 0;
+    right: 30rem;
+    width: min(26.25rem, 100vw - 30rem);
+  }
+
+  @media (width >= 80rem) {
+    right: 25rem;
+  }
+}
+
 /* A utility, not a --color-* mapping: a gradient has no single value. */
 @utility bg-canvas {
   background-image: linear-gradient(270.03deg, var(--canvas-from) 0%, var(--canvas-to) 100%);

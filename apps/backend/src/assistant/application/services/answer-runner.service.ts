@@ -28,6 +28,7 @@ import type {
 import { AssistantTurnRepository } from "../../core/repositories/assistant-turn.repository";
 import type { OwnTurn, TurnLease } from "../../core/repositories/assistant-turn.repository";
 import { AnswerGuidesService } from "./answer-guides.service";
+import { AnswerMemoryService } from "./answer-memory.service";
 import { AnswerToolsService } from "./answer-tools.service";
 import type { ResearchTool } from "./answer-tools.service";
 import type { OpenedPage } from "./page-reader.service";
@@ -94,6 +95,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
     private readonly turns: AssistantTurnRepository,
     private readonly operations: AssistantOperations,
     private readonly tools: AnswerToolsService,
+    private readonly memory: AnswerMemoryService,
     private readonly guides: AnswerGuidesService,
     @Inject(ANSWER_MODEL) private readonly model: AnswerModel,
   ) {}
@@ -143,9 +145,15 @@ export class AnswerRunnerService implements OnModuleDestroy {
       this.logFailure(turnId, "interrupted", history.error);
       return failed("interrupted");
     }
+    const remembered = await this.memory.messages(userId, sources);
+    if (remembered.isFailure()) {
+      this.logFailure(turnId, "interrupted", remembered.error);
+      return failed("interrupted");
+    }
     const messages: AnswerMessage[] = [
       { role: "system", content: `${INSTRUCTIONS}\n\n${this.guides.instructions}` },
       { role: "system", content: `Today is ${new Date().toISOString().slice(0, 10)} in UTC.` },
+      ...remembered.value,
       ...history.value,
       ...(page ? [aboutPage(page, sources.add(page.source))] : []),
       { role: "user", content: run.question },
@@ -154,6 +162,7 @@ export class AnswerRunnerService implements OnModuleDestroy {
     const renew = () => this.holds(run, draft, interrupt);
     const tools = [
       ...this.tools.forAnswer(run, sources, draft, signal, renew),
+      this.memory.tool(run, sources, draft),
       this.guides.tool(),
     ].map((tool) => this.withStep(tool, run, draft, interrupt, () => MAX_MODEL_CALLS - calls));
     const confirmSend = async (characters: number) => {

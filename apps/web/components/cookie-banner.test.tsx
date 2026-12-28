@@ -13,6 +13,9 @@ vi.mock("~/lib/cookie-consent", () => ({
   }),
 }));
 
+const reportedHeight = () =>
+  document.documentElement.style.getPropertyValue("--cookie-banner-height");
+
 describe("CookieBanner", () => {
   let CookieBanner: typeof CookieBannerComponent;
 
@@ -56,12 +59,14 @@ describe("CookieBanner", () => {
     expect(screen.queryByText("cookieBanner.intro", { exact: false })).not.toBeInTheDocument();
   });
 
-  it("persists consent on accept", async () => {
+  it("persists consent on accept, and takes no room afterwards", async () => {
     const user = userEvent.setup();
     render(<CookieBanner />);
+    expect(reportedHeight()).toBe("0px");
     await user.click(screen.getByRole("button", { name: /cookieBanner.acceptAll/i }));
     expect(setAnalyticsConsent).toHaveBeenCalledWith(posthog, "accepted");
     expect(screen.queryByText("cookieBanner.intro", { exact: false })).not.toBeInTheDocument();
+    expect(reportedHeight()).toBe("");
   });
 
   it("persists rejection on reject", async () => {

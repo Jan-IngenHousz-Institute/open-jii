@@ -2,6 +2,7 @@
 
 import { DepartureLink } from "@/components/navigation/list-departure/departure-link";
 import { useIsHydrated } from "@/hooks/useIsHydrated";
+import { reportHeight } from "@/lib/report-height";
 import { useMemo, useState } from "react";
 import { isOAuthRequestDocument } from "~/lib/oauth-request-url";
 import { usePostHog } from "~/providers/posthog-context";
@@ -21,6 +22,8 @@ import { Switch } from "@repo/ui/components/switch";
 
 import type { ConsentStatus } from "../lib/cookie-consent";
 import { getConsentStatus, setAnalyticsConsent } from "../lib/cookie-consent";
+
+const reportBannerHeight = reportHeight("--cookie-banner-height");
 
 export function CookieBanner() {
   const posthog = usePostHog();
@@ -55,7 +58,10 @@ export function CookieBanner() {
 
   return (
     <>
-      <div className="bg-card border-border fixed inset-x-0 bottom-0 z-50 border-t shadow-[0_-8px_24px_rgba(0,0,0,0.1)]">
+      <div
+        ref={reportBannerHeight}
+        className="bg-card border-border fixed inset-x-0 bottom-0 z-50 border-t shadow-[0_-8px_24px_rgba(0,0,0,0.1)]"
+      >
         <div className="mx-auto flex max-w-7xl flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-muted-foreground text-sm sm:pr-6">
             {t("cookieBanner.intro")}

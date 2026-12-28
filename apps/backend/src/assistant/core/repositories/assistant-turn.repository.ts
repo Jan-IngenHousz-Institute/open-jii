@@ -244,6 +244,24 @@ export class AssistantTurnRepository {
     );
   }
 
+  /**
+   * Whether the turn is still the runner's, held to the end of the caller's transaction. Locks the
+   * thread first, as everyone else does.
+   */
+  async lockHeld(tx: Transaction, { threadId, ...lease }: OwnTurn & TurnLease): Promise<boolean> {
+    await tx
+      .select({ id: assistantThreads.id })
+      .from(assistantThreads)
+      .where(eq(assistantThreads.id, threadId))
+      .for("key share");
+    const own = await tx
+      .select({ id: assistantTurns.id })
+      .from(assistantTurns)
+      .where(this.heldBy(lease))
+      .for("update");
+    return own.length > 0;
+  }
+
   /** Ends the runner's own turn. False once the turn is not its own. */
   finish(
     lease: TurnLease,
@@ -446,7 +464,8 @@ export class AssistantTurnRepository {
     }
   }
 
-  private async append(tx: Transaction, turnId: string, events: PositionedEvent[]): Promise<void> {
+  /** Within a transaction that holds the turn. */
+  async append(tx: Transaction, turnId: string, events: PositionedEvent[]): Promise<void> {
     if (events.length === 0) return;
     await tx
       .insert(assistantTurnEvents)

@@ -38,6 +38,7 @@ export const namespaces = [
   "publicMetrics",
   "notifications",
   "status",
+  "assistant",
 ] as const;
 
 export type Namespace = (typeof namespaces)[number];

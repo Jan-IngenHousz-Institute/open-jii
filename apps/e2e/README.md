@@ -28,6 +28,18 @@ decrypts stored sign-in codes is the one in `apps/backend/.env.example`. Overrid
 state is recreated under `.auth` for every run. Fixture cleanup only accepts the `openjii_local`
 database on a loopback host unless `E2E_ALLOW_UNSAFE_DATABASE=1` is set.
 
+`specs/assistant.spec.ts` needs the assistant's flags and an AI model. `assistant-stand-ins` answers
+for both with fixed replies, and the spec is skipped unless `E2E_STAND_INS_PORT` is set. Export
+these in both terminals before `pnpm dev:fb` and `pnpm e2e`:
+
+```sh
+export E2E_STAND_INS_PORT=3050
+export POSTHOG_KEY=phc_e2e POSTHOG_HOST=http://127.0.0.1:3050
+export NEXT_PUBLIC_POSTHOG_KEY=phc_e2e NEXT_PUBLIC_POSTHOG_HOST=http://127.0.0.1:3050
+export DATABRICKS_HOST=http://127.0.0.1:3050
+pnpm --filter @repo/e2e assistant-stand-ins
+```
+
 The Web E2E workflow runs nightly, on manual dispatch, and on pull requests that change the web E2E
 stack. It uses a production build and its standalone server while local development uses `next dev`.
 Playwright owns the CI server processes and waits for the backend health check and rendered login
@@ -37,7 +49,9 @@ page before authentication starts.
 
 - `specs/chrome-refresh.spec.ts` covers the authenticated application shell and experiment chrome.
 - `specs/workbook-search.spec.ts` covers server-side workbook search and attachment.
+- `specs/assistant.spec.ts` covers asking, watching, reloading and stopping in the assistant's panel.
 - `specs/registration.spec.ts` covers a new account registering and landing on home.
+- `scripts/assistant-stand-ins.ts` answers for the feature flags and the AI model during that spec.
 - `scripts/record-maintenance.ts` records maintenance-mode screenshots and video but is not a test.
 - `scripts/capture-docs-media.ts` stages documentation screenshots and recordings for `apps/docs`.
 - `scripts/capture-ticket-screens.ts` captures the screens a Linear ticket carries.

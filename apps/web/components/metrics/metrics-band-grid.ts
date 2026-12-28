@@ -11,9 +11,12 @@
 const bandRail =
   "flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [&>*]:shrink-0 [&>*]:basis-[86%] [&>*]:snap-start sm:grid sm:gap-4 sm:overflow-visible sm:[&>*]:basis-auto";
 
-export const metricsBandGrid = `${bandRail} sm:grid-cols-2 xl:grid-cols-4`;
+// Below this width the assistant's panel leaves a card no room for its label and its change.
+const besideAssistant = "beside-assistant:max-[110rem]:grid-cols-2";
 
-export const metricsBandGridOfThree = `${bandRail} sm:grid-cols-2 lg:grid-cols-3`;
+export const metricsBandGrid = `${bandRail} sm:grid-cols-2 xl:grid-cols-4 ${besideAssistant}`;
+
+export const metricsBandGridOfThree = `${bandRail} sm:grid-cols-2 lg:grid-cols-3 ${besideAssistant} beside-assistant:max-[110rem]:[&>*:first-child]:col-span-2`;
 
 export const metricsBandTrendSpanOfThree = "sm:col-span-2 lg:col-span-1";
 

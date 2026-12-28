@@ -266,7 +266,7 @@ export function WorkbookHeader({
     // drift. The overflow has to stay on this row: nothing between it and
     // <html> has one, so an ancestor scroller would unstick the header.
     <div
-      className="bg-card border-border sticky z-30 flex items-center gap-2 overflow-x-auto border-b px-4 py-2 xl:gap-3 xl:overflow-x-visible xl:py-3"
+      className="bg-card border-border beside-assistant:@container/toolbar sticky z-30 flex items-center gap-2 overflow-x-auto border-b px-4 py-2 xl:gap-3 xl:overflow-x-visible xl:py-3"
       style={{
         top: "calc(var(--banner-offset, 0px) + var(--sidebar-inset-offset, 0px) + 3rem)",
       }}
@@ -343,7 +343,7 @@ export function WorkbookHeader({
               data-testid="connect-device"
             >
               <Usb className="size-4" />
-              <span className="hidden xl:inline">
+              <span className="beside-assistant:@max-4xl/toolbar:sr-only hidden xl:inline">
                 {isConnected ? t("iot.workbookBar.addDevice") : t("iot.workbookBar.connect")}
               </span>
             </Button>
@@ -377,7 +377,9 @@ export function WorkbookHeader({
           onClick={onToggleFlowchart}
         >
           <GitBranch className="size-4" />
-          <span className="hidden xl:inline">{t("iot.workbookBar.flow")}</span>
+          <span className="beside-assistant:@max-4xl/toolbar:sr-only hidden xl:inline">
+            {t("iot.workbookBar.flow")}
+          </span>
         </Button>
       )}
 
@@ -397,7 +399,9 @@ export function WorkbookHeader({
             variant="outline"
             className="h-[34px] shrink-0 gap-1.5 rounded-xl px-2.5 text-[12px] font-normal leading-[18px] xl:h-[44px] xl:gap-2 xl:px-4 xl:text-[13px] xl:leading-[21px]"
           >
-            <span className="hidden xl:inline">{t("iot.workbookBar.export")}</span>
+            <span className="beside-assistant:@max-4xl/toolbar:sr-only hidden xl:inline">
+              {t("iot.workbookBar.export")}
+            </span>
             <ChevronDown className="size-3 xl:size-4" />
           </Button>
         </DropdownMenuTrigger>
@@ -429,7 +433,9 @@ export function WorkbookHeader({
         disabled={!hasOutputs}
       >
         <Trash2 className="size-4" />
-        <span className="hidden xl:inline">{t("iot.workbookBar.clearAll")}</span>
+        <span className="beside-assistant:@max-4xl/toolbar:sr-only hidden xl:inline">
+          {t("iot.workbookBar.clearAll")}
+        </span>
       </Button>
 
       {/* Only the workbook creator can run cells; the backend rejects updates
@@ -443,7 +449,9 @@ export function WorkbookHeader({
             onClick={onStopExecution}
           >
             <Square className="size-4 fill-current" />
-            <span className="hidden xl:inline">{t("iot.workbookBar.stop")}</span>
+            <span className="beside-assistant:@max-4xl/toolbar:sr-only hidden xl:inline">
+              {t("iot.workbookBar.stop")}
+            </span>
           </Button>
         ) : (
           <Button
@@ -456,7 +464,9 @@ export function WorkbookHeader({
             disabled={cells.length === 0}
           >
             <Play className="size-4 fill-current" />
-            <span className="hidden xl:inline">{t("iot.workbookBar.runAll")}</span>
+            <span className="beside-assistant:@max-4xl/toolbar:sr-only hidden xl:inline">
+              {t("iot.workbookBar.runAll")}
+            </span>
           </Button>
         ))}
     </div>

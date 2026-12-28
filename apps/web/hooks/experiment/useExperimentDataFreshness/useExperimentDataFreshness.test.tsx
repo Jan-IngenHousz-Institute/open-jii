@@ -983,7 +983,7 @@ describe("useExperimentDataFreshness", () => {
       await endAndReopenAfter(stream, 10_000);
     });
 
-    it.each([429, 503])(
+    it.each([400, 429, 503])(
       "reconnects after the growing wait when the stream is refused with %i",
       async (status) => {
         mountStoreListing([RAW]);

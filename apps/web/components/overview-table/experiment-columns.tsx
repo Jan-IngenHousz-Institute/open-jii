@@ -31,7 +31,7 @@ export function getExperimentColumns(
     {
       header: t("columns.owner"),
       sortId: "owner",
-      className: "hidden w-48 lg:table-cell",
+      className: "hidden w-48 lg:table-cell beside-assistant:@max-4xl:hidden",
       cell: (experiment) => {
         const owner = {
           firstName: experiment.ownerFirstName,
@@ -54,7 +54,7 @@ export function getExperimentColumns(
     {
       header: t("columns.organization"),
       sortId: "organization",
-      className: "hidden w-44 xl:table-cell",
+      className: "hidden w-44 xl:table-cell beside-assistant:@max-4xl:hidden",
       cell: (experiment) => (
         <span
           title={experiment.organizationName ?? undefined}

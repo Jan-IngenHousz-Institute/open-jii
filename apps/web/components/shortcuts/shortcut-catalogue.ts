@@ -1,7 +1,8 @@
+import { ASSISTANT_OPEN_EVENT } from "@/components/assistant/assistant-events";
 import { iconMap } from "@/components/navigation/navigation-config";
 import { NOTIFICATION_BELL_OPEN_EVENT } from "@/components/notifications/notifications-popover";
 import { WHATS_NEW_OPEN_EVENT } from "@/components/whats-new/whats-new-shared";
-import { Keyboard, Send, Sparkles } from "lucide-react";
+import { Keyboard, MessageCircle, Send, Sparkles } from "lucide-react";
 import type * as React from "react";
 
 import type { CreateSection } from "./create-request";
@@ -59,6 +60,7 @@ export function isKeyedShortcut(shortcut: Shortcut): shortcut is KeyedShortcut {
 
 interface ShortcutFlags {
   calibrations: boolean;
+  assistant: boolean;
 }
 
 export function shortcutsFor({
@@ -209,6 +211,23 @@ export function shortcutsFor({
       scope: "global",
       labelKey: "shortcuts.toggleSidebar",
     },
+    ...(flags.assistant
+      ? [
+          {
+            id: "assistant",
+            keys: [MOD_KEY, "J"],
+            scope: "global" as const,
+            labelKey: "shortcuts.assistant",
+            target: { kind: "event" as const, event: ASSISTANT_OPEN_EVENT },
+            palette: {
+              id: "action.assistant",
+              labelKey: "commandPalette.entries.assistant",
+              group: "actions" as const,
+              icon: MessageCircle,
+            },
+          },
+        ]
+      : []),
     {
       id: "openSheet",
       keys: ["?"],

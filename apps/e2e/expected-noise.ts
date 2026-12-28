@@ -26,6 +26,11 @@ const expectedHttpFailures = [
     url: /\/api\/v1\/newsletter\/status(?:[?#]|$)/,
     statuses: new Set([500]),
   },
+  {
+    // The assistant's spec asks about an experiment that nobody has, in a chat that never starts.
+    url: /\/api\/v1\/(?:experiments\/99999999-|assistant\/threads\/)/,
+    statuses: new Set([404]),
+  },
 ];
 
 function isExpectedHttpFailure(url: string, status: number): boolean {

@@ -188,7 +188,9 @@ export function OverviewTable<T extends RowData, F extends string = string>({
   }
 
   return (
-    <div className={cn("overflow-hidden rounded-md border", TABLE_BORDER)}>
+    <div
+      className={cn("beside-assistant:@container overflow-hidden rounded-md border", TABLE_BORDER)}
+    >
       <Table className="table-fixed">
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (

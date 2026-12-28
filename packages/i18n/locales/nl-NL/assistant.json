@@ -1,0 +1,364 @@
+{
+  "title": "Ask openJII",
+  "close": "Ask openJII sluiten",
+  "newChat": "Nieuw gesprek",
+  "chat": "Gesprek",
+  "lists": {
+    "back": "Terug naar het gesprek",
+    "open": "Gesprekken: {{title}}",
+    "chats": "Gesprekken",
+    "memory": "Geheugen"
+  },
+  "chats": {
+    "loading": "Je gesprekken worden geladen",
+    "failed": "Je gesprekken zijn niet geladen",
+    "empty": {
+      "title": "Nog geen gesprekken",
+      "body": "Ga terug en stel een vraag om er een te beginnen."
+    },
+    "more": "Meer gesprekken tonen",
+    "moreFailed": "Er zijn niet meer gesprekken geladen. Probeer het opnieuw.",
+    "actions": "Meer acties voor {{title}}",
+    "rename": "Naam wijzigen",
+    "renameTitle": "Naam van het gesprek wijzigen",
+    "renameFailed": "De nieuwe naam is niet opgeslagen. Probeer het opnieuw.",
+    "save": "Opslaan",
+    "cancel": "Annuleren",
+    "delete": "Verwijderen",
+    "deleteTitle": "Dit gesprek verwijderen?",
+    "deleteBody": "“{{title}}” en de antwoorden erin worden definitief verwijderd.",
+    "deleteFailed": "Het gesprek is niet verwijderd. Probeer het opnieuw."
+  },
+  "feedback": {
+    "question": "Was het laatste gesprek nuttig?",
+    "yes": "Ja",
+    "no": "Nee",
+    "skip": "Overslaan",
+    "missing": "Wat ontbrak er?",
+    "send": "Versturen",
+    "notSaved": "Je antwoord is niet opgeslagen"
+  },
+  "memory": {
+    "loading": "Het geheugen wordt geladen",
+    "failed": "Het geheugen is niet geladen",
+    "empty": {
+      "title": "Nog niets onthouden",
+      "body": "Vertel Ask openJII in een gesprek hoe je graag werkt, bijvoorbeeld “Ik gebruik metrische eenheden”."
+    },
+    "about": "Wat je Ask openJII over je manier van werken hebt verteld, in je eigen woorden. Het wordt in elk gesprek gebruikt. Alleen jij kunt het zien. Als je iets verwijdert, verandert het gesprek waar het uit komt niet. Latere vragen in dat gesprek kunnen het nog steeds meesturen.",
+    "kinds": {
+      "preference": "Voorkeur",
+      "correction": "Correctie",
+      "habit": "Gewoonte"
+    },
+    "from": "uit “{{title}}”",
+    "fromChat": "uit een gesprek",
+    "fromDeleted": "uit een verwijderd gesprek",
+    "delete": "Verwijderen",
+    "deleteItem": "Verwijderen: {{text}}",
+    "notDeleted": "Dit is niet uit het geheugen verwijderd. Probeer het opnieuw.",
+    "notCertain": "Het is niet zeker of dit is verwijderd. Bekijk de lijst.",
+    "deleteAll": "Alles verwijderen",
+    "deleteAllTitle": "Alles verwijderen wat is onthouden?",
+    "deleteAllBody": "Ask openJII vergeet ze definitief. De gesprekken waar ze uit komen veranderen niet.",
+    "notAllDeleted": "De items zijn niet verwijderd. Probeer het opnieuw.",
+    "saved": "Onthouden: “{{text}}”",
+    "previous": "In plaats van: “{{text}}”",
+    "removed": "Uit het geheugen verwijderd: “{{text}}”",
+    "gone": "Niet meer in het geheugen",
+    "used": "Uit het geheugen",
+    "show": "Alles tonen wat is onthouden",
+    "quoted": "“{{text}}”"
+  },
+  "asked": "Je vroeg:",
+  "toEnd": "Naar het einde",
+  "loading": "Gesprek laden",
+  "loadFailed": {
+    "title": "Ask openJII is niet geladen",
+    "body": "Laad de pagina opnieuw om het nog eens te proberen."
+  },
+  "chatFailed": "Dit gesprek is niet geladen",
+  "unavailable": "Ask openJII is niet meer beschikbaar voor je account",
+  "firstOpen": {
+    "title": "Wat wil je weten?",
+    "reads": "Ask openJII leest wat je in openJII kunt openen, de documentatie en artikelen die JII heeft goedgekeurd.",
+    "caution": "Antwoorden komen van een AI-model en kunnen fout zijn. Controleer wat belangrijk is voordat je erop vertrouwt."
+  },
+  "prompts": {
+    "anywhere": {
+      "first": "Welk van mijn experimenten is het laatst gewijzigd?",
+      "second": "Welke protocollen meten Phi2?",
+      "third": "Hoe bereid ik bladeren voor op een lichtresponscurve?"
+    },
+    "experiment": {
+      "first": "Wat meet dit experiment, en wat ontbreekt er?",
+      "second": "Wat valt op in de nieuwste metingen?",
+      "third": "Hoeveel metingen bevat elke tabel?"
+    },
+    "protocol": {
+      "first": "Wat meet dit protocol, stap voor stap?",
+      "second": "Welke van mijn experimenten gebruiken dit protocol?",
+      "third": "Wat moet ik voorbereiden voordat ik het uitvoer?"
+    },
+    "macro": {
+      "first": "Wat berekent deze macro?",
+      "second": "Welke kolommen voegt deze macro toe aan de data?",
+      "third": "Bij welke protocollen past deze macro?"
+    },
+    "workbook": {
+      "first": "Wat doet dit werkboek, stap voor stap?",
+      "second": "Welke protocollen en macro's gebruikt het?",
+      "third": "Wat moet ik controleren voordat ik het in het veld gebruik?"
+    },
+    "dashboard": {
+      "first": "Wat laat dit dashboard zien?",
+      "second": "Op welke data is het gebaseerd?",
+      "third": "Wat kan ik nog meer uit deze data aflezen?"
+    }
+  },
+  "page": {
+    "about": "Over deze pagina:",
+    "leaveOut": "Deze pagina weglaten"
+  },
+  "kinds": {
+    "experiment": "Experiment",
+    "protocol": "Protocol",
+    "macro": "Macro",
+    "workbook": "Werkboek",
+    "calibration_definition": "Kalibratiedefinitie",
+    "organization": "Organisatie",
+    "device": "Apparaat",
+    "dashboard": "Dashboard",
+    "visualization": "Visualisatie",
+    "device_group": "Apparaatgroep",
+    "flow": "Flow"
+  },
+  "composer": {
+    "label": "Vraag",
+    "placeholder": "Vraag iets over je werk of de documentatie",
+    "send": "Vraag versturen",
+    "stop": "Antwoord stoppen",
+    "left_one": "Vandaag nog {{count}} vraag",
+    "left_other": "Vandaag nog {{count}} vragen",
+    "tooLong": "Je vraag heeft {{count}} tekens. Het maximum is {{max}}."
+  },
+  "answer": {
+    "heading": "Antwoord",
+    "started": "Het antwoord komt binnen",
+    "working": "Bezig met het antwoord",
+    "finished": "Het antwoord is compleet",
+    "stopped": "Je hebt dit antwoord gestopt",
+    "table": "Tabel",
+    "code": "Code",
+    "notStopped": {
+      "title": "Het antwoord is niet gestopt",
+      "body": "Misschien loopt het nog. Probeer het opnieuw."
+    }
+  },
+  "steps": {
+    "title": "Stappen voor dit antwoord",
+    "search": {
+      "started": "openJII wordt doorzocht",
+      "finished": "openJII doorzocht"
+    },
+    "experiments": {
+      "started": "Je experimenten worden bekeken",
+      "finished": "Je experimenten bekeken"
+    },
+    "experiment": {
+      "started": "Het experiment wordt gelezen",
+      "finished": "Het experiment gelezen"
+    },
+    "protocol": {
+      "started": "Het protocol wordt gelezen",
+      "finished": "Het protocol gelezen"
+    },
+    "macro": {
+      "started": "De macro wordt gelezen",
+      "finished": "De macro gelezen"
+    },
+    "workbook": {
+      "started": "Het werkboek wordt gelezen",
+      "finished": "Het werkboek gelezen"
+    },
+    "item": {
+      "started": "Een item wordt gelezen",
+      "finished": "Een item gelezen"
+    },
+    "tables": {
+      "started": "De tabellen worden bekeken",
+      "finished": "De tabellen bekeken"
+    },
+    "measurements": {
+      "started": "De metingen worden gelezen",
+      "finished": "De metingen gelezen"
+    },
+    "docs": {
+      "started": "De documentatie wordt doorzocht",
+      "finished": "De documentatie doorzocht"
+    },
+    "papers": {
+      "started": "De artikelen worden doorzocht",
+      "finished": "De artikelen doorzocht"
+    },
+    "library": {
+      "started": "De bibliotheek wordt bekeken",
+      "finished": "De bibliotheek bekeken"
+    },
+    "operations": {
+      "started": "Er wordt nagegaan wat openJII kan opzoeken",
+      "finished": "Nagegaan wat openJII kan opzoeken"
+    },
+    "platform": {
+      "started": "Er wordt iets opgezocht in openJII",
+      "finished": "Iets opgezocht in openJII"
+    },
+    "memory": {
+      "started": "Het geheugen wordt bijgewerkt",
+      "finished": "Het geheugen bijgewerkt"
+    },
+    "guide": {
+      "started": "Een methodegids wordt gelezen",
+      "finished": "Een methodegids gelezen"
+    },
+    "chart": {
+      "started": "Een grafiek wordt getekend",
+      "finished": "Een grafiek getekend"
+    }
+  },
+  "sources": {
+    "title": "Bronnen",
+    "name": "Bron {{number}}, {{title}}",
+    "docs": "openJII-documentatie",
+    "rows_one": "{{count}} overeenkomende rij",
+    "rows_other": "{{count}} overeenkomende rijen",
+    "groups_one": "{{count}} groep",
+    "groups_other": "{{count}} groepen",
+    "values_one": "{{count}} waarde",
+    "values_other": "{{count}} waarden",
+    "column": "waarden van {{column}}",
+    "calculatedBy": "{{calculated}} per {{columns}}",
+    "groupedBy": "gegroepeerd op {{columns}}",
+    "countedPer": "{{calculated}} per {{column}}",
+    "orderedBy": "{{calculated}} (op volgorde van {{column}})",
+    "calculated": {
+      "sum": "som van {{column}}",
+      "avg": "gemiddelde van {{column}}",
+      "count": "aantal waarden van {{column}}",
+      "count_rows": "aantal rijen",
+      "count_distinct": "aantal verschillende waarden van {{column}}",
+      "min": "minimum van {{column}}",
+      "max": "maximum van {{column}}",
+      "std": "standaardafwijking van {{column}}",
+      "var": "variantie van {{column}}",
+      "cumsum": "lopend totaal van {{column}}",
+      "cumsum_rows": "lopend aantal rijen",
+      "previous": "vorige waarde van {{column}}",
+      "change_from_previous": "verandering van {{column}} ten opzichte van de vorige rij",
+      "row_number": "rijnummer",
+      "latest": "laatste waarde van {{column}}",
+      "earliest": "eerste waarde van {{column}}",
+      "corr": "correlatie van {{column}} met {{second}}"
+    },
+    "per": {
+      "minute": "{{column}} (per minuut)",
+      "hour": "{{column}} (per uur)",
+      "day": "{{column}} (per dag)",
+      "week": "{{column}} (per week)",
+      "month": "{{column}} (per maand)",
+      "quarter": "{{column}} (per kwartaal)",
+      "year": "{{column}} (per jaar)",
+      "step": "{{column}} (in gelijke stappen)"
+    },
+    "columns": {
+      "contributor": "bijdrager",
+      "device": "apparaat",
+      "joined": "{{column}} uit {{table}}"
+    },
+    "flagged": {
+      "only": "alleen gemarkeerde rijen",
+      "exclude": "zonder gemarkeerde rijen"
+    },
+    "join_zero": "Gekoppeld aan {{table}} via {{column}}, op hetzelfde moment",
+    "join_one": "Gekoppeld aan {{table}} via {{column}}, tot {{count}} minuut eerder",
+    "join_other": "Gekoppeld aan {{table}} via {{column}}, tot {{count}} minuten eerder",
+    "evaluatedAt": "Periode teruggerekend vanaf {{time}}",
+    "openDocs": "Documentatiepagina openen",
+    "openPaper": "Artikel openen",
+    "newTab": "(opent in een nieuw tabblad)"
+  },
+  "chart": {
+    "loading": "De grafiek wordt geladen",
+    "enlarge": "Grafiek vergroten",
+    "current": "Toont de gegevens zoals ze nu zijn",
+    "failed": "Deze grafiek kon niet worden getekend.",
+    "noAccess": "De gegevens van deze grafiek zijn niet beschikbaar voor jou.",
+    "save": "Opslaan in het experiment",
+    "saved": "Opgeslagen. Visualisatie openen"
+  },
+  "failed": {
+    "retry": "Opnieuw proberen",
+    "notCounted": "De vraag telt niet mee.",
+    "provider_error": {
+      "title": "Het AI-model reageerde niet",
+      "body": "De fout ligt bij ons."
+    },
+    "provider_refused": {
+      "title": "Het AI-model weigerde deze vraag",
+      "body": "Stel de vraag anders."
+    },
+    "time_limit": {
+      "title": "Het antwoord duurde te lang",
+      "body": "Vraag minder tegelijk, bijvoorbeeld over één experiment."
+    },
+    "interrupted": {
+      "title": "Het antwoord werd onderbroken",
+      "body": "openJII stopte ermee voordat het compleet was."
+    },
+    "answer_too_long": {
+      "title": "Het antwoord werd te lang",
+      "body": "Vraag minder tegelijk, bijvoorbeeld over één experiment."
+    },
+    "unknown": {
+      "title": "Het antwoord is mislukt",
+      "body": "Stel de vraag opnieuw, of anders."
+    }
+  },
+  "refused": {
+    "paused": {
+      "title": "Ask openJII is gepauzeerd",
+      "body": "Het neemt nu geen nieuwe vragen aan. Je gesprekken blijven leesbaar en je tekst blijft hier staan."
+    },
+    "limit": {
+      "title_one": "Je hebt de vraag van vandaag gesteld",
+      "title_other": "Je hebt de {{count}} vragen van vandaag gesteld",
+      "body": "Vanaf {{time}} kun je weer vragen stellen. Je gesprekken blijven leesbaar en zoeken werkt nog.",
+      "search": "Zoeken in openJII"
+    },
+    "gone": {
+      "title": "Dit gesprek bestaat niet meer",
+      "body": "Verstuur je vraag om een nieuw gesprek te beginnen."
+    },
+    "running": {
+      "title": "In dit gesprek loopt nog een antwoord",
+      "body": "Wacht tot het compleet is of stop het, en verstuur dan je vraag."
+    },
+    "tooLong": {
+      "title": "Je vraag is te lang",
+      "body": "Maak de vraag korter en verstuur die opnieuw."
+    },
+    "page": {
+      "title": "Deze pagina is niet beschikbaar voor jou",
+      "body": "Je vraag is niet verzonden en telt niet mee.",
+      "askWithout": "Vragen zonder deze pagina"
+    },
+    "noAccess": {
+      "title": "Je hebt hier geen toegang meer",
+      "body": "Kopieer je vraag en laad daarna de pagina opnieuw."
+    },
+    "other": {
+      "title": "Je vraag is niet verstuurd",
+      "body": "Controleer je verbinding en verstuur de vraag opnieuw."
+    }
+  }
+}

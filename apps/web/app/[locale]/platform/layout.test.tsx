@@ -1,8 +1,13 @@
-import { createSession } from "@/test/factories";
+import { createSession, createUseSessionResult } from "@/test/factories";
 import { render, screen } from "@/test/test-utils";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "~/app/actions/auth";
+import { isFeatureFlagEnabledForSession } from "~/lib/posthog-server";
+
+import { FEATURE_FLAGS } from "@repo/analytics";
+import { useSession } from "@repo/auth/client";
 
 import AppLayout from "./layout";
 
@@ -16,8 +21,12 @@ vi.mock("@/components/navigation/navigation-sidebar-wrapper/navigation-sidebar-w
 }));
 
 vi.mock("@/components/navigation/site-header/site-header", () => ({
-  SiteHeader: () => <header aria-label="site-header">Site header</header>,
+  SiteHeader: ({ assistantButton }: { assistantButton?: ReactNode }) => (
+    <header aria-label="site-header">Site header {assistantButton}</header>
+  ),
 }));
+
+vi.mock("~/lib/posthog-server", () => ({ isFeatureFlagEnabledForSession: vi.fn() }));
 
 vi.mock("@/components/whats-new/whats-new-sheet", () => ({
   WhatsNewSheet: () => null,
@@ -34,6 +43,7 @@ describe("AppLayout", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(auth).mockResolvedValue(createSession());
+    vi.mocked(isFeatureFlagEnabledForSession).mockResolvedValue(false);
   });
 
   it("renders children inside the layout when authenticated", async () => {
@@ -52,6 +62,17 @@ describe("AppLayout", () => {
         user: { id: "user-1", email: "test@example.com" },
       }),
     );
+  });
+
+  it.each([true, false])("offers the assistant only with its flag (%s)", async (isEnabled) => {
+    vi.mocked(isFeatureFlagEnabledForSession).mockImplementation((flag) =>
+      Promise.resolve(flag === FEATURE_FLAGS.RESEARCH_ASSISTANT && isEnabled),
+    );
+    vi.mocked(useSession).mockReturnValue(createUseSessionResult({ data: createSession() }));
+
+    render(await AppLayout(defaultProps));
+
+    expect(screen.queryAllByRole("button", { name: "title" })).toHaveLength(isEnabled ? 1 : 0);
   });
 
   it("redirects to login when there is no session", async () => {

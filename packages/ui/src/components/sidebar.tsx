@@ -54,6 +54,11 @@ type SidebarContextProps = {
    */
   peeking: boolean;
   setPeeking: (peeking: boolean) => void;
+  /**
+   * Collapses the sidebar while something beside the page needs its room. Nothing is stored, and a
+   * person who opens the sidebar meanwhile gets it.
+   */
+  setAside: (aside: boolean) => void;
 };
 
 type StoredSidebarState = { width?: number; collapsed?: boolean; defaultWidth?: number };
@@ -123,7 +128,8 @@ const SidebarProvider = React.forwardRef<
     // This is the internal state of the sidebar.
     // We use openProp and setOpenProp for control from outside the component.
     const [_open, _setOpen] = React.useState(defaultOpen);
-    const open = openProp ?? _open;
+    const [aside, setAside] = React.useState(false);
+    const open = (openProp ?? _open) && !aside;
     const [width, _setWidth] = React.useState(() => clampWidth(defaultWidth));
     const [dragging, setDragging] = React.useState(false);
     const [peeking, setPeeking] = React.useState(false);
@@ -155,6 +161,7 @@ const SidebarProvider = React.forwardRef<
     const setOpen = React.useCallback(
       (value: boolean | ((value: boolean) => boolean)) => {
         const openState = typeof value === "function" ? value(open) : value;
+        setAside(false);
         if (setOpenProp) {
           setOpenProp(openState);
         } else {
@@ -207,6 +214,7 @@ const SidebarProvider = React.forwardRef<
         setDragging,
         peeking,
         setPeeking,
+        setAside,
       }),
       [
         state,
