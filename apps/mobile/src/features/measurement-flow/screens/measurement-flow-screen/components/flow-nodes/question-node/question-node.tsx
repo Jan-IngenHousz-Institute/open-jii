@@ -85,8 +85,14 @@ export function QuestionNode({ node }: QuestionNodeProps) {
       case "text":
         return <TextQuestion content={content} value={answerValue} onChange={handleAnswerChange} />;
       case "number":
+        // One instance per answer: the commas typed into one must not reach the next.
         return (
-          <NumberQuestion content={content} value={answerValue} onChange={handleAnswerChange} />
+          <NumberQuestion
+            key={`${iterationCount}:${node.id}`}
+            content={content}
+            value={answerValue}
+            onChange={handleAnswerChange}
+          />
         );
       case "single_choice":
         return (
