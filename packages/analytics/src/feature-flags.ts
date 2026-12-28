@@ -17,6 +17,8 @@ export const FEATURE_FLAGS = {
   // columns with the warehouse's cells. The platform metrics, which no user reads, follow it under a
   // condition on `environment`.
   STORE_EXPERIMENT_READS: "store-experiment-reads",
+  // Ask openJII, the in-app assistant. Every /api/v1/assistant route checks it for the caller.
+  RESEARCH_ASSISTANT: "research-assistant",
 } as const;
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[keyof typeof FEATURE_FLAGS];
@@ -35,6 +37,7 @@ export const FEATURE_FLAG_DEFAULTS: Record<FeatureFlagKey, boolean> = {
   [FEATURE_FLAGS.CALIBRATION]: false, // Hidden until targeted in PostHog
   [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: false,
   [FEATURE_FLAGS.STORE_EXPERIMENT_READS]: false, // The warehouse until a clean comparison
+  [FEATURE_FLAGS.RESEARCH_ASSISTANT]: false, // Hidden until targeted in PostHog
 };
 
 /** The signed-in user a flag is evaluated for. */

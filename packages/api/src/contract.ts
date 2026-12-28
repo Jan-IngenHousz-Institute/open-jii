@@ -1,4 +1,5 @@
 import { agentWriteContract } from "./domains/agent-write/agent-write.contract.ts";
+import { assistantContract } from "./domains/assistant/assistant.contract.ts";
 import { experimentContributorsContract } from "./domains/experiment/contributors/experiment-contributors.contract.ts";
 import { experimentDashboardsContract } from "./domains/experiment/dashboards/experiment-dashboards.contract.ts";
 import { experimentDataAnnotationsContract } from "./domains/experiment/data-annotations/experiment-data-annotations.contract.ts";
@@ -79,4 +80,5 @@ export const contract = {
   visits: visitContract,
   workbooks: workbookContract,
   agentWrites: agentWriteContract,
+  assistant: assistantContract,
 };
