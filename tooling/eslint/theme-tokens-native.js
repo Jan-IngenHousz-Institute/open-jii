@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { themeClassPatterns } from "./theme-tokens.js";
 
 /**
@@ -10,10 +12,21 @@ import { themeClassPatterns } from "./theme-tokens.js";
 
 const FONT_CLASSES = "sans|normal|medium|semibold|bold|mono";
 
+// Every colour in theme.css becomes a Tailwind name through its `--color-*` line.
+const theme = readFileSync(new URL("../../packages/theme/src/theme.css", import.meta.url), "utf8");
+const THEME_COLORS = Array.from(theme.matchAll(/--color-([\w-]+):/g), ([, name]) => name).join("|");
+
+/** What else can follow `text-`, `border-` or `bg-`: a size, an alignment, a line style or a side. */
+const NOT_A_COLOR =
+  "transparent|xs|sm|base|lg|xl|left|center|right|justify|start|end|solid|dashed|dotted|none|[trblsexy]";
+
+/** `border-destructive`, `border-b-border`, `text-sm`, `border-l-4` or `text-[13px]`. */
+const KNOWN = `(?:[trblsexy]{1,2}-)?(?:(?:${THEME_COLORS}|${NOT_A_COLOR})(?![\\w-])|[\\d[])`;
+
 const nativeClassPatterns = [
   {
-    source:
-      "(?:^|[\\s:!])(?:bg|text|border(?:-[trblsexy]{1,2})?|from|via|to|fill|stroke)-(?:on-(?:surface|primary|background)|muted-body|inactive|gray-background|divider|success|warning|error|info)(?![\\w-])",
+    // The second lookahead lets CSS for a WebView through, such as `text-decoration: none`.
+    source: `(?:^|[\\s:!])(?:bg|text|border|from|via|to|fill|stroke)-(?!${KNOWN})(?![\\w-]+\\s*:)[a-zA-Z]`,
     message:
       "This colour name is not in theme.css. Use the platform's token: status-active for success, status-stale for a warning, destructive for an error, status-published for information.",
   },

@@ -161,10 +161,10 @@ export function DeleteAccountBlockers({
         </div>
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-destructive font-medium">{t("dangerZone.delete.blockers.title")}</p>
+            <p className="text-foreground font-medium">{t("dangerZone.delete.blockers.title")}</p>
             <Badge
               variant="outline"
-              className="border-destructive/25 bg-background/80 text-destructive px-2 py-0.5 text-[11px] font-medium"
+              className="border-destructive/25 bg-background/80 text-foreground px-2 py-0.5 text-[11px] font-medium"
             >
               {selectedTransferCount}/{blockers.length}
             </Badge>

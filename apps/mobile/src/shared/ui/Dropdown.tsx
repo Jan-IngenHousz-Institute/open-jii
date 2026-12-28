@@ -106,7 +106,11 @@ export function Dropdown({
                           {item.label}
                         </Text>
                         {item.description && (
-                          <Text className="text-muted-foreground mt-1 text-sm">
+                          <Text
+                            className={`mt-1 text-sm ${
+                              isSelected ? "text-foreground" : "text-muted-foreground"
+                            }`}
+                          >
                             {item.description}
                           </Text>
                         )}

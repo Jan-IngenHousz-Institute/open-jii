@@ -47,18 +47,18 @@ export class ErrorBoundary extends React.Component<Props, State> {
             componentDidCatch regardless. */}
         {__DEV__ ? (
           <ScrollView className="bg-muted mb-4 max-h-96 rounded-lg p-3">
-            <Text className="text-onSurface text-xs" selectable>
+            <Text className="text-foreground text-xs" selectable>
               {error.stack}
             </Text>
             {info?.componentStack ? (
-              <Text className="text-onSurface mt-3 text-xs" selectable>
+              <Text className="text-foreground mt-3 text-xs" selectable>
                 {info.componentStack}
               </Text>
             ) : null}
           </ScrollView>
         ) : null}
         <Pressable className="bg-primary rounded-lg px-6 py-3" onPress={this.reset}>
-          <Text className="text-onPrimary text-center font-semibold">Try again</Text>
+          <Text className="text-primary-foreground text-center font-semibold">Try again</Text>
         </Pressable>
       </View>
     );

@@ -242,8 +242,8 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
 
         {validationErrors.length > 0 && (
           <div className="border-destructive/40 bg-destructive/10 rounded-lg border p-3">
-            <h4 className="text-destructive mb-1 text-sm font-medium">{validationTitle}</h4>
-            <ul className="text-destructive space-y-1 text-sm">
+            <h4 className="text-foreground mb-1 text-sm font-medium">{validationTitle}</h4>
+            <ul className="text-foreground space-y-1 text-sm">
               {validationErrors.map((error, index) => (
                 <li key={index}>• {error}</li>
               ))}
@@ -253,10 +253,10 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
 
         {uploadError && uploadError.message.length > 0 && (
           <div className="border-destructive/40 bg-destructive/10 rounded-lg border p-3">
-            <h4 className="text-destructive mb-1 text-sm font-medium">{uploadError.title}</h4>
-            <p className="text-destructive text-sm">{uploadError.message}</p>
+            <h4 className="text-foreground mb-1 text-sm font-medium">{uploadError.title}</h4>
+            <p className="text-foreground text-sm">{uploadError.message}</p>
             {uploadError.retryMessage && (
-              <p className="text-destructive/90 mt-2 text-sm">{uploadError.retryMessage}</p>
+              <p className="text-foreground mt-2 text-sm">{uploadError.retryMessage}</p>
             )}
           </div>
         )}

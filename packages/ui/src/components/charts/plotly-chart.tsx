@@ -691,7 +691,7 @@ export const PlotlyChart = React.forwardRef<HTMLDivElement, PlotlyChartProps>(
         <div
           ref={setContainer}
           className={cn(
-            "border-destructive/50 bg-destructive/10 text-destructive flex h-full items-center justify-center rounded-lg border",
+            "border-destructive/50 bg-destructive/10 text-foreground flex h-full items-center justify-center rounded-lg border",
             className,
           )}
         >
