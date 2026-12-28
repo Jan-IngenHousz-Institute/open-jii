@@ -4697,6 +4697,143 @@ resource "grafana_rule_group" "external_agents" {
   }
 }
 
+resource "grafana_rule_group" "assistant" {
+  provider         = grafana.amg
+  name             = "Ask openJII"
+  folder_uid       = grafana_folder.folder.uid
+  interval_seconds = 300
+
+  # Catalog entry 154. Metric filters count the backend's "Answer ended" lines, all of them and the
+  # failed ones. Below ten answers, a few failures would page someone over what one researcher saw.
+  rule {
+    name      = "Ask openJII Answers Failing"
+    condition = "E"
+
+    data {
+      ref_id         = "A"
+      query_type     = ""
+      datasource_uid = grafana_data_source.cloudwatch_source.uid
+
+      model = jsonencode({
+        refId      = "A"
+        region     = var.aws_region
+        namespace  = "OpenJII/Backend"
+        metricName = "AssistantAnswersFailed"
+        statistic  = "Sum"
+        period     = "300"
+        dimensions = {}
+      })
+
+      relative_time_range {
+        from = 900
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "C"
+      query_type     = ""
+      datasource_uid = grafana_data_source.cloudwatch_source.uid
+
+      model = jsonencode({
+        refId      = "C"
+        region     = var.aws_region
+        namespace  = "OpenJII/Backend"
+        metricName = "AssistantAnswers"
+        statistic  = "Sum"
+        period     = "300"
+        dimensions = {}
+      })
+
+      relative_time_range {
+        from = 900
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "F"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "A"
+        type       = "reduce"
+        reducer    = "sum"
+        refId      = "F"
+        settings = {
+          mode             = "replaceNN"
+          replaceWithValue = 0
+        }
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    data {
+      ref_id         = "D"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "C"
+        type       = "reduce"
+        reducer    = "sum"
+        refId      = "D"
+        settings = {
+          mode             = "replaceNN"
+          replaceWithValue = 0
+        }
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    # More than a fifth failed, compared without dividing so a quiet quarter cannot divide by zero.
+    data {
+      ref_id         = "E"
+      query_type     = ""
+      datasource_uid = "__expr__"
+
+      model = jsonencode({
+        expression = "5 * $F > $D && $D >= 10"
+        type       = "math"
+        refId      = "E"
+      })
+
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+    }
+
+    # No pending period: the 15 minutes are the smoothing, and a breach can age out of them before a
+    # pending period ends. No answers is no data, which is OK.
+    no_data_state  = "OK"
+    exec_err_state = "OK"
+    for            = "0m"
+
+    annotations = {
+      description      = "More than a fifth of the answers Ask openJII gave in the last 15 minutes failed, out of at least ten."
+      summary          = "Ask openJII's answers are failing"
+      runbook_url      = "${var.runbook_base_url}/docs/runbooks/assistant-answers-failing.md"
+      __dashboardUid__ = local.heartbeat_daily_uid
+      __panelId__      = local.heartbeat_panel_ids["assistant-answers-failing"]
+    }
+    labels = {
+      severity  = "warning"
+      service   = "backend"
+      metric_id = "assistant-answers-failing"
+    }
+  }
+}
+
 resource "grafana_rule_group" "status_slack_health" {
   count = var.status_slack_function_name != "" ? 1 : 0
 

@@ -22,8 +22,27 @@ ORDER BY usage_date
 ```
 
 Run it on the Investigations warehouse. `databricks_cost_components` in
-`infrastructure/env/<env>/main.tf` lists the id each component bills under, which the heartbeat job
+`infrastructure/env/<env>/locals.tf` lists the id each component bills under, which the heartbeat job
 receives as `COST_COMPONENTS`.
+
+`assistant` and `assistant_search` are the models Ask openJII calls, one for answers and one for
+searching the library. They bill by model in `usage_metadata.ai_gateway.endpoint_name`, so anyone else
+who calls the same model in this workspace counts too. `identity_metadata.run_by` names the caller,
+which tells our backend's service principal apart:
+
+```sql
+SELECT usage_date, usage_metadata.ai_gateway.endpoint_name, identity_metadata.run_by,
+       round(sum(usage_quantity), 1) AS dbus
+FROM system.billing.usage
+WHERE usage_date >= date_sub(current_date(), 15)
+  AND workspace_id = '<workspace id>'
+  AND usage_metadata.ai_gateway.endpoint_name IS NOT NULL
+GROUP BY ALL
+ORDER BY usage_date
+```
+
+[How to run Ask openJII](../../apps/docs/content/developers/extending/ask-openjii.mdx) says how to see
+which researcher asked, and how to stop it.
 
 `jobs` and `other` have no single id: `jobs` is every job run, and `other` is the rest of the
 workspace. Split the workspace's spend at list price by product and job instead, with the heartbeat
@@ -45,7 +64,7 @@ ORDER BY u.usage_date, usd DESC
 ```
 
 `JOBS` rows are the `jobs` component, one per job. Every other row is `other`, except the usage of
-the named pipelines and warehouses.
+the named pipelines, warehouses and models.
 
 ## What it usually is
 
@@ -53,6 +72,8 @@ the named pipelines and warehouses.
   its cluster size or schedule.
 - **A warehouse staying up:** queries arriving often enough that it never auto-stops.
 - **A job looping or retrying:** the job run history shows it.
+- **More questions to Ask openJII, or a dearer model:** the limit starts at $10 a day while the
+  assistant is new, so its first busy day can fire this without anything being wrong.
 
 ## Closing
 

@@ -1,0 +1,271 @@
+---
+title: "Running Ask openJII"
+description: "Stopping answers, changing the model and the limits, reading the cost, and what each alert means."
+---
+
+{/* verified: code@a3ac30d3c 2026-12-25 */}
+
+Ask openJII is the assistant inside the platform. This page is for the person who operates it.
+
+| To do this                          | Change this                                                    | Takes effect          |
+| ----------------------------------- | -------------------------------------------------------------- | --------------------- |
+| Stop or start answers               | the release condition of the PostHog flag `assistant-answers`  | in about a minute     |
+| Change the model or the daily limit | the payload of the same flag                                   | in about a minute     |
+| Choose who sees the assistant       | the release condition of the PostHog flag `research-assistant` | in about a minute     |
+| Change the ceiling at the gateway   | the rate limits of the model service in Databricks             | after the command ran |
+| Block every call to a model         | the same ceiling, set to zero                                  | after the command ran |
+
+The minute counts from when PostHog has the change. Both flags live in
+`infrastructure/modules/posthog/flags.json`. They are on for every user of dev and off in production.
+To release the assistant there, add a condition for `prod` to both.
+
+## Stop answers
+
+1. In PostHog, open the flag `assistant-answers` and set every release condition to 0%.
+2. Make the same change in `flags.json` with a pull request. The next deploy undoes a change made
+   only in PostHog.
+
+Within about a minute the backend refuses new questions and tells researchers that Ask openJII is
+paused. An answer that is already being written still finishes, which takes two minutes at most.
+Threads stay readable.
+
+**The pause only stops questions.** It does not stop someone with a stolen credential. It does not stop
+the hourly copy of the docs site into the library either, which calls the search model. That copy
+starts as soon as the backend runs and does not depend on the flags. To stop those,
+[block every call](#block-every-call) at the gateway.
+
+Dev and production share one PostHog project, so 0% everywhere stops both. To stop only one, keep a
+condition for the other:
+
+```json
+"groups": [
+  {
+    "properties": [
+      { "key": "environment", "type": "person", "value": "dev", "operator": "exact" }
+    ],
+    "rollout_percentage": 100
+  }
+]
+```
+
+This answers on dev and nowhere else. To start again, set the condition back to 100%.
+
+If the backend cannot reach PostHog for more than a minute, both flags count as off. Researchers then
+lose the whole assistant, threads included, until PostHog answers again.
+
+## Change the daily limit or the model
+
+The payload of `assistant-answers` is a JSON text. Dev and production read the same one:
+
+```json
+{ "model": "gpt-6-1-terra", "effort": "medium", "dailyQuestions": 40 }
+```
+
+- `model` is one of the models in `apps/backend/src/assistant/core/assistant-models.ts`. Follow the
+  order below to change it.
+- `effort` is `low`, `medium` or `high`. More effort is slower and costs more.
+- `dailyQuestions` is 1 to 1000 per researcher. The count starts again at midnight UTC. A lower limit
+  also applies to questions already asked that day.
+
+A missing or invalid value falls back to the one shown here, and the backend logs
+`ASSISTANT_SETTING_INVALID`.
+
+**To change the model**, keep this order. A model without a ceiling of its own can spend without a
+limit, and `gpt-6-3-astra` costs eight times as much as `gpt-6-1-terra`.
+
+1. Add the model to `assistant_models` in `infrastructure/env/dev/locals.tf` and
+   `infrastructure/env/prod/locals.tf`, under a new name such as `assistant_astra`. Give that name a
+   label under `databricksComponents` in `docs/monitoring/cost-services.json`, and rebuild the cost
+   publisher's bundle. CI runs the test for this only when `apps/data` changes, so run
+   `pnpm --filter data exec uv run pytest tests/lib/test_heartbeat_costs.py` yourself. Then deploy both
+   environments. The backend may now call the model, and its cost shows apart.
+2. [Set its ceiling](#set-the-ceiling) for the service principals of both environments.
+3. Change the payload.
+
+## The ceiling at the gateway
+
+The daily limit stops a researcher. The ceiling stops everything else, such as a fault in our code
+that keeps asking, or a stolen credential. The gateway refuses calls above it with status 429, and
+those answers fail.
+
+| Model service                    | Requests per minute | Tokens per minute |
+| -------------------------------- | ------------------: | ----------------: |
+| `system.ai.gpt-6-1-terra`        |                 100 |           600,000 |
+| `system.ai.qwen3-embedding-0-6b` |                 240 |           600,000 |
+
+How the first row is calculated, for a group of 50 researchers. That number is an assumption, so put
+in the real one before you set the limit:
+
+```text
+questions per minute = researchers × questions a day ÷ 480 minutes × 3 for the busiest time
+                     = 50 × 40 ÷ 480 × 3 = 12.5
+requests per minute  = 12.5 × 5.3 + 12 for one of the longest answers       = about 78, rounded up to 100
+tokens per minute    = 12.5 × 32,800 + 182,000 for one of the largest answers
+                     = about 592,000, rounded up to 600,000
+```
+
+The requests and tokens come from 34 live questions in the sandbox on 24 December 2026, with synthetic
+data. They were chosen to cover many cases, so they are not a sample of real use.
+
+- **Cached tokens are counted in full.** They were 85% of all tokens. Databricks does not say whether
+  this ceiling counts them, but its own limits for these models do.
+- **Long threads need more.** Only one of the 34 questions had an earlier one in its thread. Each request
+  sends up to 40,000 characters of earlier conversation again, about 10,000 tokens. If every thread
+  were that long, 600,000 tokens would cover about seven answers a minute. If answers fail with status
+  429 in normal use, raise the ceiling.
+- **Databricks has limits of its own**, shared by everyone in the workspace. For `gpt-6-1-terra` the
+  default is 1,000,000 input and 100,000 output tokens a minute. A higher ceiling here does not lift
+  them.
+
+The second row leaves room for the library. Searches need about seven requests a minute, but the first
+copy of the docs site took 96 requests and 107,000 tokens, and papers come on top.
+
+**What the ceiling lets through.** This is what one service principal could spend on `gpt-6-1-terra`
+if it used all of the first row for a whole day:
+
+| Tokens                                                                    | US dollars a day |
+| ------------------------------------------------------------------------- | ---------------: |
+| The mix the 34 questions used                                             |        about 230 |
+| None cached, and as much output as Databricks allows a workspace normally |      about 1,600 |
+| Only output, which needs a higher limit from Databricks                   |      about 4,750 |
+
+Dev and production each have a ceiling, so both together can reach double. `gpt-6-3-astra` at the same
+numbers costs eight times as much. For comparison, 50 researchers who each ask 40 questions cost about
+$17 a day. So the ceiling limits the damage, but someone still has to see the spend alert and stop it.
+
+### Set the ceiling
+
+OpenTofu does not manage this, because the model services belong to Databricks. **Dev and production
+share them**, and each service has one list of limits for everyone. The script changes only the entry
+of the service principal you name and sends every other entry back as it was. You need the Databricks
+CLI, `jq`, and to be a metastore admin or have `MANAGE` on `system.ai`.
+
+```bash
+sh infrastructure/scripts/model-ceiling.sh system.ai.gpt-6-1-terra <application ID> <CLI profile> \
+  --set 100 600000
+```
+
+Set the ceiling of the search model before a backend with the library first runs in an environment,
+because the hourly copy starts by itself. Set the one for answers before answers are turned on.
+
+The application ID is that of the backend's service principal in one environment. The two numbers are
+requests and tokens per minute. The script shows the present and the new limit and sends nothing. Run
+it again with `--apply` to send it. Then do the same for the other service principal, and for the
+second model.
+
+- **It never lets more through by itself.** It stops if the new limit is higher than the present one, if
+  it removes one, or if the present one has no number. It also stops if this service principal has no
+  limit yet but there is one for a group or a default, because a limit of its own takes priority over
+  those. Find out why the present limit is there, then add `--raise` if you still want the change.
+- **Every run saves the service as it was** to a new file in `~/.local/state/openjii/model-ceiling`, or
+  under `$XDG_STATE_HOME` if you set that. Only you can read it. The script prints the full path. To go
+  back, use `--restore <that path>` in place of `--set …`. That puts back only this service principal's
+  entry and keeps what others changed since. Going back to a higher limit or to none also needs
+  `--raise`.
+- **If someone changes the service at the same moment**, the update fails. Run the script again.
+
+### Block every call
+
+This is the emergency stop. With a limit of zero, the gateway refuses every call this service
+principal makes to the model:
+
+```bash
+sh infrastructure/scripts/model-ceiling.sh system.ai.gpt-6-1-terra <application ID> <CLI profile> \
+  --set 0 0 --apply
+```
+
+If it says the block was sent but not confirmed, check that a call is refused. Run it for each model
+the backend uses, the search model included, and for each environment you want to stop. Calls that are
+already running finish. If a credential was stolen, this only protects the models you block, so replace
+the secret as well.
+
+## Read the cost
+
+- **Per model and day:** the Cost dashboard in Grafana shows **Ask openJII answers** and **Ask openJII
+  search** among the Databricks charges, at list price, for the day before. The spend alert reads the
+  same numbers. They are everything the workspace spent on that model, whoever called it, and are not
+  split by request tag.
+- **Per researcher:** the table `assistant_usage_days` in Postgres has one row per researcher and UTC
+  day with the questions, the tokens and `cost_micro_usd`, in millionths of a US dollar. It covers
+  answers, not searches, and it is our own estimate from the prices in `assistant-models.ts`.
+- **Per question:** every call carries the tags `turn_id`, `user_id` and `organization_id`. They are in
+  `request_tags` in `system.ai_gateway.usage`, which account admins can read.
+
+A question costs about 0.9 US cents on average. The 34 live questions cost between 0.07 and 4 cents each.
+
+This query on the Investigations warehouse shows who called each model. `run_by` names the caller, and
+the backend shows up as its service principal:
+
+```sql
+SELECT usage_date, usage_metadata.ai_gateway.endpoint_name, identity_metadata.run_by,
+       sum(usage_quantity) AS dbus
+FROM system.billing.usage
+WHERE usage_date >= date_sub(current_date(), 3) AND workspace_id = '<workspace id>'
+  AND usage_metadata.ai_gateway.endpoint_name IS NOT NULL
+GROUP BY ALL
+ORDER BY usage_date
+```
+
+Run it a day after answers first run in an environment. If `endpoint_name` differs from the names in
+`assistant_models`, the spend counts as **Other Databricks**, and `databricks_cost_components` in
+`infrastructure/env/<env>/locals.tf` needs the name shown here.
+
+## What each alert means
+
+| Alert                           | It means                                                                                                                    | Runbook                                                                                                                                |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Ask openJII Answers Failing     | More than a fifth of the answers in 15 minutes failed, out of at least ten. Stopped answers and lost sign-ins do not count. | [assistant-answers-failing](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/main/docs/runbooks/assistant-answers-failing.md) |
+| Databricks Spend Past Its Limit | For `assistant` or `assistant_search`, that model cost more than twice a usual day yesterday, and at least $10 more.        | [databricks-spend-limit](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/main/docs/runbooks/databricks-spend-limit.md)       |
+| Backend Service Unhealthy       | A backend task has not answered for a few minutes. The answers it was writing are lost.                                     | [api-hosts-unhealthy](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/main/docs/runbooks/api-hosts-unhealthy.md)             |
+
+The spend alert looks at the day before, so it comes the next morning. To see a rise on the same day,
+read `assistant_usage_days`.
+
+When a task crashes, its open answers count as failed once a browser that shows the thread, or one
+that opens it later, notices. The failure alert can therefore come late or not at all. **Backend
+Service Unhealthy** is the closest alarm for a crash, but a task that is replaced within a few
+minutes may not set it off.
+
+## After a change to the backend's settings
+
+OpenTofu writes the backend's environment variables, such as `DOCS_LIBRARY_URL`, into a new task
+definition, but running tasks keep the old one until the next backend deploy. A change to
+`infrastructure/` alone does not start one. So deploy the backend yourself, with the steps for a
+restart in [rotate-a-secret](https://github.com/Jan-IngenHousz-Institute/open-jii/blob/main/docs/runbooks/procedures/rotate-a-secret.md).
+Then check what the service runs:
+
+```bash
+aws ecs describe-task-definition --profile <profile> --task-definition "$(aws ecs describe-services \
+  --profile <profile> --cluster backend-cluster-dev --services backend-dev \
+  --query 'services[0].taskDefinition' --output text)" \
+  --query 'taskDefinition.[revision, containerDefinitions[0].environment[?name==`DOCS_LIBRARY_URL`].value]'
+```
+
+Dev must show the address of dev's docs site. If the list is empty, the backend reads production's
+docs.
+
+## How many answers fit
+
+A backend task has half a vCPU and 1 GB of memory, and one to three tasks run. While an answer is
+being written, it holds:
+
+- up to 40,000 characters of earlier conversation and the text so far, well under 1 MB
+- one connection to the gateway, for up to two minutes
+- one connection to each browser tab that watches it
+- a database write about seven times a second, through the ten connections all requests share
+
+CPU runs out first. On a laptop, with a made-up model and no searches, 25 answers at once used 0.18 of
+a core, 50 used 0.26 and 100 used 0.37, and memory rose by less than 100 MB. A Fargate vCPU is slower,
+so expect about 25 at once per task before the service adds one, and about 75 for the three. That is
+an estimate, not a measurement on AWS. Half of the live answers took at
+most 5.8 seconds, and the slowest took 26. At that speed, the 12.5 questions a minute above are one to
+six at once, so the tasks stay as they are.
+
+## Who may call the models
+
+OpenTofu gives the backend's service principal `USE SCHEMA` on `system.ai` and `EXECUTE` on the two
+models above. This is not a restriction. Databricks lets the group `account users`, which holds every
+person and service principal in the account, call every model in `system.ai` by default. Removing that
+default would limit the backend to its two models, and would take the models away from everyone else in
+the account until they get a grant of their own. Only a metastore admin or someone with `MANAGE` on
+`system.ai` can do it.

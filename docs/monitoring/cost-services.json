@@ -49,6 +49,8 @@
     "metrics": "Metrics pipeline",
     "warehouse": "Backend warehouse",
     "investigations": "Investigations warehouse",
+    "assistant": "Ask openJII answers",
+    "assistant_search": "Ask openJII search",
     "jobs": "Jobs",
     "other": "Other Databricks"
   }

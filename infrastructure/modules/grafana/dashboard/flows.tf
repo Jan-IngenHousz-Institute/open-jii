@@ -980,6 +980,7 @@ locals {
       local.flow_question_sections.platform.saturation,
       local.flow_question_sections.platform.email,
       local.flow_agent_panels,
+      local.flow_assistant_panels,
       local.flow_templates.platform.logs,
     ]
     "data-pipeline" = [
