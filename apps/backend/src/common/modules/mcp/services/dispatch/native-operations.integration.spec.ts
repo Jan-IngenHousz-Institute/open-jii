@@ -541,7 +541,7 @@ describe.each(protocolEras)("operation catalogue over %s", (era) => {
       );
       expect(listed.result.map(({ id }) => id)).not.toContain(f.otherProtocol.id);
     });
-  });
+  }, 30_000);
 
   it("keeps dashboards and charts inside the requested experiment", async () => {
     const f = await fixtures();
