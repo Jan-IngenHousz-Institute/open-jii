@@ -38,22 +38,24 @@ function restoreCommas(text: string, value: string, previous: NumberEdit) {
   const { typed } = previous;
   const answer = toAnswer(typed);
   // Android can send the next key before it displays the formatted answer.
-  const appending = text.slice(0, -1) === previous.nativeText;
-  if (value !== answer && !(appending && value === previous.renderedValue)) return text;
+  const nativeEdit =
+    text.slice(0, -1) === previous.nativeText || text === previous.nativeText.slice(0, -1);
+  if (value !== answer && !(nativeEdit && value === previous.renderedValue)) return text;
 
-  const shown = appending ? previous.nativeText : answer;
+  const shown = nativeEdit ? previous.nativeText : answer;
 
   if (text.startsWith(shown)) {
     const added = text.slice(shown.length);
     // A second sign after 1,5 is a slip. It must not turn the answer into 15.
-    if (/^[.,]/.test(added) && !GROUPED_THOUSANDS.test(typed)) return text;
+    if (/^[.,]/.test(added) && !GROUPED_THOUSANDS.test(typed)) return answer + added;
     // One key, or a decimal part pasted behind 1,234: the visible 1.234.5 would be no number.
     if (added.length === 1 || added.startsWith(".")) return typed + added;
   }
 
   if (text === shown.slice(0, -1)) {
     const shortened = typed.slice(0, -1);
-    if (toAnswer(shortened) === text) return shortened;
+    // Before a render the user deletes from the native text, which still has its commas.
+    if (value !== answer || toAnswer(shortened) === text) return shortened;
   }
 
   // More than one key changed, as in a paste over the whole answer.

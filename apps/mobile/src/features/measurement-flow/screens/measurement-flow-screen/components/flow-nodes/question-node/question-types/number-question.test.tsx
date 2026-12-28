@@ -133,6 +133,9 @@ describe("NumberQuestion", () => {
     ["1,234.5", "1234.5"],
     ["1,234,567", "1234567"],
     ["1,234,567,890", "1234567890"],
+    ["1,,5", "1.5"],
+    ["1,2345<,567", "1234567"],
+    ["1,234,56<67,890", "1234567890"],
     ["-0,25", "-0.25"],
   ])("keeps the value of %j when the next key arrives before a render", (keys, saved) => {
     let answer = "";
@@ -147,7 +150,7 @@ describe("NumberQuestion", () => {
       rerender(question(""));
       let text = "";
       for (let i = 0; i < keys.length; i++) {
-        text += keys[i];
+        text = keys[i] === "<" ? text.slice(0, -1) : text + keys[i];
         fireEvent.changeText(screen.getByPlaceholderText("Width"), text);
         if (i !== delay) {
           text = answer;
