@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { readColumnsOf } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
-import {
-  dataSourcesByRole,
-  firstDataSourceByRole,
-  makeDataSource,
-  readColumnsOf,
-} from "./data-sources";
+import { dataSourcesByRole, firstDataSourceByRole, makeDataSource } from "./data-sources";
 
 function ds(
   role: ExperimentDataSourceConfig["role"],

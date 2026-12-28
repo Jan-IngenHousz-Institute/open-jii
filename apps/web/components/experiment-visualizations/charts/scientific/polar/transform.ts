@@ -1,10 +1,10 @@
+import { rowKeyForSource } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { isCategoricalColumnType } from "@repo/api/transforms/column-type-utils";
 import type { PolarSeriesData } from "@repo/ui/components/charts/polar";
 
 import type { ChartFormConfig } from "../../chart-config";
 import { getCategoryColor, getDefaultSeriesColor } from "../../colors/palettes";
-import { rowKeyForSource } from "../../data/aggregation";
 import { coerceCell, toBucketKey } from "../../data/cell-coercion";
 import { dataSourcesByRole } from "../../data/data-sources";
 

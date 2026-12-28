@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { aliasForCorrelationPair } from "@repo/api/domains/experiment/visualizations/correlation-pairs";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
-import { aliasForCorrelationPair } from "../../data/correlation-alias";
 import { transformCorrelationMatrixData } from "./transform";
 
 function ds(

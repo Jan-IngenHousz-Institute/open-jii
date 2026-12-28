@@ -1,8 +1,8 @@
-import type { ExperimentAggregationItem } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import type { ExperimentAggregationItem } from "../data/experiment-data.schema.ts";
 
 /**
  * Stable, order-independent alias for a correlation pair's SQL projection.
- * Both the data-panel and renderer compute this so they agree on the row key.
+ * The read, the data panel and the renderer all compute it, so they agree on the row key.
  */
 export function aliasForCorrelationPair(a: string, b: string): string {
   const [first, second] = a < b ? [a, b] : [b, a];

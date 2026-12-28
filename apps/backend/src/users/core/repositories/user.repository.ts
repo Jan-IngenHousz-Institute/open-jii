@@ -24,6 +24,7 @@ import {
   apiKeys,
   assistantPreferences,
   assistantThreads,
+  assistantUsageDays,
   passkeys,
   sessions,
   oauthConsents,
@@ -700,6 +701,7 @@ export class UserRepository {
     // Nor do these. A thread takes its turns and feedback with it.
     await tx.delete(assistantThreads).where(eq(assistantThreads.userId, id));
     await tx.delete(assistantPreferences).where(eq(assistantPreferences.userId, id));
+    await tx.delete(assistantUsageDays).where(eq(assistantUsageDays.userId, id));
     // Their params can name the account's addresses; the deliveries cascade with them.
     await tx.delete(notifications).where(eq(notifications.recipientId, id));
 

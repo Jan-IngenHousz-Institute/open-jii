@@ -1,7 +1,6 @@
 import { Inject, Injectable, InternalServerErrorException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Tool } from "@nestjs/mcp";
-import type { McpContext } from "@nestjs/mcp";
 import type { z } from "zod";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
@@ -11,6 +10,7 @@ import { zSearchToolInput, zSearchToolOutput } from "@repo/api/domains/search/se
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { McpCaller, throwMcpFailure } from "../../authorization/mcp-caller";
+import type { BasicToolContext } from "../../common/modules/mcp/services/auth/mcp-tokens";
 import { GlobalSearchUseCase } from "../application/use-cases/global-search/global-search";
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
@@ -31,7 +31,7 @@ export class SearchTools {
     inputSchema: zSearchToolInput,
     outputSchema: zSearchToolOutput,
   })
-  async search(input: z.infer<typeof zSearchToolInput>, context: McpContext) {
+  async search(input: z.infer<typeof zSearchToolInput>, context: BasicToolContext) {
     const user = await this.caller.resolve(context);
     const includeCalibrations = await this.analytics.isFeatureFlagEnabled(
       FEATURE_FLAGS.CALIBRATION,

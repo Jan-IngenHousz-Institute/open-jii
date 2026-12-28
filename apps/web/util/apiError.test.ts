@@ -134,6 +134,26 @@ describe("describeApiError", () => {
     expect(describeApiError(error, translate())).toEqual({ kind: "message", text: "Wrong unit" });
   });
 
+  it.each([
+    {
+      title: "a guard's code that has no values as its sentence",
+      body: {
+        message: "The assistant is not available for your account",
+        code: "ASSISTANT_UNAVAILABLE",
+      },
+      shown: { kind: "reason", text: "errors.reason.ASSISTANT_UNAVAILABLE" },
+    },
+    {
+      title: "a code whose values are missing as the server's message",
+      body: { message: "Wrong unit", code: "UNIT_MISMATCH" },
+      shown: { kind: "message", text: "Wrong unit" },
+    },
+  ])("reads $title", ({ body, shown }) => {
+    const error = new ORPCError("FORBIDDEN", { data: { body, status: 403, headers: {} } });
+
+    expect(describeApiError(error, translate())).toEqual(shown);
+  });
+
   it("reads an unlisted code as the server's message", () => {
     const error = refusal("EXPERIMENT_INVALID_STATE", serials);
 
@@ -150,15 +170,17 @@ describe("describeApiError", () => {
 
 describe("reason code sentences", () => {
   const bundles = { "en-US": enCommon, "nl-NL": nlCommon, "de-DE": deCommon };
+  // A moment that a screen shows in local time. The sentence says it in words.
+  const unspoken = ["ASSISTANT_DAILY_LIMIT.resetsAt"];
 
   // nl-NL is switched off in the i18n config but its bundles are kept complete.
   it.each(Object.entries(bundles))("has a sentence for every listed code in %s", (_, bundle) => {
     for (const code of Object.keys(REASON_CODES).filter(isReasonCode)) {
       const sentence = bundle.errors.reason[code];
+      const values = Object.keys(REASON_CODES[code].shape);
+      const spoken = values.filter((value) => !unspoken.includes(`${code}.${value}`));
 
-      for (const field of Object.keys(REASON_CODES[code].shape)) {
-        expect(sentence).toContain(`{{${field}}}`);
-      }
+      expect(new Set(sentence.match(/(?<={{)\w+(?=}})/g))).toEqual(new Set(spoken));
     }
   });
 });

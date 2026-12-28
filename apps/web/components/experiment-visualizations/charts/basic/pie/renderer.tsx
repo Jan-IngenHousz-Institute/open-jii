@@ -3,11 +3,11 @@
 import { PieChart } from "@/components/charts/pie-chart";
 import { useMemo } from "react";
 
+import { aggregationOutputName } from "@repo/api/domains/experiment/data/aggregation-output";
 import { useTranslation } from "@repo/i18n";
 
 import { narrowChartConfig } from "../../chart-config";
 import { ChartConfigError, ChartFrame } from "../../chart-frame";
-import { rowKeyForFunction } from "../../data/aggregation";
 import { useChartData } from "../../hooks/use-chart-data";
 import type { ChartRendererProps } from "../../types";
 import { transformPieData } from "./transform";
@@ -56,7 +56,7 @@ export function PieRenderer({
   const labelsColumn = dataSources.find((ds) => ds.role === "labels")?.columnName;
   const valuesColumn = dataSources.find((ds) => ds.role === "values")?.columnName;
   const aggregateFn = aggregation?.functions?.[0];
-  const valueRowKey = aggregateFn ? rowKeyForFunction(aggregateFn) : valuesColumn;
+  const valueRowKey = aggregateFn ? aggregationOutputName(aggregateFn) : valuesColumn;
   const canDraw = Boolean(labelsColumn) && Boolean(valueRowKey);
 
   return (

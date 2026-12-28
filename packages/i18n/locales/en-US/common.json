@@ -1156,7 +1156,13 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}."
+      "UNIT_MISMATCH": "The unit on the port reports serial {{reportedSerial}}, but this device is registered as {{deviceSerial}}.",
+      "ASSISTANT_UNAVAILABLE": "Ask openJII is not available for your account.",
+      "ASSISTANT_PAUSED": "Ask openJII is not answering new questions right now. Your threads are still here.",
+      "ASSISTANT_DAILY_LIMIT": "You have asked all {{limit}} questions for today. You can ask again after midnight UTC.",
+      "ASSISTANT_ANSWER_RUNNING": "Another answer is still running in this thread. Wait for it or stop it first.",
+      "ASSISTANT_QUESTION_TOO_LONG": "This question is too long. The limit is {{maxLength}} characters.",
+      "ASSISTANT_PAGE_UNAVAILABLE": "This page is not available to you."
     },
     "pageNotFound": "Page not found",
     "pageNotFoundDescription": "This page doesn't seem to exist. <0>Click here</0> to go back to the homepage.",

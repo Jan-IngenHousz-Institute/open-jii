@@ -1,9 +1,10 @@
-import { aggregateKind } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { aggregateKind } from "./experiment-data.schema.ts";
+import type { ExperimentAggregationItem, ExperimentGroupByItem } from "./experiment-data.schema.ts";
 
-import type { AggregateExpression, GroupByExpression } from "./query-builder.types";
+type GroupKey = ExperimentGroupByItem & { alias?: string };
 
-/** The name projected by either SQL dialect, usable as an aggregate sort key. */
-export function aggregationOutputName(item: AggregateExpression | GroupByExpression): string {
+/** The column a grouping key or an aggregate comes back as, usable as a sort key. */
+export function aggregationOutputName(item: ExperimentAggregationItem | GroupKey): string {
   if (!("function" in item)) {
     if (item.timeBucket) return `${item.column}_${item.timeBucket}`;
     return item.alias ?? (item.widthBucket ? `${item.column}_bucket` : item.column);

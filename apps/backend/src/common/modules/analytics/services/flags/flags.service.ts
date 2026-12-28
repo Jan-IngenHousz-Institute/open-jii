@@ -11,6 +11,11 @@ import {
 import { ErrorCodes } from "../../../../utils/error-codes";
 import { AnalyticsConfigService } from "../config/config.service";
 
+interface FlagAnswer {
+  isEnabled: boolean;
+  payload?: unknown;
+}
+
 /**
  * Service for managing feature flags via PostHog
  */
@@ -30,9 +35,9 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
   // Keyed per (flag, user, person properties); insertion order makes the oldest the
   // eviction candidate.
   private static readonly FLAG_CACHE_MAX_ENTRIES = 5_000;
-  private readonly flagCache = new Map<string, { value: boolean; expiresAt: number }>();
+  private readonly flagCache = new Map<string, { value: FlagAnswer; expiresAt: number }>();
   // A page load evaluates one flag for several requests at once; they share one round trip.
-  private readonly pendingEvaluations = new Map<string, Promise<boolean>>();
+  private readonly pendingEvaluations = new Map<string, Promise<FlagAnswer>>();
   private pausedUntil = 0;
 
   constructor(private readonly configService: AnalyticsConfigService) {}
@@ -121,6 +126,15 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
     distinctId = "anonymous",
     personProperties?: Record<string, string>,
   ): Promise<boolean> {
+    return (await this.readFeatureFlag(flagKey, distinctId, personProperties)).isEnabled;
+  }
+
+  /** As `isFeatureFlagEnabled`, with the payload an operator gave the flag. */
+  async readFeatureFlag(
+    flagKey: FeatureFlagKey,
+    distinctId: string,
+    personProperties?: Record<string, string>,
+  ): Promise<FlagAnswer> {
     const cacheKey = this.cacheKeyFor(flagKey, distinctId, personProperties);
     const cached = this.flagCache.get(cacheKey);
     if (cached !== undefined && cached.expiresAt > Date.now()) {
@@ -129,7 +143,7 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
 
     const isPaused = Date.now() < this.pausedUntil;
     if (isPaused) {
-      return FEATURE_FLAG_DEFAULTS[flagKey];
+      return { isEnabled: FEATURE_FLAG_DEFAULTS[flagKey] };
     }
 
     const pending = this.pendingEvaluations.get(cacheKey);
@@ -165,7 +179,7 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
       void this.isFeatureFlagEnabled(flagKey, distinctId, personProperties);
     }
 
-    return held.value;
+    return held.value.isEnabled;
   }
 
   private cacheKeyFor(
@@ -180,8 +194,8 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
     flagKey: FeatureFlagKey,
     distinctId: string,
     cacheKey: string,
-    personProperties?: Record<string, string>,
-  ): Promise<boolean> {
+    personProperties: Record<string, string> | undefined,
+  ): Promise<FlagAnswer> {
     try {
       const client = this.getPostHogClient();
 
@@ -190,7 +204,7 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
         this.logger.debug(
           `PostHog not initialized, using default for ${flagKey}: ${FEATURE_FLAG_DEFAULTS[flagKey]}`,
         );
-        return FEATURE_FLAG_DEFAULTS[flagKey];
+        return { isEnabled: FEATURE_FLAG_DEFAULTS[flagKey] };
       }
 
       // posthog-node reports a failed request only as an error event, the same for every request
@@ -199,13 +213,20 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
       const stopListening = client.on("error", (error) => failures.push(error));
       // Unless told otherwise, posthog-node records a $feature_flag_called event under the
       // distinct id, which creates the person before the user has consented.
-      const isEnabled = await client
-        .isFeatureEnabled(flagKey, distinctId, { personProperties, sendFeatureFlagEvents: false })
+      const answer = await client
+        .getFeatureFlagResult(flagKey, distinctId, {
+          personProperties,
+          sendFeatureFlagEvents: false,
+        })
         .finally(stopListening);
-      const result = isEnabled ?? FEATURE_FLAG_DEFAULTS[flagKey];
+      const isEnabled = answer?.enabled;
+      const result = {
+        isEnabled: isEnabled ?? FEATURE_FLAG_DEFAULTS[flagKey],
+        payload: answer?.payload,
+      };
 
       this.logger.debug(
-        `Feature flag ${flagKey} for ${distinctId}: ${result} (PostHog returned: ${isEnabled})`,
+        `Feature flag ${flagKey} for ${distinctId}: ${result.isEnabled} (PostHog returned: ${isEnabled})`,
       );
 
       const isRealEvaluation = typeof isEnabled === "boolean";
@@ -234,7 +255,7 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
       });
 
       this.pause();
-      return FEATURE_FLAG_DEFAULTS[flagKey];
+      return { isEnabled: FEATURE_FLAG_DEFAULTS[flagKey] };
     }
   }
 
@@ -242,7 +263,7 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
     this.pausedUntil = Date.now() + FlagsService.FLAG_FALLBACK_TTL_MS;
   }
 
-  private remember(cacheKey: string, value: boolean, ttlMs: number) {
+  private remember(cacheKey: string, value: FlagAnswer, ttlMs: number) {
     // A Map keeps a re-set key in its old place, which would make the newest entry the next
     // evicted.
     this.flagCache.delete(cacheKey);

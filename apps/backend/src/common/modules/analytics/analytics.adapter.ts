@@ -97,6 +97,18 @@ export class AnalyticsAdapter implements AnalyticsPort {
   }
 
   /**
+   * As `isEnvironmentFeatureFlagEnabled`, with the payload an operator gave the flag. A change
+   * applies within a minute, since the answer is never older than FlagsService keeps one.
+   */
+  readEnvironmentFeatureFlag(
+    flagKey: FeatureFlagKey,
+  ): Promise<{ isEnabled: boolean; payload?: unknown }> {
+    return this.flagsService.readFeatureFlag(flagKey, AnalyticsAdapter.ENVIRONMENT_DISTINCT_ID, {
+      environment: this.configService.environment,
+    });
+  }
+
+  /**
    * Report an error that points at a bug to error tracking
    */
   reportError(error: unknown, properties: Record<string, unknown>): void {

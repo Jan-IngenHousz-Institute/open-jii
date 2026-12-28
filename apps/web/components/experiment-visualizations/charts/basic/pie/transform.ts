@@ -1,10 +1,10 @@
+import { aggregationOutputName } from "@repo/api/domains/experiment/data/aggregation-output";
 import type { ExperimentDataAggregation } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { PieSeriesData } from "@repo/ui/components/charts/pie-chart";
 
 import type { ChartFormConfig } from "../../chart-config";
 import { getCategoryColor } from "../../colors/palettes";
-import { rowKeyForFunction } from "../../data/aggregation";
 import { toBucketKey } from "../../data/cell-coercion";
 import { dataSourcesByRole } from "../../data/data-sources";
 
@@ -22,7 +22,7 @@ export function transformPieData(
   // alias (or `${col || "count"}_${fn}` if absent). The hook only collapses
   // groupBy aliases back; function aliases stay verbatim, so recompute
   // here. Falls back to the raw column name when no aggregation is set.
-  const valueRowKey = aggregateFn ? rowKeyForFunction(aggregateFn) : valuesColumn;
+  const valueRowKey = aggregateFn ? aggregationOutputName(aggregateFn) : valuesColumn;
   if (!labelsColumn || !valueRowKey) {
     return [];
   }

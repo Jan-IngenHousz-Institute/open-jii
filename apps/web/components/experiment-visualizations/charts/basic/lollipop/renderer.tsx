@@ -3,12 +3,12 @@
 import { LollipopChart } from "@/components/charts/dot-plot";
 import { useMemo } from "react";
 
+import { rowKeyForSource } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import { useTranslation } from "@repo/i18n";
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 
 import { narrowChartConfig } from "../../chart-config";
 import { ChartConfigError, ChartFrame } from "../../chart-frame";
-import { rowKeyForSource } from "../../data/aggregation";
 import { toBucketKey } from "../../data/cell-coercion";
 import { firstDataSourceByRole } from "../../data/data-sources";
 import { useChartData } from "../../hooks/use-chart-data";
@@ -31,9 +31,6 @@ export function LollipopRenderer({
     visualization,
     experimentId,
     providedData,
-    {
-      orderBy: xColumn,
-    },
   );
 
   const chartConfig = narrowChartConfig(visualization);

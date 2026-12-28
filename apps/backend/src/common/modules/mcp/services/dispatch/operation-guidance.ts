@@ -9,6 +9,8 @@ export class OperationGuidance extends HttpException {
 }
 
 export function readRecovery(status: number) {
+  if (status === 400)
+    return "openJII cannot read this. Use only tables and columns that exist, written exactly as they are listed, and check the filters.";
   if (status === 413)
     return "The answer is too large. Narrow the request or choose a smaller page.";
   if (status === 504) return "The read timed out. Narrow the request and try again.";

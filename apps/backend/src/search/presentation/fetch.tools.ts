@@ -14,6 +14,7 @@ import type { FetchItemType } from "@repo/api/domains/search/fetch.tools.schema"
 import { TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 
 import { McpCaller, throwMcpFailure } from "../../authorization/mcp-caller";
+import type { BasicToolContext } from "../../common/modules/mcp/services/auth/mcp-tokens";
 import { FetchItemUseCase } from "../application/use-cases/fetch-item/fetch-item";
 import type { FetchItemInput } from "../application/use-cases/fetch-item/fetch-item";
 
@@ -62,7 +63,7 @@ export class FetchTools {
   })
   async fetch(
     input: z.infer<typeof zFetchToolInput>,
-    context: McpContext,
+    context: BasicToolContext,
   ): Promise<CallToolResult> {
     const answer = await this.read(context, input);
     return {
@@ -91,7 +92,10 @@ export class FetchTools {
     return this.read(context, { id, type: "workbook" });
   }
 
-  private async read(context: McpContext, input: FetchItemInput) {
+  private async read(
+    context: BasicToolContext & Partial<Pick<McpContext, "kind" | "uri">>,
+    input: FetchItemInput,
+  ) {
     try {
       const user = await this.caller.resolve(context);
       const result = await this.fetchItem.execute(user.id, input);

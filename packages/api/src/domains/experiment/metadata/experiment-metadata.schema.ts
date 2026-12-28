@@ -18,7 +18,7 @@ export const MAX_METADATA_BYTES = 1_000_000;
 // Half of a UTF-16 surrogate pair, which Postgres cannot keep in a jsonb document.
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
-function holdsUnstorableText(value: unknown): boolean {
+export function holdsUnstorableText(value: unknown): boolean {
   if (typeof value === "string") {
     return value.includes("\u0000") || LONE_SURROGATE.test(value);
   }

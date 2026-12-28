@@ -13,6 +13,12 @@ export class MockAnalyticsAdapter {
     return Promise.resolve(this.flags.get(flagKey) ?? FEATURE_FLAG_DEFAULTS[flagKey]);
   }
 
+  readEnvironmentFeatureFlag(flagKey: FeatureFlagKey): Promise<{ isEnabled: boolean }> {
+    return Promise.resolve({
+      isEnabled: this.flags.get(flagKey) ?? FEATURE_FLAG_DEFAULTS[flagKey],
+    });
+  }
+
   reportError(error: unknown, properties: Record<string, unknown>): void {
     this.reportedErrors.push({ error, properties });
   }

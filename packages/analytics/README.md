@@ -121,3 +121,19 @@ environment, not only for the reads no user makes.
 - `MULTI_LANGUAGE`: Enable multi-language support
 - `PROTOCOL_VALIDATION_AS_WARNING`: Show protocol validation as warnings instead of errors
 - `RESEARCH_ASSISTANT`: Give a researcher Ask openJII, the in-app assistant. Off by default. The backend refuses every assistant route without it
+- `ASSISTANT_ANSWERS`: Let Ask openJII answer new questions, checked per environment. Off by default, which pauses answers and keeps threads readable. Its payload sets the model, effort and daily questions, see below
+
+### Changing how Ask openJII answers
+
+`assistant-answers` in `infrastructure/modules/posthog/flags.json` holds the settings, and a merged
+pull request applies them. The backend picks a change up within a minute, for the next question.
+
+- **Resume or pause:** set `rollout_percentage` to 100 or 0. To cover one environment only, add a
+  release condition on the person property `environment`, as `store-experiment-reads` does. In an
+  emergency, pause in the PostHog UI first and follow with the pull request, since the next merge
+  undoes a change made only there.
+- **Payload:** the JSON text under `payloads.true`, for example
+  `{"model":"gpt-6-1-terra","effort":"medium","dailyQuestions":40}`. `model` is one of the models
+  in `apps/backend/src/assistant/core/assistant-models.ts`, `effort` is `low`, `medium` or `high`,
+  and `dailyQuestions` is 1 to 1000 per researcher and UTC day. A missing or invalid value falls
+  back to the one in this example and logs `ASSISTANT_SETTING_INVALID`.

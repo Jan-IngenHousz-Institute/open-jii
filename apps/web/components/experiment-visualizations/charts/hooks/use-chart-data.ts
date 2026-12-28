@@ -3,17 +3,19 @@
 import { useMemo } from "react";
 
 import type { ExperimentDataFilter } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  chartReadOf,
+  lacksRunningOrder,
+} from "@repo/api/domains/experiment/visualizations/chart-data-request";
+import type { ChartRead } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
 import { useExperimentVisualizationData } from "../../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
-import type { VisualizationDataConfig } from "../../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
 import { useReadFilters } from "../../../experiment-dashboards/dashboard-filters-context";
 import {
   SHARED_READ_PENDING,
   useDashboardSharedRead,
 } from "../../../experiment-dashboards/dashboard-shared-reads-context";
-import type { OwnRead } from "../../../experiment-dashboards/dashboard-shared-reads-context";
-import { dataSourcesByRole, readColumnsOf } from "../data/data-sources";
 import { sortRowsByColumn } from "../data/row-order";
 import { useProvidedReadTruncation } from "../provided-read-context";
 
@@ -40,45 +42,32 @@ export interface UseChartDataResult {
 }
 
 // The data hook disables itself on an empty table name.
-const NO_READ: VisualizationDataConfig = { tableName: "", columns: [] };
+const NO_READ: ChartRead = { tableName: "", columns: [] };
 
 // Pass through providedData when available, otherwise fetch (TanStack dedupes).
 export function useChartData(
   visualization: ExperimentVisualization,
   experimentId: string,
   providedData: Record<string, unknown>[] | undefined,
-  options: { orderBy?: string; enabled?: boolean } = {},
+  options: { enabled?: boolean } = {},
 ): UseChartDataResult {
   const dataConfig = visualization.dataConfig;
-  const columns = readColumnsOf(dataConfig.dataSources);
-
-  // Keep color/facet columns through aggregation so the renderer can pivot.
-  const colorColumn = dataSourcesByRole(dataConfig.dataSources, "color")[0]?.source.columnName;
-  const facetColumn = dataSourcesByRole(dataConfig.dataSources, "facet")[0]?.source.columnName;
-  const extraSplitColumns = [colorColumn, facetColumn].filter(
-    (col): col is string => typeof col === "string" && col.length > 0,
-  );
-  const extraGroupByColumns = extraSplitColumns.length > 0 ? extraSplitColumns : undefined;
-
   // AND-merge dashboard filter widgets, none outside a dashboard; ChartFrame names any left out.
   const { filters: mergedFilters } = useReadFilters(dataConfig.tableName, dataConfig.filters);
+  const read = chartReadOf({
+    chartType: visualization.chartType,
+    dataConfig: { ...dataConfig, filters: mergedFilters },
+  });
   const providedTruncation = useProvidedReadTruncation();
 
   // On a dashboard, charts on the same table with the same filters read once
   // through a shared plan; the plan's input becomes the query key they share.
-  const own: OwnRead = {
-    tableName: dataConfig.tableName,
-    join: dataConfig.join,
-    columns,
-    filters: mergedFilters,
-    aggregation: dataConfig.aggregation,
-  };
-  const sharedPlan = useDashboardSharedRead(visualization.id, own);
+  const sharedPlan = useDashboardSharedRead(visualization.id, read);
   const isPlanPending = sharedPlan === SHARED_READ_PENDING;
   const shared = isPlanPending ? undefined : sharedPlan;
 
   // Pre-flight check so an orphan cumsum config renders inline, not a global toast.
-  const aggregationError = validateAggregation(dataConfig.aggregation, options.orderBy);
+  const aggregationError = lacksRunningOrder(read) ? new Error(CUMSUM_NEEDS_X_COLUMN) : undefined;
   const canFetch =
     providedData === undefined &&
     aggregationError === undefined &&
@@ -103,25 +92,12 @@ export function useChartData(
   const sharedFailed = shared !== undefined && Boolean(sharedRead.error);
   const isSharing = shared !== undefined && !sharedFailed;
 
-  const ownRead = useExperimentVisualizationData(
-    experimentId,
-    {
-      tableName: dataConfig.tableName,
-      join: dataConfig.join,
-      columns,
-      filters: mergedFilters,
-      aggregation: dataConfig.aggregation,
-      extraGroupByColumns,
-      orderBy: options.orderBy,
-      orderDirection: options.orderBy ? "ASC" : undefined,
-    },
-    canFetch && !isSharing,
-  );
+  const ownRead = useExperimentVisualizationData(experimentId, read, canFetch && !isSharing);
 
   const active = isSharing ? sharedRead : ownRead;
 
   // The group is ordered by one x; a member with another x sorts its own copy.
-  const orderBy = options.orderBy;
+  const orderBy = read.orderBy;
   const ownOrderColumn =
     isSharing && orderBy !== undefined && orderBy !== shared.orderBy ? orderBy : undefined;
   const rows = useMemo(() => {
@@ -156,21 +132,3 @@ export function useChartData(
 // explicit orderBy. Stable identifier (not English prose) so any renderer
 // that wants to display this maps it through i18n.
 export const CUMSUM_NEEDS_X_COLUMN = "cumsum-needs-x-column" as const;
-
-// cumsum needs either a groupBy column or an explicit orderBy.
-function validateAggregation(
-  aggregation: ExperimentVisualization["dataConfig"]["aggregation"],
-  orderBy: string | undefined,
-): Error | undefined {
-  const fns = aggregation?.functions ?? [];
-  const hasCumsum = fns.some((f) => f.function === "cumsum");
-  if (!hasCumsum) {
-    return undefined;
-  }
-  const hasGroupBy = (aggregation?.groupBy?.length ?? 0) > 0;
-  const hasOrderBy = Boolean(orderBy && orderBy.length > 0);
-  if (hasGroupBy || hasOrderBy) {
-    return undefined;
-  }
-  return new Error(CUMSUM_NEEDS_X_COLUMN);
-}

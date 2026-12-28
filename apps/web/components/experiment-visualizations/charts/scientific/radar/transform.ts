@@ -1,9 +1,9 @@
+import { rowKeyForSource } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { RadarSeriesData } from "@repo/ui/components/charts/radar";
 
 import type { ChartFormConfig } from "../../chart-config";
 import { getCategoryColor } from "../../colors/palettes";
-import { rowKeyForSource } from "../../data/aggregation";
 import { coerceCell } from "../../data/cell-coercion";
 import { toBucketKey } from "../../data/cell-coercion";
 import { dataSourcesByRole } from "../../data/data-sources";

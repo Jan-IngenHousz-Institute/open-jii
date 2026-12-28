@@ -64,6 +64,39 @@ describe("listRequiredRoles", () => {
 });
 
 describe("validateDataConfig", () => {
+  const source = (
+    role: ExperimentChartDataConfig["dataSources"][number]["role"],
+    columnName: string,
+  ) => ({ tableName: "readings", role, columnName });
+
+  it.each(["heatmap", "contour", "carpet"] as const)(
+    "wants two different axes for a %s",
+    (type) => {
+      const sources = [source("x", "row"), source("y", "row"), source("z", "phi2")];
+      expect(validateDataConfig(type, baseConfig(sources))).toMatchObject({
+        ok: false,
+        issues: [{ code: "SAME_COLUMN", role: "y" }],
+      });
+    },
+  );
+
+  it("lets a line have one column on both axes", () => {
+    const sources = [source("x", "phi2"), source("y", "phi2")];
+    expect(validateDataConfig("line", baseConfig(sources))).toEqual({ ok: true });
+  });
+
+  it("refuses a summary for a chart of raw rows", () => {
+    const y = { ...source("y", "phi2"), aggregate: "avg" as const };
+    const aggregation = { groupBy: [{ column: "treatment" }] };
+    const box = { ...baseConfig([source("x", "treatment"), y]), aggregation };
+
+    expect(validateDataConfig("bar", box)).toEqual({ ok: true });
+    expect(validateDataConfig("box-plot", box)).toMatchObject({
+      ok: false,
+      issues: [{ code: "NOT_AGGREGATED", role: "y" }, { code: "NOT_AGGREGATED" }],
+    });
+  });
+
   it("passes when all required roles are configured", () => {
     const result = validateDataConfig(
       "line",
@@ -267,6 +300,17 @@ describe("validateDataConfig — branch-new chart types", () => {
     expect(result.issues).toContainEqual(
       expect.objectContaining({ code: "BAD_CARDINALITY", role: "y" }),
     );
+  });
+
+  it("counts different columns for a role that needs several", () => {
+    const radar = (...columns: string[]) =>
+      validateDataConfig(
+        "radar",
+        baseConfig(columns.map((columnName) => ({ tableName: "t", columnName, role: "y" }))),
+      );
+
+    expect(radar("a", "b", "c")).toEqual({ ok: true });
+    expect(radar("a", "b", "b")).toMatchObject({ issues: [{ code: "TOO_FEW_COLUMNS" }] });
   });
 
   it("pie tolerates `values` being omitted (count-by-label)", () => {

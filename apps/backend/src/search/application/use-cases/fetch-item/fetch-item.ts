@@ -35,7 +35,12 @@ export interface FetchItemInput {
 interface Item {
   title: string;
   path: string;
-  content: Record<string, unknown>;
+  content: Record<string, unknown> & { description: string | null };
+}
+
+export interface OpenedItem extends Item {
+  id: string;
+  type: FetchItemType;
 }
 
 const owner = (item: { organizationId: string | null; organizationName?: string | null }) => ({
@@ -57,10 +62,11 @@ export class FetchItemUseCase {
     private readonly config: ConfigService,
   ) {}
 
-  async execute(
+  /** An item as the researcher may read it, whole. */
+  async open(
     userId: string,
-    { id, type, offset = 0, revision: expected }: FetchItemInput,
-  ): Promise<Result<FetchToolOutput>> {
+    { id, type }: Pick<FetchItemInput, "id" | "type">,
+  ): Promise<Result<OpenedItem>> {
     const parsed = z.guid().safeParse(id);
     if (!parsed.success) return failure(AppError.badRequest("Invalid id"));
     const itemId = parsed.data;
@@ -68,7 +74,15 @@ export class FetchItemUseCase {
     if (kind.isFailure()) return kind;
     await this.access.decide(userId, { resource: kind.value, action: "read" }, itemId);
 
-    const result = await this.load(kind.value, itemId, userId);
+    const item = await this.load(kind.value, itemId, userId);
+    return item.isFailure() ? item : success({ ...item.value, id: itemId, type: kind.value });
+  }
+
+  async execute(
+    userId: string,
+    { id, type, offset = 0, revision: expected }: FetchItemInput,
+  ): Promise<Result<FetchToolOutput>> {
+    const result = await this.open(userId, { id, type });
     if (result.isFailure()) return result;
     const item = result.value;
     const document = JSON.stringify(item.content);
@@ -110,11 +124,11 @@ export class FetchItemUseCase {
 
     return success(
       zFetchToolOutput.parse({
-        type: kind.value,
-        id: itemId,
+        type: item.type,
+        id: item.id,
         title: item.title,
         url: new URL(item.path, this.config.getOrThrow<string>("email.baseUrl")).href,
-        uri: fetchItemUri(kind.value, itemId),
+        uri: fetchItemUri(item.type, item.id),
         content: document.slice(offset, end),
         offset,
         length: document.length,

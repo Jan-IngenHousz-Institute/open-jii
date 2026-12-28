@@ -179,23 +179,7 @@ describe("useChartData", () => {
     expect(readOf(spy.calls[0]).columns).toBe("time");
   });
 
-  it("forwards orderBy and asks the API to sort ascending when provided", async () => {
-    const spy = server.mount(contract.experiments.queryExperimentData, {
-      body: [
-        createExperimentDataTable({
-          data: { columns: [], rows: [], totalRows: 0, truncated: false },
-        }),
-      ],
-    });
-
-    renderHook(() => useChartData(buildViz(), "exp-1", undefined, { orderBy: "time" }));
-
-    await waitFor(() => expect(spy.called).toBe(true));
-    expect(readOf(spy.calls[0]).orderBy).toBe("time");
-    expect(readOf(spy.calls[0]).orderDirection).toBe("ASC");
-  });
-
-  it("omits orderDirection when orderBy is not set", async () => {
+  it("asks for the rows of a line in the order of its x column", async () => {
     const spy = server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({
@@ -205,6 +189,23 @@ describe("useChartData", () => {
     });
 
     renderHook(() => useChartData(buildViz(), "exp-1", undefined));
+
+    await waitFor(() => expect(spy.called).toBe(true));
+    expect(readOf(spy.calls[0]).orderBy).toBe("time");
+    expect(readOf(spy.calls[0]).orderDirection).toBe("ASC");
+  });
+
+  it("asks for no order for a chart whose picture does not depend on it", async () => {
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: [
+        createExperimentDataTable({
+          data: { columns: [], rows: [], totalRows: 0, truncated: false },
+        }),
+      ],
+    });
+
+    const box = { ...buildViz(), chartType: "box-plot" as const };
+    renderHook(() => useChartData(box, "exp-1", undefined));
 
     await waitFor(() => expect(spy.called).toBe(true));
     expect(readOf(spy.calls[0]).orderBy).toBeUndefined();
@@ -217,12 +218,16 @@ describe("useChartData", () => {
     // so the chart can render an inline message rather than triggering a
     // global toast on every re-mount of a misconfigured chart.
 
-    function buildCumsumViz() {
+    function buildCumsumViz(roles: ("x" | "y")[] = ["y"]) {
       return createVisualization({
         id: "viz-cumsum",
         dataConfig: {
           tableName: "readings",
-          dataSources: [{ tableName: "readings", columnName: "value", role: "y" }],
+          dataSources: roles.map((role) => ({
+            tableName: "readings",
+            columnName: role === "x" ? "timestamp" : "value",
+            role,
+          })),
           aggregation: {
             functions: [{ column: "value", function: "cumsum", alias: "value_cumsum_s1" }],
           },
@@ -247,7 +252,7 @@ describe("useChartData", () => {
       expect((result.current.error as Error).message).toBe(CUMSUM_NEEDS_X_COLUMN);
     });
 
-    it("lets the cumsum request through when an explicit orderBy is provided", async () => {
+    it("lets the cumsum request through when the chart has an x column", async () => {
       const spy = server.mount(contract.experiments.queryExperimentData, {
         body: [
           createExperimentDataTable({
@@ -256,9 +261,7 @@ describe("useChartData", () => {
         ],
       });
 
-      renderHook(() =>
-        useChartData(buildCumsumViz(), "exp-1", undefined, { orderBy: "timestamp" }),
-      );
+      renderHook(() => useChartData(buildCumsumViz(["x", "y"]), "exp-1", undefined));
 
       await waitFor(() => expect(spy.called).toBe(true));
     });

@@ -198,4 +198,17 @@ describe("AnalyticsAdapter", () => {
       expect(flagsServiceSpy.mock.calls[1]).toEqual(flagsServiceSpy.mock.calls[0]);
     });
   });
+
+  it("reads an environment flag's payload, never from a stale answer", async () => {
+    const environment = testApp.module.get(AnalyticsConfigService).environment;
+    const answer = { isEnabled: true, payload: { dailyQuestions: 40 } };
+    const read = vi.spyOn(flagsService, "readFeatureFlag").mockResolvedValue(answer);
+
+    expect(await adapter.readEnvironmentFeatureFlag(FEATURE_FLAGS.ASSISTANT_ANSWERS)).toEqual(
+      answer,
+    );
+    expect(read).toHaveBeenCalledWith(FEATURE_FLAGS.ASSISTANT_ANSWERS, "openjii-backend", {
+      environment,
+    });
+  });
 });

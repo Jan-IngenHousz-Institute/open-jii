@@ -2,14 +2,16 @@ import { renderHook } from "@/test/test-utils";
 import { useForm } from "react-hook-form";
 import { describe, expect, it } from "vitest";
 
-import type { ChartFormDataConfig, ChartFormValues } from "../chart-config";
 import {
   aggregateAliasForSource,
+  rowKeyForSource,
+} from "@repo/api/domains/experiment/visualizations/chart-data-request";
+
+import type { ChartFormDataConfig, ChartFormValues } from "../chart-config";
+import {
   aggregateRequiresGroupBy,
   getColumnBucket,
   getDataSourceAggregate,
-  rowKeyForFunction,
-  rowKeyForSource,
   sanitizeDataConfigForSave,
   setColumnBucket,
   setDataSourceAggregate,
@@ -97,20 +99,6 @@ describe("rowKeyForSource", () => {
 
   it("returns an empty string when neither aggregate nor column is set", () => {
     expect(rowKeyForSource({}, 0)).toBe("");
-  });
-});
-
-describe("rowKeyForFunction", () => {
-  it("returns the explicit alias when present", () => {
-    expect(rowKeyForFunction({ column: "v", function: "sum", alias: "my_v" })).toBe("my_v");
-  });
-
-  it("composes 'column_function' otherwise", () => {
-    expect(rowKeyForFunction({ column: "v", function: "avg" })).toBe("v_avg");
-  });
-
-  it("converts '*' column to 'count' base", () => {
-    expect(rowKeyForFunction({ column: "*", function: "count" })).toBe("count_count");
   });
 });
 

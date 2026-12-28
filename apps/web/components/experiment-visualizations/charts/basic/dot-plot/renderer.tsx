@@ -3,6 +3,7 @@
 import { DotPlot } from "@/components/charts/dot-plot";
 import { useMemo } from "react";
 
+import { rowKeyForSource } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import { useTranslation } from "@repo/i18n";
 import type { DotSeriesData } from "@repo/ui/components/charts/dot-plot";
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
@@ -11,7 +12,6 @@ import { narrowChartConfig } from "../../chart-config";
 import type { ChartFormConfig } from "../../chart-config";
 import { ChartConfigError, ChartFrame } from "../../chart-frame";
 import { getCategoryColor } from "../../colors/palettes";
-import { rowKeyForSource } from "../../data/aggregation";
 import { coerceCell, toBucketKey } from "../../data/cell-coercion";
 import { dataSourcesByRole } from "../../data/data-sources";
 import { useChartData } from "../../hooks/use-chart-data";
@@ -62,9 +62,6 @@ export function DotPlotRenderer({
     visualization,
     experimentId,
     providedData,
-    {
-      orderBy: xColumn,
-    },
   );
 
   const chartConfig = narrowChartConfig(visualization);

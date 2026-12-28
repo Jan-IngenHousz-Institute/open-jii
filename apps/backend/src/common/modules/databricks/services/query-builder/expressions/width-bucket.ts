@@ -1,4 +1,5 @@
-import { aggregationOutputName } from "../aggregation-output";
+import { aggregationOutputName } from "@repo/api/domains/experiment/data/aggregation-output";
+
 import type { BaseQueryBuilder } from "../query-builder.base";
 import type { WidthBucket } from "../query-builder.types";
 

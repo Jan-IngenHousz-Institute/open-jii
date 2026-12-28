@@ -15,13 +15,13 @@ import { describe, expect, it } from "vitest";
 import { contract } from "@repo/api/contract";
 import type { ExperimentDashboardWidget } from "@repo/api/domains/experiment/dashboards/experiment-dashboards.schema";
 import type { ExperimentTableMetadata } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import { readColumnsOf } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import type {
   ExperimentChartDataConfig,
   ExperimentRole,
   ExperimentVisualization,
 } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 
-import { readColumnsOf } from "../experiment-visualizations/charts/data/data-sources";
 import {
   DashboardFiltersProvider,
   useDashboardFilterWidget,

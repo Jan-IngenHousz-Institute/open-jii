@@ -433,7 +433,7 @@ describe("useExperimentVisualizationData", () => {
     // column can carry different aggregates. The hook *only* remaps
     // groupBy aliases (`timestamp_hour` → `timestamp`) because those are
     // unambiguous; function aliases stay verbatim and the renderer
-    // resolves them via `aggregateAliasForSource` / `rowKeyForFunction`.
+    // resolves them via `aggregateAliasForSource` / `aggregationOutputName`.
     server.mount(contract.experiments.queryExperimentData, {
       body: [
         createExperimentDataTable({

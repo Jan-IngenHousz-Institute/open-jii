@@ -214,8 +214,8 @@ describe("useChartData on a dashboard", () => {
 
     const { result } = renderHook(
       () => ({
-        byTime: useChartData(byTime, EXPERIMENT_ID, undefined, { orderBy: "timestamp" }),
-        byChannel: useChartData(byChannel, EXPERIMENT_ID, undefined, { orderBy: "channel" }),
+        byTime: useChartData(byTime, EXPERIMENT_ID, undefined),
+        byChannel: useChartData(byChannel, EXPERIMENT_ID, undefined),
       }),
       { wrapper: dashboardWrapper([byTime, byChannel]) },
     );
@@ -261,10 +261,9 @@ describe("useChartData on a dashboard", () => {
     // A 4xx is not retried, so each read fails exactly once.
     const spy = server.mount(contract.experiments.queryExperimentData, { status: 404 });
 
-    const { result } = renderHook(
-      () => useChartData(a, EXPERIMENT_ID, undefined, { orderBy: "timestamp" }),
-      { wrapper: dashboardWrapper([a, b]) },
-    );
+    const { result } = renderHook(() => useChartData(a, EXPERIMENT_ID, undefined), {
+      wrapper: dashboardWrapper([a, b]),
+    });
 
     await waitFor(() => expect(spy.callCount).toBe(2));
     expect(readOf(spy.calls[0]).columns).toBe("channel,f0,timestamp");
@@ -286,12 +285,12 @@ describe("useChartData on a dashboard", () => {
     const isGroupRead = (call: (typeof spy.calls)[number]) =>
       readOf(call).columns === "channel,f0,timestamp";
 
-    renderHook(() => useChartData(a, EXPERIMENT_ID, undefined, { orderBy: "timestamp" }), {
+    renderHook(() => useChartData(a, EXPERIMENT_ID, undefined), {
       wrapper,
     });
     await waitFor(() => expect(spy.callCount).toBe(2));
 
-    renderHook(() => useChartData(b, EXPERIMENT_ID, undefined, { orderBy: "timestamp" }), {
+    renderHook(() => useChartData(b, EXPERIMENT_ID, undefined), {
       wrapper,
     });
     await waitFor(() => expect(spy.callCount).toBe(3));
@@ -314,7 +313,7 @@ describe("useChartData on a dashboard", () => {
     );
     const spy = mountRows();
 
-    renderHook(() => useChartData(aggregated, EXPERIMENT_ID, undefined, { orderBy: "timestamp" }), {
+    renderHook(() => useChartData(aggregated, EXPERIMENT_ID, undefined), {
       wrapper: dashboardWrapper([plain, aggregated]),
     });
 

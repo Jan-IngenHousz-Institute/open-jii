@@ -12,6 +12,11 @@ import {
   requiresGroupBy,
   takesWindow,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  compactAggregation,
+  compactFilters,
+  materializeFunctions,
+} from "@repo/api/domains/experiment/visualizations/chart-data-request";
 
 import type { ChartFormDataConfig, ChartFormValues } from "../chart-config";
 
@@ -47,73 +52,6 @@ export function aggregateRequiresGroupBy(fn: ExperimentAggregationFunction): boo
   return requiresGroupBy(fn);
 }
 
-/** Stable SQL alias for a series's aggregate, unique even when two series share column + function. */
-export function aggregateAliasForSource(
-  columnName: string,
-  fn: ExperimentAggregationFunction,
-  dsIndex: number,
-): string {
-  const base = columnName === "" || columnName === "*" ? "count" : columnName;
-  return `${base}_${fn}_s${dsIndex}`;
-}
-
-/** Row key a renderer reads a data source's value under; matches the SQL projection scheme. */
-export function rowKeyForSource(
-  source: { columnName?: string; aggregate?: ExperimentAggregationFunction | undefined },
-  dsIndex: number,
-): string {
-  if (source.aggregate) {
-    return aggregateAliasForSource(source.columnName ?? "", source.aggregate, dsIndex);
-  }
-  return source.columnName ?? "";
-}
-
-/** Row key for the legacy single-function aggregation path (pie's values shelf etc.). */
-export function rowKeyForFunction(fn: {
-  column: string;
-  function: ExperimentAggregationFunction;
-  alias?: string;
-}): string {
-  if (fn.alias) return fn.alias;
-  const base = fn.column === "*" ? "count" : fn.column;
-  return `${base}_${fn.function}`;
-}
-
-// Materialise wire-format `functions[]` from per-source aggregates. Drops draft
-// sources, schema-rejected `*` combos, and Y/size aggregates whose column is
-// already in groupBy (would emit `AVG(<categorical-axis-col>)` and CAST-error).
-function materializeFunctions(
-  dataSources: ChartFormDataConfig["dataSources"],
-  groupByColumns: ReadonlySet<string> = new Set(),
-): ExperimentAggregationItem[] {
-  return dataSources
-    .map((ds, dsIndex): ExperimentAggregationItem | null => {
-      if (!ds.aggregate) return null;
-      const rawColumn = ds.columnName;
-      const column = rawColumn === "" ? "*" : rawColumn;
-      if (column === "*" && !["count", "cumsum", "row_number"].includes(ds.aggregate)) return null;
-      if (
-        (ds.role === "y" || ds.role === "size") &&
-        rawColumn.length > 0 &&
-        groupByColumns.has(rawColumn)
-      ) {
-        return null;
-      }
-      return {
-        column,
-        function: ds.aggregate,
-        alias: aggregateAliasForSource(rawColumn, ds.aggregate, dsIndex),
-        ...(takesWindow(ds.aggregate)
-          ? {
-              partitionColumn: ds.partitionColumn === "" ? undefined : ds.partitionColumn,
-              orderColumn: ds.orderColumn === "" ? undefined : ds.orderColumn,
-            }
-          : {}),
-      };
-    })
-    .filter((x): x is ExperimentAggregationItem => x !== null);
-}
-
 /** Strip draft / incomplete entries from the form snapshot before sending it to the API. */
 export function sanitizeDataConfigForSave(dataConfig: ChartFormDataConfig): ChartFormDataConfig {
   const dataSources = dataConfig.dataSources.map((source) => ({
@@ -121,58 +59,31 @@ export function sanitizeDataConfigForSave(dataConfig: ChartFormDataConfig): Char
     partitionColumn: source.partitionColumn === "" ? undefined : source.partitionColumn,
     orderColumn: source.orderColumn === "" ? undefined : source.orderColumn,
   }));
-  const cleanedFilters = dataConfig.filters?.filter((f) => {
-    if (!f.column || f.column.length === 0) return false;
-    if (Array.isArray(f.value)) return f.value.length > 0;
-    if (typeof f.value === "string") return f.value.length > 0;
-    return true;
-  });
 
   // Cartesian charts derive functions[] from per-source aggregates; pie and
   // other single-function shelves write directly to aggregation.functions
   // and need that path preserved when no per-source aggregates exist.
-  const groupBy = (dataConfig.aggregation?.groupBy ?? []).filter(
-    (g) => g.column && g.column.length > 0,
-  );
-  const groupByColumnSet = new Set(groupBy.map((g) => g.column));
+  const drafts = dataConfig.aggregation;
+  const groupByColumnSet = new Set(drafts?.groupBy?.map((g) => g.column));
   const sourceFunctions = materializeFunctions(dataSources, groupByColumnSet);
-  const existingFunctions = (dataConfig.aggregation?.functions ?? []).filter(
-    (f) => f.column && f.column.length > 0 && Boolean(f.function),
-  );
-  const functions = sourceFunctions.length > 0 ? sourceFunctions : existingFunctions;
-
-  let cleanedAggregation: ExperimentDataAggregation | undefined;
-  if (groupBy.length > 0 || functions.length > 0) {
-    cleanedAggregation = {
-      groupBy: groupBy.length > 0 ? groupBy : undefined,
-      functions: functions.length > 0 ? functions : undefined,
-    };
-  }
+  const functions = sourceFunctions.length > 0 ? sourceFunctions : drafts?.functions;
 
   return {
     ...dataConfig,
     dataSources,
-    filters: cleanedFilters && cleanedFilters.length > 0 ? cleanedFilters : undefined,
-    aggregation: cleanedAggregation,
+    filters: compactFilters(dataConfig.filters),
+    aggregation: compactAggregation({ groupBy: drafts?.groupBy, functions }),
   };
 }
 
-// Collapses the whole object to `undefined` when both arrays are empty; the
-// schema rejects `{}`.
 function writeAggregation(
   form: UseFormReturn<ChartFormValues>,
   groupBy: ExperimentGroupByItem[],
   functions: ExperimentAggregationItem[],
 ): void {
-  const groupByOut = groupBy.length > 0 ? groupBy : undefined;
-  const functionsOut = functions.length > 0 ? functions : undefined;
-  form.setValue(
-    "dataConfig.aggregation",
-    groupByOut === undefined && functionsOut === undefined
-      ? undefined
-      : { groupBy: groupByOut, functions: functionsOut },
-    { shouldDirty: true },
-  );
+  form.setValue("dataConfig.aggregation", compactAggregation({ groupBy, functions }), {
+    shouldDirty: true,
+  });
 }
 
 /** Set (or clear) the time bucket for a column; `keepInGroupBy` keeps it as a group key. */

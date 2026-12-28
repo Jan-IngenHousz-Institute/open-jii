@@ -13,12 +13,12 @@ import type {
   ExperimentDataFilter,
   ExperimentDataResponse,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import type { AxisScale } from "@repo/api/domains/experiment/visualizations/chart-buckets";
 
 import { useExperimentVisualizationData } from "../../../../hooks/experiment/useExperimentVisualizationData/useExperimentVisualizationData";
 import { axisPosition } from "../cartesian/series-reduction";
 import type { AxisRange } from "../cartesian/series-reduction";
 import { BUCKETED_ROWS, WINDOW_BUCKETS } from "../cartesian/zoom-read-plan";
-import type { AxisScale } from "../cartesian/zoom-read-plan";
 import { truncationOf } from "./use-chart-data";
 import type { ChartTruncation } from "./use-chart-data";
 

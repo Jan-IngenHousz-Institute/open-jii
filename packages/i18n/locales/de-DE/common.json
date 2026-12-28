@@ -1156,7 +1156,13 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}."
+      "UNIT_MISMATCH": "Das Gerät am Port meldet die Seriennummer {{reportedSerial}}, registriert ist dieses Gerät aber als {{deviceSerial}}.",
+      "ASSISTANT_UNAVAILABLE": "Ask openJII ist für Ihr Konto nicht verfügbar.",
+      "ASSISTANT_PAUSED": "Ask openJII beantwortet gerade keine neuen Fragen. Ihre Unterhaltungen bleiben erhalten.",
+      "ASSISTANT_DAILY_LIMIT": "Sie haben alle {{limit}} Fragen für heute gestellt. Ab Mitternacht UTC können Sie wieder fragen.",
+      "ASSISTANT_ANSWER_RUNNING": "In dieser Unterhaltung läuft noch eine Antwort. Warten Sie darauf oder stoppen Sie sie zuerst.",
+      "ASSISTANT_QUESTION_TOO_LONG": "Diese Frage ist zu lang. Erlaubt sind {{maxLength}} Zeichen.",
+      "ASSISTANT_PAGE_UNAVAILABLE": "Diese Seite ist für Sie nicht verfügbar."
     },
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundDescription": "Diese Seite scheint nicht zu existieren. <0>Klicken Sie hier</0>, um zur Startseite zurückzukehren.",

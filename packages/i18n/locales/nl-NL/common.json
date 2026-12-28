@@ -1156,7 +1156,13 @@
   },
   "errors": {
     "reason": {
-      "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}."
+      "UNIT_MISMATCH": "Het exemplaar op de poort meldt serienummer {{reportedSerial}}, maar dit apparaat staat geregistreerd als {{deviceSerial}}.",
+      "ASSISTANT_UNAVAILABLE": "Ask openJII is niet beschikbaar voor je account.",
+      "ASSISTANT_PAUSED": "Ask openJII beantwoordt op dit moment geen nieuwe vragen. Je gesprekken blijven bewaard.",
+      "ASSISTANT_DAILY_LIMIT": "Je hebt alle {{limit}} vragen voor vandaag gesteld. Vanaf middernacht UTC kun je weer vragen stellen.",
+      "ASSISTANT_ANSWER_RUNNING": "In dit gesprek loopt nog een antwoord. Wacht daarop of stop het eerst.",
+      "ASSISTANT_QUESTION_TOO_LONG": "Deze vraag is te lang. Er zijn {{maxLength}} tekens toegestaan.",
+      "ASSISTANT_PAGE_UNAVAILABLE": "Deze pagina is niet beschikbaar voor je."
     },
     "pageNotFound": "Pagina niet gevonden",
     "pageNotFoundDescription": "Deze pagina lijkt niet te bestaan. <0>Klik hier</0> om naar de startpagina te gaan.",

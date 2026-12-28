@@ -40,7 +40,7 @@ describe("FlagsService", () => {
       true,
     );
     mockGetPostHogServerClient = spyOnProtected(service, "getPostHogClient").mockReturnValue({
-      isFeatureEnabled: vi.fn().mockResolvedValue(true),
+      getFeatureFlagResult: vi.fn().mockResolvedValue({ enabled: true }),
       on: vi.fn(() => () => undefined),
       shutdown: vi.fn().mockResolvedValue(undefined),
     });
@@ -167,7 +167,7 @@ describe("FlagsService", () => {
 
     it("keeps external agent access off when PostHog does not know the flag", async () => {
       mockGetPostHogServerClient.mockReturnValue({
-        isFeatureEnabled: vi.fn().mockResolvedValue(undefined),
+        getFeatureFlagResult: vi.fn().mockResolvedValue(undefined),
         on: vi.fn(() => () => undefined),
       });
 
@@ -178,7 +178,7 @@ describe("FlagsService", () => {
 
     it("keeps external agent access off when PostHog is unreachable", async () => {
       mockGetPostHogServerClient.mockReturnValue({
-        isFeatureEnabled: vi.fn().mockRejectedValue(new Error("network unreachable")),
+        getFeatureFlagResult: vi.fn().mockRejectedValue(new Error("network unreachable")),
         on: vi.fn(() => () => undefined),
       });
 
@@ -189,7 +189,7 @@ describe("FlagsService", () => {
 
     it("should return PostHog result when client is available", async () => {
       const mockClient = {
-        isFeatureEnabled: vi.fn().mockResolvedValue(true),
+        getFeatureFlagResult: vi.fn().mockResolvedValue({ enabled: true }),
         on: vi.fn(() => () => undefined),
         shutdown: vi.fn().mockResolvedValue(undefined),
       };
@@ -200,7 +200,7 @@ describe("FlagsService", () => {
       );
 
       expect(result).toBe(true);
-      expect(mockClient.isFeatureEnabled).toHaveBeenCalledWith(
+      expect(mockClient.getFeatureFlagResult).toHaveBeenCalledWith(
         FEATURE_FLAGS.PROTOCOL_VALIDATION_AS_WARNING,
         "anonymous",
         { personProperties: undefined, sendFeatureFlagEvents: false },
@@ -219,7 +219,7 @@ describe("FlagsService", () => {
 
     it("should use custom distinctId when provided", async () => {
       const mockClient = {
-        isFeatureEnabled: vi.fn().mockResolvedValue(false),
+        getFeatureFlagResult: vi.fn().mockResolvedValue({ enabled: false }),
         on: vi.fn(() => () => undefined),
         shutdown: vi.fn().mockResolvedValue(undefined),
       };
@@ -231,7 +231,7 @@ describe("FlagsService", () => {
       );
 
       expect(result).toBe(false);
-      expect(mockClient.isFeatureEnabled).toHaveBeenCalledWith(
+      expect(mockClient.getFeatureFlagResult).toHaveBeenCalledWith(
         FEATURE_FLAGS.PROTOCOL_VALIDATION_AS_WARNING,
         "user-123",
         { personProperties: undefined, sendFeatureFlagEvents: false },
@@ -240,7 +240,7 @@ describe("FlagsService", () => {
 
     it("should pass person properties to PostHog", async () => {
       const mockClient = {
-        isFeatureEnabled: vi.fn().mockResolvedValue(true),
+        getFeatureFlagResult: vi.fn().mockResolvedValue({ enabled: true }),
         on: vi.fn(() => () => undefined),
         shutdown: vi.fn().mockResolvedValue(undefined),
       };
@@ -250,7 +250,7 @@ describe("FlagsService", () => {
         organization_ids: "org-a,org-b",
       });
 
-      expect(mockClient.isFeatureEnabled).toHaveBeenCalledWith(
+      expect(mockClient.getFeatureFlagResult).toHaveBeenCalledWith(
         FEATURE_FLAGS.EXPERIMENT_DELETION,
         "props-user",
         { personProperties: { organization_ids: "org-a,org-b" }, sendFeatureFlagEvents: false },
@@ -259,7 +259,10 @@ describe("FlagsService", () => {
 
     it("should cache each set of person properties separately", async () => {
       const mockClient = {
-        isFeatureEnabled: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
+        getFeatureFlagResult: vi
+          .fn()
+          .mockResolvedValueOnce({ enabled: true })
+          .mockResolvedValueOnce({ enabled: false }),
         on: vi.fn(() => () => undefined),
         shutdown: vi.fn().mockResolvedValue(undefined),
       };
@@ -278,12 +281,12 @@ describe("FlagsService", () => {
         service.isFeatureFlagEnabled(FEATURE_FLAGS.MACRO_DELETION, "cache-user", inPilot),
       ).resolves.toBe(true);
 
-      expect(mockClient.isFeatureEnabled).toHaveBeenCalledTimes(2);
+      expect(mockClient.getFeatureFlagResult).toHaveBeenCalledTimes(2);
     });
 
     it("should return default when PostHog returns null", async () => {
       const mockClient = {
-        isFeatureEnabled: vi.fn().mockResolvedValue(null),
+        getFeatureFlagResult: vi.fn().mockResolvedValue(null),
         on: vi.fn(() => () => undefined),
         shutdown: vi.fn().mockResolvedValue(undefined),
       };
@@ -298,7 +301,7 @@ describe("FlagsService", () => {
 
     it("should handle errors and return default value", async () => {
       const mockClient = {
-        isFeatureEnabled: vi.fn().mockRejectedValue(new Error("PostHog error")),
+        getFeatureFlagResult: vi.fn().mockRejectedValue(new Error("PostHog error")),
         on: vi.fn(() => () => undefined),
         shutdown: vi.fn().mockResolvedValue(undefined),
       };
@@ -312,11 +315,11 @@ describe("FlagsService", () => {
     });
 
     it("shares one request between concurrent evaluations of a key", async () => {
-      let answer: (value: boolean) => void = () => undefined;
+      let answer: (value: { enabled: boolean }) => void = () => undefined;
       const mockClient = {
-        isFeatureEnabled: vi.fn(
+        getFeatureFlagResult: vi.fn(
           () =>
-            new Promise<boolean>((resolve) => {
+            new Promise<{ enabled: boolean }>((resolve) => {
               answer = resolve;
             }),
         ),
@@ -328,17 +331,17 @@ describe("FlagsService", () => {
       const evaluations = [1, 2, 3].map(() =>
         service.isFeatureFlagEnabled(FEATURE_FLAGS.STORE_EXPERIMENT_READS, "page-load-user"),
       );
-      expect(mockClient.isFeatureEnabled).toHaveBeenCalledTimes(1);
-      answer(true);
+      expect(mockClient.getFeatureFlagResult).toHaveBeenCalledTimes(1);
+      answer({ enabled: true });
 
       await expect(Promise.all(evaluations)).resolves.toEqual([true, true, true]);
     });
 
     it("keeps answering from the cache while a failure pauses evaluations", async () => {
       const mockClient = {
-        isFeatureEnabled: vi
+        getFeatureFlagResult: vi
           .fn()
-          .mockResolvedValueOnce(true)
+          .mockResolvedValueOnce({ enabled: true })
           .mockRejectedValueOnce(new Error("timeout")),
         on: vi.fn(() => () => undefined),
         shutdown: vi.fn().mockResolvedValue(undefined),
@@ -351,7 +354,7 @@ describe("FlagsService", () => {
       await expect(
         service.isFeatureFlagEnabled(FEATURE_FLAGS.STORE_EXPERIMENT_READS, "cached-user"),
       ).resolves.toBe(true);
-      expect(mockClient.isFeatureEnabled).toHaveBeenCalledTimes(2);
+      expect(mockClient.getFeatureFlagResult).toHaveBeenCalledTimes(2);
     });
 
     describe("while PostHog fails", () => {
@@ -365,7 +368,7 @@ describe("FlagsService", () => {
 
       it("asks PostHog once for a failing key within the fallback's seconds", async () => {
         const mockClient = {
-          isFeatureEnabled: vi.fn().mockRejectedValue(new Error("timeout")),
+          getFeatureFlagResult: vi.fn().mockRejectedValue(new Error("timeout")),
           on: vi.fn(() => () => undefined),
           shutdown: vi.fn().mockResolvedValue(undefined),
         };
@@ -379,15 +382,15 @@ describe("FlagsService", () => {
         );
 
         expect(second).toBe(FEATURE_FLAG_DEFAULTS[FEATURE_FLAGS.MACRO_DELETION]);
-        expect(mockClient.isFeatureEnabled).toHaveBeenCalledTimes(1);
+        expect(mockClient.getFeatureFlagResult).toHaveBeenCalledTimes(1);
       });
 
       it("asks PostHog again once the fallback's seconds pass, and takes its answer", async () => {
         const mockClient = {
-          isFeatureEnabled: vi
+          getFeatureFlagResult: vi
             .fn()
             .mockRejectedValueOnce(new Error("timeout"))
-            .mockResolvedValueOnce(true),
+            .mockResolvedValueOnce({ enabled: true }),
           on: vi.fn(() => () => undefined),
           shutdown: vi.fn().mockResolvedValue(undefined),
         };
@@ -399,12 +402,15 @@ describe("FlagsService", () => {
         await expect(
           service.isFeatureFlagEnabled(FEATURE_FLAGS.MACRO_DELETION, "recovery-user"),
         ).resolves.toBe(true);
-        expect(mockClient.isFeatureEnabled).toHaveBeenCalledTimes(2);
+        expect(mockClient.getFeatureFlagResult).toHaveBeenCalledTimes(2);
       });
 
       it("holds an empty answer for seconds, not a minute", async () => {
         const mockClient = {
-          isFeatureEnabled: vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce(true),
+          getFeatureFlagResult: vi
+            .fn()
+            .mockResolvedValueOnce(undefined)
+            .mockResolvedValueOnce({ enabled: true }),
           on: vi.fn(() => () => undefined),
           shutdown: vi.fn().mockResolvedValue(undefined),
         };
@@ -413,7 +419,7 @@ describe("FlagsService", () => {
         await service.isFeatureFlagEnabled(FEATURE_FLAGS.MACRO_DELETION, "empty-user");
         await vi.advanceTimersByTimeAsync(9_000);
         await service.isFeatureFlagEnabled(FEATURE_FLAGS.MACRO_DELETION, "empty-user");
-        expect(mockClient.isFeatureEnabled).toHaveBeenCalledTimes(1);
+        expect(mockClient.getFeatureFlagResult).toHaveBeenCalledTimes(1);
 
         await vi.advanceTimersByTimeAsync(1_001);
         await expect(
@@ -423,10 +429,10 @@ describe("FlagsService", () => {
 
       it("answers every key from its default while a failure pauses evaluations", async () => {
         const mockClient = {
-          isFeatureEnabled: vi
+          getFeatureFlagResult: vi
             .fn()
             .mockRejectedValueOnce(new Error("timeout"))
-            .mockResolvedValue(true),
+            .mockResolvedValue({ enabled: true }),
           on: vi.fn(() => () => undefined),
           shutdown: vi.fn().mockResolvedValue(undefined),
         };
@@ -438,7 +444,7 @@ describe("FlagsService", () => {
           "second-user",
         );
         expect(other).toBe(FEATURE_FLAG_DEFAULTS[FEATURE_FLAGS.STORE_EXPERIMENT_READS]);
-        expect(mockClient.isFeatureEnabled).toHaveBeenCalledTimes(1);
+        expect(mockClient.getFeatureFlagResult).toHaveBeenCalledTimes(1);
 
         await vi.advanceTimersByTimeAsync(10_001);
         await expect(
@@ -449,12 +455,12 @@ describe("FlagsService", () => {
       it("caches nothing for a failed flag request, so a full cache keeps its live answers", async () => {
         let reportFailure: ((error: unknown) => void) | undefined;
         const mockClient = {
-          isFeatureEnabled: vi.fn((_flagKey: string, distinctId: string) => {
+          getFeatureFlagResult: vi.fn((_flagKey: string, distinctId: string) => {
             if (distinctId === "failing-user") {
               reportFailure?.(new Error("timeout"));
               return Promise.resolve(undefined);
             }
-            return Promise.resolve(true);
+            return Promise.resolve({ enabled: true });
           }),
           on: vi.fn((_event: string, listener: (error: unknown) => void) => {
             reportFailure = listener;
@@ -478,10 +484,12 @@ describe("FlagsService", () => {
 
       it("evicts the oldest entry at capacity, counting a refreshed key as the newest", async () => {
         const mockClient = {
-          isFeatureEnabled: vi
-            .fn<(flagKey: string, distinctId: string) => Promise<boolean | undefined>>()
+          getFeatureFlagResult: vi
+            .fn<
+              (flagKey: string, distinctId: string) => Promise<{ enabled: boolean } | undefined>
+            >()
             .mockResolvedValueOnce(undefined)
-            .mockResolvedValue(true),
+            .mockResolvedValue({ enabled: true }),
           on: vi.fn(() => () => undefined),
           shutdown: vi.fn().mockResolvedValue(undefined),
         };
@@ -497,12 +505,14 @@ describe("FlagsService", () => {
         await evaluate(0);
         await evaluate(4_999);
         await evaluate(5_000);
-        mockClient.isFeatureEnabled.mockClear();
+        mockClient.getFeatureFlagResult.mockClear();
 
         await evaluate(0);
         await evaluate(1);
 
-        const asked = mockClient.isFeatureEnabled.mock.calls.map(([, distinctId]) => distinctId);
+        const asked = mockClient.getFeatureFlagResult.mock.calls.map(
+          ([, distinctId]) => distinctId,
+        );
         expect(asked).toEqual(["user-1"]);
       });
     });
@@ -550,6 +560,36 @@ describe("FlagsService", () => {
         expect(paths).toEqual(["/flags/"]);
       });
 
+      it("reads a flag with its payload, and takes a change once a minute has passed", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        const key = FEATURE_FLAGS.ASSISTANT_ANSWERS;
+        let flag = { enabled: true, payload: '{"dailyQuestions":40}' };
+        const requests: { path: string; body: unknown }[] = [];
+        postHog((path, body) => {
+          requests.push({ path, body });
+          const metadata = { id: 1, version: 1, payload: flag.payload };
+          const answer = { key, enabled: flag.enabled, variant: null, metadata };
+          return Promise.resolve(Response.json({ flags: { [key]: answer } }));
+        });
+        const read = () => service.readFeatureFlag(key, "backend", { environment: "dev" });
+
+        try {
+          expect(await read()).toEqual({ isEnabled: true, payload: { dailyQuestions: 40 } });
+          flag = { enabled: false, payload: "" };
+          expect(await read()).toEqual({ isEnabled: true, payload: { dailyQuestions: 40 } });
+          // The plain read of the same flag takes the answer held.
+          await expect(
+            service.isFeatureFlagEnabled(key, "backend", { environment: "dev" }),
+          ).resolves.toBe(true);
+
+          vi.setSystemTime(Date.now() + 60_001);
+          expect(await read()).toMatchObject({ isEnabled: false });
+          expect(requests.map(({ path }) => path)).toEqual(["/flags/", "/flags/"]);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
       it("keeps asking after an exception upload fails mid-request, and after a missing flag", async () => {
         const paths: string[] = [];
         let uploadsMidRequest = true;
@@ -593,14 +633,14 @@ describe("FlagsService", () => {
     const flagKey = FEATURE_FLAGS.STORE_EXPERIMENT_READS;
 
     it("answers a lapsed key from its held answer at once, and from the refresh after it", async () => {
-      let answerRefresh: (value: boolean) => void = () => undefined;
+      let answerRefresh: (value: { enabled: boolean }) => void = () => undefined;
       const mockClient = {
-        isFeatureEnabled: vi
+        getFeatureFlagResult: vi
           .fn()
-          .mockResolvedValueOnce(true)
+          .mockResolvedValueOnce({ enabled: true })
           .mockImplementationOnce(
             () =>
-              new Promise<boolean>((resolve) => {
+              new Promise<{ enabled: boolean }>((resolve) => {
                 answerRefresh = resolve;
               }),
           ),
@@ -617,22 +657,22 @@ describe("FlagsService", () => {
       // The refresh is still waiting on PostHog; the read does not.
       await expect(read()).resolves.toBe(true);
       await expect(read()).resolves.toBe(true);
-      expect(mockClient.isFeatureEnabled).toHaveBeenCalledTimes(2);
+      expect(mockClient.getFeatureFlagResult).toHaveBeenCalledTimes(2);
 
       // A caller that needs a fresh answer still waits for the refresh.
       const fresh = service.isFeatureFlagEnabled(flagKey, "environment-reader");
-      answerRefresh(false);
+      answerRefresh({ enabled: false });
 
       await expect(fresh).resolves.toBe(false);
       await expect(read()).resolves.toBe(false);
-      expect(mockClient.isFeatureEnabled).toHaveBeenCalledTimes(2);
+      expect(mockClient.getFeatureFlagResult).toHaveBeenCalledTimes(2);
     });
 
     it("keeps the held answer when the refresh fails", async () => {
       const mockClient = {
-        isFeatureEnabled: vi
+        getFeatureFlagResult: vi
           .fn()
-          .mockResolvedValueOnce(true)
+          .mockResolvedValueOnce({ enabled: true })
           .mockRejectedValueOnce(new Error("timeout")),
         on: vi.fn(() => () => undefined),
         shutdown: vi.fn().mockResolvedValue(undefined),
@@ -643,7 +683,7 @@ describe("FlagsService", () => {
       await read();
       vi.setSystemTime(Date.now() + 60_001);
       await read();
-      await vi.waitFor(() => expect(mockClient.isFeatureEnabled).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(mockClient.getFeatureFlagResult).toHaveBeenCalledTimes(2));
 
       // The failure pauses evaluations and answers the default, but this key keeps its own.
       await expect(read()).resolves.toBe(true);

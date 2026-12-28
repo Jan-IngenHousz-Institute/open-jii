@@ -4,6 +4,7 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
+import type { ReasonCode } from "@repo/api/shared/errors";
 
 import { ANALYTICS_PORT } from "../core/ports/analytics.port";
 import type { AnalyticsPort } from "../core/ports/analytics.port";
@@ -20,7 +21,10 @@ export class AssistantAccessGuard implements CanActivate {
       (await this.analytics.isFeatureFlagEnabled(FEATURE_FLAGS.RESEARCH_ASSISTANT, session.user));
 
     if (!isEnabled) {
-      throw new ForbiddenException("The assistant is not available for your account");
+      throw new ForbiddenException({
+        message: "The assistant is not available for your account",
+        code: "ASSISTANT_UNAVAILABLE" satisfies ReasonCode,
+      });
     }
     return true;
   }

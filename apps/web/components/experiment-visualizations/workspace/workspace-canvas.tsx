@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import type { Control } from "react-hook-form";
 import { useWatch } from "react-hook-form";
 
+import { chartReadOf } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import { zExperimentChartDataConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { ExperimentVisualization } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { isDataJoinValid } from "@repo/api/transforms/joined-columns";
@@ -65,17 +66,8 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
   const isReady =
     dataConfigReady && joinReady && Boolean(def) && Boolean(tableName) && hasAnyColumn;
 
-  const aggregation = dataConfig.aggregation;
   // The filters a viewer of the saved chart reads; the frame names any it leaves out.
   const { filters, skipped } = useReadFilters(tableName, dataConfig.filters);
-  // Keep color/facet columns through aggregation so renderer can split traces.
-  const colorColumn = dataSourcesByRole(configuredSources, "color")[0]?.source.columnName;
-  const facetColumn = dataSourcesByRole(configuredSources, "facet")[0]?.source.columnName;
-  const extraSplitColumns = [colorColumn, facetColumn].filter(
-    (col): col is string => typeof col === "string" && col.length > 0,
-  );
-  const extraGroupByColumns = extraSplitColumns.length > 0 ? extraSplitColumns : undefined;
-
   const {
     data: fetched,
     isLoading,
@@ -84,12 +76,11 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
     experimentId,
     tableName
       ? {
-          tableName,
-          join: dataConfig.join,
+          ...chartReadOf({
+            chartType,
+            dataConfig: { ...dataConfig, dataSources: configuredSources, filters },
+          }),
           columns: configuredSources.map((ds) => ds.columnName),
-          filters,
-          aggregation,
-          extraGroupByColumns,
           // Hook resolves to alias under aggregation, or drops if not projected.
           orderBy: xColumn,
           orderDirection: xColumn ? "ASC" : undefined,

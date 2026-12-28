@@ -38,6 +38,7 @@ class ReporterUnderTest extends ErrorReporterService {
           withContext,
           getContext: () => undefined,
           isFeatureEnabled: vi.fn(),
+          getFeatureFlagResult: vi.fn(),
           on: vi.fn(),
           shutdown: vi.fn(),
         }

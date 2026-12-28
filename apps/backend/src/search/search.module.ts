@@ -42,5 +42,6 @@ import { SearchTools } from "./presentation/search.tools";
       useExisting: AnalyticsAdapter,
     },
   ],
+  exports: [FetchItemUseCase],
 })
 export class SearchModule {}

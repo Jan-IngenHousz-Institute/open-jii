@@ -232,6 +232,13 @@ export enum ErrorCodes {
   LIBRARY_DOCS_REFUSED = "LIBRARY_DOCS_REFUSED", // The docs file is broken or would remove too much
   LIBRARY_PAPER_CHANGED = "LIBRARY_PAPER_CHANGED", // A paper's text is not the approved text
 
+  // ==================== Assistant ====================
+  // Location: src/assistant/application/services/
+  ASSISTANT_ANSWER_FAILED = "ASSISTANT_ANSWER_FAILED", // The model gave no complete answer
+  ASSISTANT_ANSWER_NOT_SAVED = "ASSISTANT_ANSWER_NOT_SAVED", // The end of an answer was not stored
+  ASSISTANT_CLEAN_UP_FAILED = "ASSISTANT_CLEAN_UP_FAILED", // Old answer logs were not removed
+  ASSISTANT_SETTING_INVALID = "ASSISTANT_SETTING_INVALID", // The assistant-answers payload is incomplete
+
   // ==================== Domain Operations - Project Transfer ====================
   // Location: src/experiments/application/use-cases/project-transfer/
   PROJECT_TRANSFER_FAILED = "PROJECT_TRANSFER_FAILED", // Project transfer webhook failed

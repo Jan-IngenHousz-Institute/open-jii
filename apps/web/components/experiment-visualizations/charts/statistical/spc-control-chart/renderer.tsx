@@ -24,15 +24,10 @@ export function SPCRenderer({
   const yColumn = dataSourcesByRole(visualization.dataConfig.dataSources, "y")[0]?.source
     .columnName;
 
-  // Order matters: SPC reads as a process *walk* over X, so fetched
-  // rows need to be ordered by the chosen X column.
   const { rows, isLoading, isRefreshing, error, truncation } = useChartData(
     visualization,
     experimentId,
     providedData,
-    {
-      orderBy: xColumn || undefined,
-    },
   );
 
   const chartConfig = narrowChartConfig(visualization);

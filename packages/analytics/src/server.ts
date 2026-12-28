@@ -12,6 +12,11 @@ export interface PostHogServerClient {
     distinctId: string,
     options?: { personProperties?: Record<string, string>; sendFeatureFlagEvents?: boolean },
   ): Promise<boolean | undefined>;
+  getFeatureFlagResult(
+    flagKey: string,
+    distinctId: string,
+    options?: { personProperties?: Record<string, string>; sendFeatureFlagEvents?: boolean },
+  ): Promise<{ enabled: boolean; payload?: unknown } | undefined>;
   captureException(
     error: unknown,
     distinctId?: string,

@@ -4,11 +4,11 @@ import { Variable } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useWatch } from "react-hook-form";
 
+import { correlationPairFunctions } from "@repo/api/domains/experiment/visualizations/correlation-pairs";
 import { filterColumnsForRole } from "@repo/api/domains/experiment/visualizations/experiment-visualization-role-rules";
 import { useTranslation } from "@repo/i18n";
 
 import { MultiColumnShelf } from "../../../../workspace/shelves/multi-column-shelf";
-import { correlationPairFunctions } from "../../../data/correlation-alias";
 import { dataSourcesByRole } from "../../../data/data-sources";
 import type { ChartPanelProps, ShelfDef } from "../../../types";
 

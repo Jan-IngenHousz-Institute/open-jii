@@ -10,6 +10,10 @@ import type {
   ExperimentDataFilter,
   ExperimentDataJoin,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
+import {
+  compactAggregation,
+  readColumnsOf,
+} from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import type {
   ExperimentChartDataConfig,
   ExperimentVisualization,
@@ -18,7 +22,6 @@ import type {
 import { experimentVisualizationIndexOptions } from "../../hooks/experiment/useExperimentVisualizationIndex/useExperimentVisualizationIndex";
 import { useTableRowCounts } from "../../hooks/experiment/useTableRowCounts/useTableRowCounts";
 import { drawsFromBuckets } from "../experiment-visualizations/charts/cartesian/zoom-read-plan";
-import { readColumnsOf } from "../experiment-visualizations/charts/data/data-sources";
 import { readFiltersOf, useDashboardFilterResolver } from "./dashboard-filters-context";
 
 /** One request serving every visualization on a table with the same filters. */
@@ -34,8 +37,8 @@ export interface OwnRead {
   join?: ExperimentDataJoin;
   tableName: string;
   columns: string[];
-  filters: ExperimentDataFilter[] | undefined;
-  aggregation: ExperimentDataAggregation | undefined;
+  filters?: ExperimentDataFilter[];
+  aggregation?: ExperimentDataAggregation;
 }
 
 /** A group waiting on its table's size, since one of its charts may leave it to read buckets. */
@@ -116,13 +119,6 @@ export function useDashboardSharedRead(
     return plan;
   }
   return covers(plan, own) ? plan : undefined;
-}
-
-/** True when the aggregation would change the row set, the data hook's own rule. */
-export function isAggregationActive(aggregation: ExperimentDataAggregation | undefined): boolean {
-  const groupBy = (aggregation?.groupBy ?? []).filter((item) => item.column.length > 0);
-  const functions = (aggregation?.functions ?? []).filter((item) => item.column.length > 0);
-  return groupBy.length > 0 || functions.length > 0;
 }
 
 /**
@@ -220,7 +216,7 @@ function memberOf(
   const canJoinGroup =
     Boolean(dataConfig.tableName) &&
     !dataConfig.join &&
-    !isAggregationActive(dataConfig.aggregation);
+    compactAggregation(dataConfig.aggregation) === undefined;
   if (!canJoinGroup) {
     return undefined;
   }
@@ -255,7 +251,7 @@ function commonestX(members: GroupMember[]): string | undefined {
 
 function covers(plan: SharedRead, own: OwnRead): boolean {
   const sameTable = plan.tableName === own.tableName;
-  if (!sameTable || own.join || isAggregationActive(own.aggregation)) {
+  if (!sameTable || own.join || compactAggregation(own.aggregation)) {
     return false;
   }
   if (JSON.stringify(plan.filters ?? []) !== JSON.stringify(own.filters ?? [])) {

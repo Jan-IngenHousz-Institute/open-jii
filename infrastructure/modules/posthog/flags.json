@@ -66,6 +66,18 @@
     "tags": ["backend", "feature"],
     "filters": { "groups": [{ "rollout_percentage": 0 }] }
   },
+  "assistant-answers": {
+    "name": "Ask openJII answers new questions. 0% rollout = answers paused, threads stay readable. The payload sets the model, effort and daily questions per researcher; change it and the release condition in flags.json.",
+    "active": true,
+    "continuity": false,
+    "tags": ["backend", "feature"],
+    "filters": {
+      "groups": [{ "rollout_percentage": 0 }],
+      "payloads": {
+        "true": "{\"model\":\"gpt-6-1-terra\",\"effort\":\"medium\",\"dailyQuestions\":40}"
+      }
+    }
+  },
   "macro-deletion": {
     "name": "Macro deletion",
     "active": false,

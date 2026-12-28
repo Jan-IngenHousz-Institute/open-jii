@@ -1,10 +1,10 @@
+import { rowKeyForSource } from "@repo/api/domains/experiment/visualizations/chart-data-request";
 import type { ExperimentDataSourceConfig } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import type { HeatmapSeriesData } from "@repo/ui/components/charts/heatmap";
 
 import type { ChartFormConfig } from "../../chart-config";
 import { resolveColorscale, sampleColorscale, steppedColorscale } from "../../colors/colorscales";
 import { CATEGORY_PALETTE } from "../../colors/palettes";
-import { rowKeyForSource } from "../../data/aggregation";
 import { dataSourcesByRole } from "../../data/data-sources";
 import { prepareMatrixPivot } from "../../data/pivot-to-matrix";
 import type { HeatmapColorMode, HeatmapValueRange } from "./options";

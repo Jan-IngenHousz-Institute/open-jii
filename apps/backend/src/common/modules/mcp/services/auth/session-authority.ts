@@ -1,5 +1,5 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import { ForbiddenException } from "@nestjs/common";
+import { ForbiddenException, HttpException, UnauthorizedException } from "@nestjs/common";
 
 import { agentWritesEnabled } from "@repo/auth/mcp";
 import { isLivingUser, lockUserAccount } from "@repo/database";
@@ -20,6 +20,9 @@ export interface AssistantCaller {
   changesWithoutAsking(): Promise<boolean>;
 }
 
+/** The researcher may no longer use the assistant at all, so more than this one call has to end. */
+export class AssistantAccessEnded extends HttpException {}
+
 /** A researcher using the assistant in their own web session. */
 export class SessionAuthority implements OperationAuthority {
   /** Identifies log lines only. It carries no token or scope, so it cannot authorize anything. */
@@ -39,8 +42,14 @@ export class SessionAuthority implements OperationAuthority {
 
   // The flag comes first because it is the slowest, and the account may close meanwhile.
   async resolve() {
-    if (!(await this.caller.mayUseAssistant())) throw new ForbiddenException();
-    return this.identity.resolve({ authInfo: this.agent });
+    if (!(await this.caller.mayUseAssistant())) throw new AssistantAccessEnded("Forbidden", 403);
+    try {
+      return await this.identity.resolve({ authInfo: this.agent });
+    } catch (error) {
+      if (error instanceof UnauthorizedException)
+        throw new AssistantAccessEnded(error.message, 401);
+      throw error;
+    }
   }
 
   permit(principal: OperationPrincipal, signal: AbortSignal, mutation: boolean): WriteGrant {
