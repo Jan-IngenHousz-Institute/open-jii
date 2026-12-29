@@ -11,7 +11,6 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Injectable } from "@nestjs/common";
 
 import { ErrorCodes } from "../../../../utils/error-codes";
-import { getErrorMessage } from "../../../../utils/error-message";
 import { AppError, Result, tryCatch } from "../../../../utils/fp-utils";
 import { AwsConfigService } from "../config/config.service";
 import type { IotUploadUrl, PutImageRequest, SignedDownloadUrl } from "./s3.types";
@@ -210,7 +209,15 @@ export class AwsS3Service {
     action: "write" | "delete" | "list",
     code: ErrorCodes,
   ): AppError {
-    return AppError.internal(`Image ${action} failed: ${getErrorMessage(error)}`, code);
+    return AppError.internal(`Image ${action} failed: ${this.reasonOf(error)}`, code);
+  }
+
+  /** The error's message, or its code: a refused connection to localhost has only a code. */
+  private reasonOf(error: unknown): string {
+    if (!(error instanceof Error)) {
+      return "Unknown error";
+    }
+    return error.message || ("code" in error ? String(error.code) : error.name);
   }
 
   private toAppError(error: unknown, code: ErrorCodes): AppError {

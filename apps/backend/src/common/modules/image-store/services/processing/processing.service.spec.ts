@@ -259,6 +259,19 @@ describe("ImageProcessingService", () => {
       expect((await pixelAt(output, 128, 128))[3]).toBe(0);
     });
 
+    it("reads a photo with stray bytes between two segments, which the library warns about", async () => {
+      const photo = await noise(300, 300).jpeg().toBuffer();
+      const afterFirstSegment = 4 + photo.readUInt16BE(4);
+      const odd = Buffer.concat([
+        photo.subarray(0, afterFirstSegment),
+        Buffer.from([0, 0, 0]),
+        photo.subarray(afterFirstSegment),
+      ]);
+      await expect(sharp(odd).stats()).rejects.toThrow("extraneous bytes");
+
+      await processed(odd);
+    });
+
     it("enlarges a small image", async () => {
       const output = await processed(await solid(20, 20, GREEN).png().toBuffer());
 

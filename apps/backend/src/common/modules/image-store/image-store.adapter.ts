@@ -1,5 +1,4 @@
 import { Injectable } from "@nestjs/common";
-import { createHash } from "node:crypto";
 
 import { ErrorCodes } from "../../utils/error-codes";
 import { AppError, failure, success } from "../../utils/fp-utils";
@@ -19,7 +18,7 @@ import { ImageProcessingService } from "./services/processing/processing.service
 const CACHE_CONTROL = "public, max-age=300, s-maxage=86400";
 
 const OWNER_ID = /^[A-Za-z0-9_-]+$/;
-const CONTENT_HASH = /^[0-9a-f]{64}$/;
+const IMAGE_NAME = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 @Injectable()
 export class ImageStoreAdapter {
@@ -28,7 +27,7 @@ export class ImageStoreAdapter {
     private readonly processingService: ImageProcessingService,
   ) {}
 
-  /** The same image gets the same key again: do not delete the old one when they are equal. */
+  /** Every upload gets a key of its own, also for an image stored before. */
   async store({ kind, ownerId, bytes }: StoreImageRequest): Promise<Result<{ key: string }>> {
     const refusal = this.refusalFor(ownerId);
     if (refusal) {
@@ -41,8 +40,7 @@ export class ImageStoreAdapter {
     }
 
     const { format } = IMAGE_KINDS[kind];
-    const hash = createHash("sha256").update(processed.value).digest("hex");
-    const key = `${this.ownerFolder(kind, ownerId)}${hash}.${format}`;
+    const key = `${this.ownerFolder(kind, ownerId)}${crypto.randomUUID()}.${format}`;
     const written = await this.awsAdapter.putImage({
       key,
       body: processed.value,
@@ -56,9 +54,12 @@ export class ImageStoreAdapter {
     return success({ key });
   }
 
-  /** The public address of a stored image. Built when it is read, so that the domain can change. */
-  urlOf(key: string): string {
-    return `${this.awsAdapter.getImagesConfig().baseUrl}/${key}`;
+  /**
+   * The public address of a stored image, or `null` where the store is not configured. Built when
+   * it is read, so that the domain can change.
+   */
+  urlOf(key: string): string | null {
+    return this.isConfigured() ? `${this.awsAdapter.getImagesConfig().baseUrl}/${key}` : null;
   }
 
   /**
@@ -126,8 +127,12 @@ export class ImageStoreAdapter {
     });
   }
 
+  private isConfigured(): boolean {
+    return this.awsAdapter.getImagesConfig().bucketName !== "";
+  }
+
   private refusalFor(ownerId: string): AppError | null {
-    if (this.awsAdapter.getImagesConfig().bucketName === "") {
+    if (!this.isConfigured()) {
       return AppError.unavailable(
         "The image store is not configured",
         ErrorCodes.IMAGE_STORE_NOT_CONFIGURED,
@@ -150,7 +155,7 @@ export class ImageStoreAdapter {
     return (
       key.startsWith(folder) &&
       key.endsWith(extension) &&
-      CONTENT_HASH.test(key.slice(folder.length, -extension.length))
+      IMAGE_NAME.test(key.slice(folder.length, -extension.length))
     );
   }
 }

@@ -6,7 +6,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
 
 import { ErrorCodes } from "../../../../utils/error-codes";
-import { getErrorMessage } from "../../../../utils/error-message";
 import { AwsAdapter } from "../../../aws/aws.adapter";
 import { ImageStoreAdapter } from "../../image-store.adapter";
 
@@ -55,7 +54,7 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
         "store",
         async () => {
           key = await this.storeTestImage(owner, "white");
-          url = this.imageStore.urlOf(key);
+          url = this.addressOf(key);
         },
       ],
       ["load", () => this.expectImage(url)],
@@ -64,7 +63,7 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
       [
         "sweep",
         async () => {
-          url = this.imageStore.urlOf(await this.storeTestImage(owner, "black"));
+          url = this.addressOf(await this.storeTestImage(owner, "black"));
           await this.sweep(owner, url);
         },
       ],
@@ -79,10 +78,10 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
           msg: "Image store self-check step failed",
           operation: "selfCheck",
           ...failure,
-          error: getErrorMessage(error),
+          error: this.reasonOf(error),
         });
         if (step === "load") {
-          await this.cleanUp(owner, key);
+          await this.cleanUp(owner, key, url);
         }
         this.logger.error({
           msg: `Image store self-check failed at step "${step}"`,
@@ -118,6 +117,14 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
     return stored.value.key;
   }
 
+  private addressOf(key: string): string {
+    const url = this.imageStore.urlOf(key);
+    if (url === null) {
+      throw new Error("The image store is not configured");
+    }
+    return url;
+  }
+
   private async expectImage(url: string): Promise<void> {
     const { status, contentType } = await this.request(url);
     if (status !== 200 || contentType !== "image/webp") {
@@ -148,8 +155,7 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
   }
 
   /** Without this, a broken address would leave one more image in the store at every start. */
-  private async cleanUp(owner: TestOwner, key: string): Promise<void> {
-    const url = this.imageStore.urlOf(key);
+  private async cleanUp(owner: TestOwner, key: string, url: string): Promise<void> {
     try {
       await this.deleteTestImage(owner, key);
       this.logger.log({
@@ -163,7 +169,7 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
         operation: "selfCheck",
         errorCode: ErrorCodes.IMAGE_STORE_SELF_CHECK_FAILED,
         url,
-        error: getErrorMessage(error),
+        error: this.reasonOf(error),
       });
     }
   }
@@ -181,7 +187,7 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
         }
         lastAnswer = `it still answers ${status}`;
       } catch (error) {
-        lastAnswer = `the last request got no answer: ${getErrorMessage(error)}`;
+        lastAnswer = `the last request got no answer: ${this.reasonOf(error)}`;
       }
 
       if (Date.now() + this.pollEveryMs > giveUpAt) {
@@ -198,5 +204,13 @@ export class ImageStoreSelfCheckService implements OnApplicationBootstrap {
       validateStatus: () => true,
     });
     return { status: response.status, contentType: String(response.headers["content-type"]) };
+  }
+
+  /** The error's message, or its code: a refused connection to localhost has only a code. */
+  private reasonOf(error: unknown): string {
+    if (!(error instanceof Error)) {
+      return "Unknown error";
+    }
+    return error.message || ("code" in error ? String(error.code) : error.name);
   }
 }

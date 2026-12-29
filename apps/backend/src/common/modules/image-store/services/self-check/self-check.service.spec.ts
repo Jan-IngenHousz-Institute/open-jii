@@ -9,8 +9,9 @@ import { ImageStoreAdapter } from "../../image-store.adapter";
 import { ImageStoreSelfCheckService } from "./self-check.service";
 
 const HOST = "https://images.test.org";
-const KEY = `avatars/self-check-0a1b2c3d/${"a".repeat(64)}.webp`;
-const SECOND_KEY = KEY.replaceAll("a".repeat(64), "b".repeat(64));
+const FOLDER = "avatars/self-check-0a1b2c3d";
+const KEY = `${FOLDER}/3b1f6c0e-9d2a-4c57-8e41-6a0b5d7f2c93.webp`;
+const SECOND_KEY = `${FOLDER}/c4e8a7d2-51f3-4b96-a0de-9f7c2b6e1a85.webp`;
 const PATH = `/${KEY}`;
 const SECOND_PATH = `/${SECOND_KEY}`;
 
@@ -23,13 +24,10 @@ interface LogLine {
 
 async function setup({ selfCheckEnabled = true, bucketName = "test-images" } = {}) {
   const calls: string[] = [];
-  let firstImage: Uint8Array | undefined;
   const adapter = {
-    // The same image gets the same key, as in the store itself.
-    store: vi.fn<ImageStoreAdapter["store"]>(({ bytes }) => {
+    store: vi.fn<ImageStoreAdapter["store"]>(() => {
+      const key = calls.includes("store") ? SECOND_KEY : KEY;
       calls.push("store");
-      firstImage ??= bytes;
-      const key = Buffer.from(firstImage).equals(bytes) ? KEY : SECOND_KEY;
       return Promise.resolve(success({ key }));
     }),
     urlOf: vi.fn<ImageStoreAdapter["urlOf"]>((key) => `${HOST}/${key}`),
@@ -243,6 +241,39 @@ describe("ImageStoreSelfCheckService", () => {
     ]);
     expect(stepsPassed()).toEqual(["store"]);
     expectFailureAt("load", expect.stringContaining("got 403"));
+  });
+
+  it("stops at the store when there is no address for the image", async () => {
+    const { service, adapter, calls } = await setup();
+    adapter.urlOf.mockReturnValue(null);
+
+    await service.run();
+
+    expectFailureAt("store", "The image store is not configured");
+    expect(calls).toEqual(["store"]);
+  });
+
+  it.each([
+    ["the message", new Error("Access Denied"), "Access Denied"],
+    [
+      "the message before the code",
+      Object.assign(new Error("Access Denied"), { code: "E1" }),
+      "Access Denied",
+    ],
+    [
+      "the code when the message is empty",
+      Object.assign(new AggregateError([]), { code: "ECONNREFUSED" }),
+      "ECONNREFUSED",
+    ],
+    ["the name when there is neither", new TypeError(), "TypeError"],
+    ["a fixed text for anything but an error", "boom", "Unknown error"],
+  ])("logs %s as the reason", async (_, error, reason) => {
+    const { service, adapter } = await setup();
+    adapter.store.mockRejectedValue(error);
+
+    await service.run();
+
+    expectFailureAt("store", reason);
   });
 
   it("stops at the load when the request gets no answer, and does not throw", async () => {

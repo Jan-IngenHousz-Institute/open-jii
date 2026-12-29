@@ -1,5 +1,4 @@
 import { Test } from "@nestjs/testing";
-import { createHash } from "node:crypto";
 import sharp from "sharp";
 
 import { AppError, assertFailure, assertSuccess, failure, success } from "../../utils/fp-utils";
@@ -10,9 +9,9 @@ import { ImageStoreAdapter } from "./image-store.adapter";
 import { ImageProcessingService } from "./services/processing/processing.service";
 
 const OWNER = "7f0c1a52-3a7e-4c52-9d3b-0a4f5a1f9e11";
-const HASH = "a".repeat(64);
+const NAME = "3b1f6c0e-9d2a-4c57-8e41-6a0b5d7f2c93";
 const BASE = "https://images.test.org";
-const OWN_KEY = `avatars/${OWNER}/${HASH}.webp`;
+const OWN_KEY = `avatars/${OWNER}/${NAME}.webp`;
 
 const configured: ImagesConfig = {
   bucketName: "test-images",
@@ -74,7 +73,7 @@ function photo(): Promise<Buffer> {
 
 describe("ImageStoreAdapter", () => {
   describe("store", () => {
-    it("saves the image under the owner's folder, named by its own hash, and answers its key", async () => {
+    it("saves the image under the owner's folder, under a new name, and answers its key", async () => {
       const { store, aws } = await storeWith();
 
       const result = await store.store({ kind: "avatar", ownerId: OWNER, bytes: await photo() });
@@ -82,23 +81,40 @@ describe("ImageStoreAdapter", () => {
       assertSuccess(result);
       expect(aws.putImage).toHaveBeenCalledTimes(1);
       const [sent] = aws.putImage.mock.calls[0];
-      const hash = createHash("sha256").update(sent.body).digest("hex");
-      expect(sent.key).toBe(`avatars/${OWNER}/${hash}.webp`);
+      expect(sent.key).toMatch(
+        new RegExp(`^avatars/${OWNER}/[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}\\.webp$`),
+      );
       expect(sent.contentType).toBe("image/webp");
       expect(sent.cacheControl).toBe("public, max-age=300, s-maxage=86400");
       expect((await sharp(sent.body).metadata()).format).toBe("webp");
       expect(result.value).toEqual({ key: sent.key });
     });
 
-    it("gives the same image the same key twice", async () => {
-      const { store } = await storeWith();
-      const request = { kind: "avatar", ownerId: OWNER, bytes: await photo() } as const;
+    it("keeps the same image twice when it is uploaded twice, and deletes one without the other", async () => {
+      const { store, aws } = await storeWith();
+      const bucket = new Set<string>();
+      aws.putImage.mockImplementation(({ key }) => {
+        bucket.add(key);
+        return Promise.resolve(success(undefined));
+      });
+      aws.deleteImage.mockImplementation((key) => {
+        bucket.delete(key);
+        return Promise.resolve(success(undefined));
+      });
+      const owner = { kind: "avatar", ownerId: OWNER } as const;
+      const bytes = await photo();
 
-      const first = await store.store(request);
-      const second = await store.store(request);
+      const first = await store.store({ ...owner, bytes });
+      const second = await store.store({ ...owner, bytes });
 
       assertSuccess(first);
-      expect(second).toEqual(first);
+      assertSuccess(second);
+      expect(bucket.size).toBe(2);
+      expect([...bucket]).toEqual([first.value.key, second.value.key]);
+
+      assertSuccess(await store.delete({ ...owner, key: first.value.key }));
+
+      expect([...bucket]).toEqual([second.value.key]);
     });
 
     it("sends nothing to the bucket when a check refuses the file", async () => {
@@ -168,20 +184,22 @@ describe("ImageStoreAdapter", () => {
     });
 
     it.each([
-      ["another owner's image", `avatars/someone-else/${HASH}.webp`],
+      ["another owner's image", `avatars/someone-else/${NAME}.webp`],
       [
         "another owner's image, with an id as long as this one",
-        `avatars/${OWNER.replace(/1$/, "2")}/${HASH}.webp`,
+        `avatars/${OWNER.replace(/1$/, "2")}/${NAME}.webp`,
       ],
-      ["an owner whose id starts with this one", `avatars/${OWNER}2/${HASH}.webp`],
-      ["another kind's folder", `logos/${OWNER}/${HASH}.webp`],
-      ["another extension", `avatars/${OWNER}/${HASH}.jpeg`],
-      ["a name that is not a hash", `avatars/${OWNER}/photo.webp`],
-      ["a hash in capitals", `avatars/${OWNER}/${HASH.toUpperCase()}.webp`],
-      ["a hash one character short", `avatars/${OWNER}/${HASH.slice(1)}.webp`],
-      ["a hash one character long", `avatars/${OWNER}/a${HASH}.webp`],
-      ["a key that climbs out", `avatars/${OWNER}/../someone-else/${HASH}.webp`],
-      ["a key that climbs back in", `avatars/${OWNER}/../${OWNER}/${HASH}.webp`],
+      ["an owner whose id starts with this one", `avatars/${OWNER}2/${NAME}.webp`],
+      ["another kind's folder", `logos/${OWNER}/${NAME}.webp`],
+      ["another extension", `avatars/${OWNER}/${NAME}.jpeg`],
+      ["a name that is not a UUID", `avatars/${OWNER}/photo.webp`],
+      ["a UUID in capitals", `avatars/${OWNER}/${NAME.toUpperCase()}.webp`],
+      ["a UUID one character short", `avatars/${OWNER}/${NAME.slice(1)}.webp`],
+      ["a UUID one character long", `avatars/${OWNER}/a${NAME}.webp`],
+      ["a UUID without its dashes", `avatars/${OWNER}/${NAME.replaceAll("-", "")}.webp`],
+      ["a content hash", `avatars/${OWNER}/${"a".repeat(64)}.webp`],
+      ["a key that climbs out", `avatars/${OWNER}/../someone-else/${NAME}.webp`],
+      ["a key that climbs back in", `avatars/${OWNER}/../${OWNER}/${NAME}.webp`],
       ["a key with a leading slash", `/${OWN_KEY}`],
       ["a key with something after it", `${OWN_KEY}?v=2`],
       ["the image's full address", `${BASE}/${OWN_KEY}`],
@@ -235,8 +253,14 @@ describe("ImageStoreAdapter", () => {
     it("joins the base address and the key with one slash", async () => {
       const { store, calls } = await storeWith();
 
-      expect(store.urlOf(OWN_KEY)).toBe(`https://images.test.org/avatars/${OWNER}/${HASH}.webp`);
+      expect(store.urlOf(OWN_KEY)).toBe(`https://images.test.org/avatars/${OWNER}/${NAME}.webp`);
       expect(calls).toEqual([]);
+    });
+
+    it("answers null where the store is not configured", async () => {
+      const { store } = await storeWith({ bucketName: "", baseUrl: "" });
+
+      expect(store.urlOf(OWN_KEY)).toBeNull();
     });
 
     it("follows the base address when that changes", async () => {
@@ -383,7 +407,7 @@ describe("ImageStoreAdapter", () => {
         await store.delete({
           kind: "avatar",
           ownerId,
-          key: `avatars/${ownerId}/${HASH}.webp`,
+          key: `avatars/${ownerId}/${NAME}.webp`,
         }),
         await store.deleteAll({ kind: "avatar", ownerId }),
       ];

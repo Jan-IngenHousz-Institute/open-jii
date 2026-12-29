@@ -2,7 +2,6 @@ import { CloudFrontClient, CreateInvalidationCommand } from "@aws-sdk/client-clo
 import { Injectable } from "@nestjs/common";
 
 import { ErrorCodes } from "../../../../utils/error-codes";
-import { getErrorMessage } from "../../../../utils/error-message";
 import { AppError, Result, tryCatch } from "../../../../utils/fp-utils";
 import { AwsConfigService } from "../config/config.service";
 import type { InvalidationRequest } from "./cloudfront.types";
@@ -32,9 +31,17 @@ export class AwsCloudFrontService {
       },
       (error) =>
         AppError.internal(
-          `CloudFront invalidation failed: ${getErrorMessage(error)}`,
+          `CloudFront invalidation failed: ${this.reasonOf(error)}`,
           ErrorCodes.AWS_CLOUDFRONT_INVALIDATE_FAILED,
         ),
     );
+  }
+
+  /** The error's message, or its code: a refused connection to localhost has only a code. */
+  private reasonOf(error: unknown): string {
+    if (!(error instanceof Error)) {
+      return "Unknown error";
+    }
+    return error.message || ("code" in error ? String(error.code) : error.name);
   }
 }
