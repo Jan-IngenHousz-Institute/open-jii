@@ -32,6 +32,8 @@ const sdkOnlyEnv = new Set([
   "NEXT_RUNTIME",
   // Set by the migrations workflow for the migration container; no app reads it.
   "SKIP_CLICKHOUSE_MIGRATIONS",
+  // Set by the web test config for its own run; nobody configures it.
+  "TZ",
 ]);
 
 async function sourceFiles(directory: string): Promise<string[]> {
