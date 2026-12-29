@@ -103,12 +103,12 @@ export class ImageStoreAdapter {
     }
 
     const removed = await this.awsAdapter.deleteImages(listed.value);
+    // Also after a failed delete, which may have removed some of the files, and for an empty
+    // folder, because an earlier call may have failed after it deleted them.
+    const invalidated = await this.dropCdnCopies(`/${folder}*`);
     if (removed.isFailure()) {
       return removed;
     }
-
-    // Also for an empty folder: an earlier call may have failed after it deleted the files.
-    const invalidated = await this.dropCdnCopies(`/${folder}*`);
     if (invalidated.isFailure()) {
       return invalidated;
     }

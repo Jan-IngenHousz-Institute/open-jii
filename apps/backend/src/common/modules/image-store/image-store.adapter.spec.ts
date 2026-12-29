@@ -326,7 +326,7 @@ describe("ImageStoreAdapter", () => {
       expect(answers).toEqual([success({ deleted: 3 }), success({ deleted: 0 })]);
     });
 
-    it("leaves a failure halfway for the next call to finish", async () => {
+    it("drops the folder from the CDN after a failure halfway, and leaves the rest for the next call", async () => {
       const { store, aws, calls } = await storeWith();
       const bucket = holdImages(aws, [...own, ...others]);
       aws.deleteImages.mockImplementationOnce(() => {
@@ -338,13 +338,42 @@ describe("ImageStoreAdapter", () => {
 
       assertFailure(first);
       expect(first.error.code).toBe("AWS_S3_DELETE_FAILED");
-      expect(calls).toEqual([]);
+      expect(calls).toEqual(["invalidate"]);
+      expect(aws.invalidateDistribution).toHaveBeenCalledWith({
+        distributionId: "E123",
+        paths: [`/avatars/${OWNER}/*`],
+      });
 
       const second = await store.deleteAll(request);
 
       expect(second).toEqual(success({ deleted: 2 }));
       expect([...bucket]).toEqual(others);
-      expect(calls).toEqual(["invalidate"]);
+      expect(calls).toEqual(["invalidate", "invalidate"]);
+    });
+
+    it("answers the failed delete when the invalidation fails too", async () => {
+      const { store, aws } = await storeWith();
+      aws.deleteImages.mockResolvedValue(failure(AppError.internal("no", "AWS_S3_DELETE_FAILED")));
+      aws.invalidateDistribution.mockResolvedValue(
+        failure(AppError.internal("no", "AWS_CLOUDFRONT_INVALIDATE_FAILED")),
+      );
+
+      const result = await store.deleteAll(request);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("AWS_S3_DELETE_FAILED");
+      expect(aws.invalidateDistribution).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends no invalidation after a failed delete where there is no CDN", async () => {
+      const { store, aws, calls } = await storeWith({ cloudfrontDistributionId: "" });
+      aws.deleteImages.mockResolvedValue(failure(AppError.internal("no", "AWS_S3_DELETE_FAILED")));
+
+      const result = await store.deleteAll(request);
+
+      assertFailure(result);
+      expect(result.error.code).toBe("AWS_S3_DELETE_FAILED");
+      expect(calls).toEqual(["list"]);
     });
 
     it("deletes nothing when the images cannot be listed", async () => {
