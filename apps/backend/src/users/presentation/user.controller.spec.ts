@@ -355,6 +355,81 @@ describe("UserController", () => {
   });
 
   describe("createUserProfile", () => {
+    const save = (userId: string, body: Record<string, unknown>) =>
+      testApp
+        .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
+        .withAuth(userId)
+        .send(body);
+
+    async function registration(userId: string) {
+      const [row] = await testApp.database
+        .select({ registered: users.registered, acceptedAt: users.termsAcceptedAt })
+        .from(users)
+        .where(eq(users.id, userId));
+      return row;
+    }
+
+    it.each([{}, { acceptedTerms: false }, { acceptedTerms: "true" }])(
+      "refuses registration without explicit acceptance (%j) and writes nothing",
+      async (terms) => {
+        const id = await testApp.createTestUser({ registered: false, createProfile: false });
+        await save(id, { firstName: "Ada", lastName: "Lovelace", ...terms }).expect(
+          StatusCodes.BAD_REQUEST,
+        );
+        expect(await registration(id)).toEqual({ registered: false, acceptedAt: null });
+        expect(
+          await testApp.database.select().from(profiles).where(eq(profiles.userId, id)),
+        ).toEqual([]);
+      },
+    );
+
+    it("requires acceptance for a first profile even if the account was already marked registered", async () => {
+      const id = await testApp.createTestUser({ registered: true, createProfile: false });
+      await save(id, { firstName: "Ada", lastName: "Lovelace" }).expect(StatusCodes.BAD_REQUEST);
+      expect(await registration(id)).toEqual({ registered: true, acceptedAt: null });
+    });
+
+    it("records the server time once, even when registration is retried or the profile changes", async () => {
+      const id = await testApp.createTestUser({ registered: false, createProfile: false });
+      const body = {
+        firstName: "Ada",
+        lastName: "Lovelace",
+        acceptedTerms: true,
+        termsAcceptedAt: "2000-01-01",
+      };
+      await save(id, body).expect(StatusCodes.CREATED);
+      const first = await registration(id);
+      expect(first.registered).toBe(true);
+      expect(first.acceptedAt).toBeInstanceOf(Date);
+      expect(first.acceptedAt?.getUTCFullYear()).not.toBe(2000);
+
+      await save(id, body).expect(StatusCodes.CREATED);
+      await save(id, { bio: "Mathematician" }).expect(StatusCodes.CREATED);
+      expect(await registration(id)).toEqual(first);
+      const response = await testApp
+        .get(testApp.resolveOrpcPath(contract.users.getUser, { id }))
+        .withAuth(id)
+        .expect(StatusCodes.OK);
+      expect(response.body).not.toHaveProperty("termsAcceptedAt");
+    });
+
+    it("requires acceptance to finish an incomplete registration even if a profile exists", async () => {
+      const id = await testApp.createTestUser({ registered: false });
+      const name = { firstName: "Ada", lastName: "Lovelace" };
+      await save(id, name).expect(StatusCodes.BAD_REQUEST);
+      expect(await registration(id)).toEqual({ registered: false, acceptedAt: null });
+      await save(id, { ...name, acceptedTerms: true }).expect(StatusCodes.CREATED);
+      const account = await registration(id);
+      expect(account.registered).toBe(true);
+      expect(account.acceptedAt).toBeInstanceOf(Date);
+    });
+
+    it("does not invent acceptance dates for edits to a previously registered account", async () => {
+      await save(testUserId, { acceptedTerms: true }).expect(StatusCodes.BAD_REQUEST);
+      await save(testUserId, { activated: false, acceptedTerms: true }).expect(StatusCodes.CREATED);
+      expect(await registration(testUserId)).toEqual({ registered: true, acceptedAt: null });
+    });
+
     it("should successfully create a user profile", async () => {
       const response = await testApp
         .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
@@ -385,7 +460,7 @@ describe("UserController", () => {
       await testApp
         .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
         .withAuth(newUserId)
-        .send({ firstName: "Test" })
+        .send({ firstName: "Test", acceptedTerms: true })
         .expect(StatusCodes.BAD_REQUEST);
 
       await testApp
@@ -442,13 +517,13 @@ describe("UserController", () => {
       },
     );
 
-    it("answers a first profile with an empty body by asking for the name", async () => {
+    it("asks for the name when a person accepts the terms without supplying one", async () => {
       const newUserId = await testApp.createTestUser({ createProfile: false });
 
       const res: SuperTestResponse<ErrorResponse> = await testApp
         .post(testApp.resolveOrpcPath(contract.users.createUserProfile))
         .withAuth(newUserId)
-        .send({})
+        .send({ acceptedTerms: true })
         .expect(StatusCodes.BAD_REQUEST);
 
       expect(res.body.message).toBe("A first and last name are needed to create a profile");
@@ -744,7 +819,9 @@ describe("UserController", () => {
     it("accepts lists without a starting list when they create the profile", async () => {
       const newUserId = await testApp.createTestUser({ createProfile: false });
 
-      await save(newUserId, { ...name, ...fields }).expect(StatusCodes.CREATED);
+      await save(newUserId, { ...name, ...fields, acceptedTerms: true }).expect(
+        StatusCodes.CREATED,
+      );
 
       expect(await readProfile(newUserId, newUserId)).toMatchObject(fields);
     });

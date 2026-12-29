@@ -56,7 +56,12 @@ it("requests and verifies a registration code on the signed-in account", async (
 
 describe("saveProfile", () => {
   it("saves the profile through the backend", async () => {
-    const profile = { firstName: "Ada", lastName: "Lovelace", avatarUrl: null };
+    const profile = {
+      firstName: "Ada",
+      lastName: "Lovelace",
+      avatarUrl: null,
+      acceptedTerms: true as const,
+    };
 
     await saveProfile(profile);
 

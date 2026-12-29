@@ -1,10 +1,10 @@
-import { Injectable, Logger, Inject } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
+
+import type { CreateUserProfileBody } from "@repo/api/domains/user/user.schema";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
-import { failure, AppError, success } from "../../../../common/utils/fp-utils";
-import { UserDto, CreateUserProfileDto, UpdateUserDto } from "../../../core/models/user.model";
-import type { DatabricksPort } from "../../../core/ports/databricks.port";
-import { DATABRICKS_PORT } from "../../../core/ports/databricks.port";
+import { failure, AppError } from "../../../../common/utils/fp-utils";
+import type { UserDto } from "../../../core/models/user.model";
 import { UserRepository } from "../../../core/repositories/user.repository";
 import { SaveUserProfileService } from "../../services/save-user-profile/save-user-profile";
 
@@ -14,11 +14,10 @@ export class CreateUserProfileUseCase {
 
   constructor(
     private readonly userRepository: UserRepository,
-    @Inject(DATABRICKS_PORT) private readonly databricksPort: DatabricksPort,
     private readonly saveUserProfile: SaveUserProfileService,
   ) {}
 
-  async execute(data: CreateUserProfileDto, userId: string) {
+  async execute({ acceptedTerms, ...data }: CreateUserProfileBody, userId: string) {
     this.logger.log({
       msg: "Creating user profile",
       operation: "createUserProfile",
@@ -53,20 +52,12 @@ export class CreateUserProfileUseCase {
         return failure(AppError.badRequest("There is nothing to save in this request"));
       }
 
-      const userProfileResult = await this.saveUserProfile.save(userId, data);
+      const registering = !user.registered || !existingProfileResult.value;
+      if (registering && acceptedTerms !== true) {
+        return failure(AppError.badRequest("Accept the terms and conditions to register"));
+      }
 
-      return userProfileResult.chain(async (userProfile) => {
-        // Update the user with the registered flag
-        const updatedUser: UpdateUserDto = {
-          registered: true,
-        };
-        const updatedResult = await this.userRepository.update(userId, updatedUser);
-        if (updatedResult.isFailure()) {
-          return failure(AppError.notFound(`Cannot update user with ID ${userId}`));
-        }
-
-        return success(userProfile);
-      });
+      return this.saveUserProfile.save(userId, data, registering ? "registration" : undefined);
     });
   }
 }

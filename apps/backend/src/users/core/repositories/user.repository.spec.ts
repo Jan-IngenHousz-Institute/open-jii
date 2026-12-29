@@ -1562,6 +1562,11 @@ describe("UserRepository", () => {
         email: "delete@example.com",
       });
 
+      await testApp.database
+        .update(users)
+        .set({ termsAcceptedAt: new Date() })
+        .where(eq(users.id, userToDeleteId));
+
       // Act
       const result = await closeAccount(repository, userToDeleteId);
 
@@ -1578,6 +1583,7 @@ describe("UserRepository", () => {
       expect(userRow.email).not.toBe("delete@example.com"); // Email is anonymized, not null
       expect(userRow.email).toMatch(/^deleted-/); // Starts with deleted- prefix
       expect(userRow.image).toBeNull();
+      expect(userRow.termsAcceptedAt).toBeNull();
       expect(userRow.emailVerified).toBe(false); // NOT NULL constraint, defaults to false
       expect(userRow.name).toBe("Deleted User");
 
@@ -1931,6 +1937,14 @@ describe("UserRepository", () => {
 
       expect(await canRead()).toBe(false);
     });
+  });
+
+  it("fails registration when the account no longer exists", async () => {
+    const result = await repository.transaction((tx) =>
+      repository.register(tx, "00000000-0000-0000-0000-000000000000"),
+    );
+    assertFailure(result);
+    expect(result.error.code).toBe("NOT_FOUND");
   });
 
   describe("createOrUpdateUserProfile", () => {

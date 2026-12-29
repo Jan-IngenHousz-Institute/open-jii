@@ -170,6 +170,14 @@ describe("User Schema", () => {
   });
 
   describe("zCreateUserProfileBody", () => {
+    it("accepts explicit agreement and strips client-supplied acceptance dates", () => {
+      expect(
+        zCreateUserProfileBody.parse({ acceptedTerms: true, termsAcceptedAt: "2000-01-01" }),
+      ).toEqual({ acceptedTerms: true });
+      expect(zCreateUserProfileBody.safeParse({ acceptedTerms: false }).success).toBe(false);
+      expect(zCreateUserProfileBody.safeParse({ acceptedTerms: "true" }).success).toBe(false);
+    });
+
     it("should validate required fields", () => {
       const profile = {
         firstName: "John",

@@ -68,7 +68,7 @@ describe("only saving a profile completes a registration", () => {
   async function saveProfile(userId: string) {
     const saved = await testApp.module
       .get(CreateUserProfileUseCase)
-      .execute({ firstName: "Carol", lastName: "Ndlovu" }, userId);
+      .execute({ firstName: "Carol", lastName: "Ndlovu", acceptedTerms: true }, userId);
     assertSuccess(saved);
   }
 
@@ -117,7 +117,9 @@ describe("only saving a profile completes a registration", () => {
     expect(await cached.json()).toMatchObject({ user: { registered: false } });
 
     const fresh = await request("/get-session?disableCookieCache=true", { method: "GET", cookie });
-    expect(await fresh.json()).toMatchObject({ user: { registered: true } });
+    const session: unknown = await fresh.json();
+    expect(session).toMatchObject({ user: { registered: true } });
+    expect(session).not.toHaveProperty("user.termsAcceptedAt");
     // The first cookie of a name wins, as the refreshed one replaces the old one in a browser.
     const refreshedCookie = `${cookieFrom(fresh)}; ${cookie}`;
     const next = await request("/get-session", { method: "GET", cookie: refreshedCookie });

@@ -8,8 +8,7 @@ import { authClient } from "@repo/auth/client";
 
 import { RegistrationForm } from "./registration-form";
 
-// Unlike registration-form.test.tsx, this keeps the real useRefreshSession: its success handler
-// revalidates auth, and that revalidation is what sends a sibling-app sign-in away.
+// The session refresh revalidates auth, which sends a sibling-app sign-in away.
 const { mockSubscribeNewsletter, events } = vi.hoisted(() => ({
   mockSubscribeNewsletter: vi.fn(),
   events: [] as string[],

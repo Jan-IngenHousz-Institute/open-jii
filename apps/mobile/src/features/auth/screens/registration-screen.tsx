@@ -114,7 +114,9 @@ export default function RegistrationScreen() {
   }
 
   async function register() {
+    if (!values.acceptedTerms) return;
     await registration.mutateAsync({
+      acceptedTerms: values.acceptedTerms,
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
       avatarUrl: user?.image ?? null,

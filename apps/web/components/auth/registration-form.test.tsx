@@ -29,13 +29,6 @@ vi.mock("~/lib/orpc", () => ({
 
 vi.mock("@repo/ui/hooks/use-toast", () => ({ toast: toastMock }));
 
-const mockRefreshSession = vi.fn();
-vi.mock("~/hooks/auth/useRefreshSession/useRefreshSession", () => ({
-  useRefreshSession: () => ({
-    mutateAsync: mockRefreshSession,
-  }),
-}));
-
 const createUserProfileMock = vi.fn();
 vi.mock("~/hooks/profile/useCreateUserProfile/useCreateUserProfile", () => ({
   useCreateUserProfile: (opts: { onSuccess?: () => Promise<void> | void }) => ({
@@ -67,7 +60,7 @@ describe("RegistrationForm", () => {
     vi.mocked(useRouter).mockReturnValue({ push: pushMock } as unknown as ReturnType<
       typeof useRouter
     >);
-    mockRefreshSession.mockResolvedValue({ data: createSession(), error: null });
+    vi.mocked(authClient.getSession).mockResolvedValue({ data: createSession(), error: null });
     createUserProfileMock.mockResolvedValue(undefined);
     mockSubscribeNewsletter.mockResolvedValue({ status: "subscribed" });
   });
@@ -144,6 +137,7 @@ describe("RegistrationForm", () => {
         firstName: "Jane",
         lastName: "Doe",
         avatarUrl: null,
+        acceptedTerms: true,
       });
     });
   });
@@ -160,7 +154,7 @@ describe("RegistrationForm", () => {
 
     await waitFor(() => {
       expect(createUserProfileMock).toHaveBeenCalled();
-      expect(mockRefreshSession).toHaveBeenCalled();
+      expect(authClient.getSession).toHaveBeenCalledWith({ query: { disableCookieCache: true } });
       expect(pushMock).toHaveBeenCalledWith("/dashboard");
     });
   });
@@ -386,13 +380,19 @@ describe("RegistrationForm", () => {
   });
 
   it.each([
-    ["cannot be read", { data: null, error: { message: "Server error" } }],
+    [
+      "cannot be read",
+      {
+        data: null,
+        error: { message: "Server error", status: 500, statusText: "Internal Server Error" },
+      },
+    ],
     [
       "is still unregistered",
       { data: createSession({ user: { registered: false } }), error: null },
     ],
   ])("stays on the form when the refreshed session %s", async (_, session) => {
-    mockRefreshSession.mockResolvedValue(session);
+    vi.mocked(authClient.getSession).mockResolvedValueOnce(session);
 
     render(<RegistrationForm {...defaultProps} />);
 
@@ -408,8 +408,11 @@ describe("RegistrationForm", () => {
       expect(toastMock).toHaveBeenCalledWith({ description: "registration.errorMessage" });
     });
 
-    // Should not navigate on error
     expect(pushMock).not.toHaveBeenCalled();
+    const retry = screen.getByRole("button", { name: "registration.register" });
+    await waitFor(() => expect(retry).toBeEnabled());
+    await user.click(retry);
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/dashboard"));
   });
 
   it("handles form submission error and resets pending state", async () => {
@@ -659,7 +662,7 @@ describe("RegistrationForm", () => {
         }),
       );
       await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/platform"));
-      expect(mockRefreshSession).toHaveBeenCalled();
+      expect(authClient.getSession).toHaveBeenCalledWith({ query: { disableCookieCache: true } });
       expect(createUserProfileMock).not.toHaveBeenCalled();
     });
 
@@ -681,7 +684,7 @@ describe("RegistrationForm", () => {
       await submitCode(user);
 
       expect(await screen.findByText("Invalid OTP")).toBeInTheDocument();
-      expect(mockRefreshSession).not.toHaveBeenCalled();
+      expect(authClient.getSession).not.toHaveBeenCalled();
     });
 
     it("does not confirm the address again when only the profile step is retried", async () => {

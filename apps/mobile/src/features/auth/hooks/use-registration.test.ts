@@ -34,7 +34,12 @@ function wrapper({ children }: { children: React.ReactNode }) {
   return React.createElement(QueryClientProvider, { client: queryClient }, children);
 }
 
-const profile = { firstName: "Ada", lastName: "Lovelace", avatarUrl: null };
+const profile = {
+  firstName: "Ada",
+  lastName: "Lovelace",
+  avatarUrl: null,
+  acceptedTerms: true as const,
+};
 
 beforeEach(() => {
   vi.resetAllMocks();

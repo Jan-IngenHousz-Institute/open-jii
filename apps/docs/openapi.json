@@ -39148,6 +39148,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "acceptedTerms": {
+                    "type": "boolean",
+                    "const": true,
+                    "description": "Required to create a profile or complete registration. Omit on profile edits."
+                  },
                   "firstName": {
                     "type": "string",
                     "minLength": 2,

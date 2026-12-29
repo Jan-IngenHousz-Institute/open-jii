@@ -12,12 +12,14 @@ import type { ExperimentDto } from "../../../experiments/core/models/experiment.
 export const createUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
+  termsAcceptedAt: true,
 });
 export const updateUserSchema = createInsertSchema(users).partial().omit({
   id: true,
   createdAt: true,
+  termsAcceptedAt: true,
 });
-export const selectUserSchema = createSelectSchema(users);
+export const selectUserSchema = createSelectSchema(users).omit({ termsAcceptedAt: true });
 export const createUserProfileSchema = createInsertSchema(profiles)
   .omit({
     id: true,

@@ -106,6 +106,7 @@ describe("RegistrationScreen", () => {
       firstName: "Ada",
       lastName: "Lovelace",
       avatarUrl: "https://example.test/a.png",
+      acceptedTerms: true,
       newsletterOptIn: true,
     });
     expect(sendOtp).not.toHaveBeenCalled();

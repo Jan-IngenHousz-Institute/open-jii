@@ -1,8 +1,11 @@
-import { createSession } from "@/test/factories";
+import { createSession, createUserProfileResponse } from "@/test/factories";
+import { server } from "@/test/msw/server";
 import { render, screen } from "@/test/test-utils";
 import { redirect } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "~/app/actions/auth";
+
+import { contract } from "@repo/api/contract";
 
 import RegisterPage from "./page";
 
@@ -29,6 +32,7 @@ describe("RegisterPage", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    server.mount(contract.users.getUserProfile, { body: createUserProfileResponse() });
     vi.mocked(auth).mockResolvedValue(createSession({ user: { registered: false } }));
   });
 
@@ -77,8 +81,35 @@ describe("RegisterPage", () => {
     expect(screen.getByRole("form", { name })).toBeInTheDocument();
   });
 
+  it.each(["test@example.com", "0000-0002-1825-0097"])(
+    "lets an account marked registered without a profile finish registration with %s",
+    async (email) => {
+      vi.mocked(auth).mockResolvedValue(createSession({ user: { email } }));
+      server.mount(contract.users.getUserProfile, {
+        status: 404,
+        body: { defined: false, code: "NOT_FOUND", status: 404, message: "Not found" },
+      });
+      render(await RegisterPage(props));
+      expect(redirect).not.toHaveBeenCalled();
+      expect(screen.getByRole("form", { name: "registration" })).toBeInTheDocument();
+    },
+  );
+
+  it.each([404, 503])(
+    "does not treat a gateway error (%i) as a missing profile",
+    async (status) => {
+      vi.mocked(auth).mockResolvedValue(createSession());
+      server.mount(contract.users.getUserProfile, { status, body: { message: "Unavailable" } });
+      await expect(RegisterPage(props)).rejects.toMatchObject({ status });
+    },
+  );
+
   it("renders registration form for unregistered authenticated user", async () => {
+    const profile = server.mount(contract.users.getUserProfile, {
+      body: createUserProfileResponse(),
+    });
     const ui = await RegisterPage(props);
+    expect(profile.called).toBe(false);
     render(ui);
     expect(screen.getByRole("navigation", { name: /main/i })).toBeInTheDocument();
     expect(screen.getByRole("form", { name: /registration/i })).toBeInTheDocument();

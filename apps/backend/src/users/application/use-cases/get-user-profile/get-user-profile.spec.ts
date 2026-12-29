@@ -184,7 +184,7 @@ describe("GetUserProfileUseCase", () => {
     const fields = {
       position: "Lab manager",
       affiliation: "Kwame Nkrumah University of Science and Technology",
-      country: "GH",
+      country: "GH" as const,
       links: [{ label: "Lab", url: "https://knust.edu.gh/x" }],
       researchInterests: ["cowpea", "drought"],
     };

@@ -224,6 +224,7 @@ export function RegistrationForm({
         firstName: data.firstName ?? "",
         lastName: data.lastName ?? "",
         avatarUrl: session?.user.image ?? null,
+        acceptedTerms: data.acceptedTerms ? true : undefined,
       });
     } catch {
       toast({ description: t("registration.errorMessage") || "Registration failed" });

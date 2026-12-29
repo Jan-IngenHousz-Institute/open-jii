@@ -95,6 +95,10 @@ const PROFILE_EXPECTED_TEXT_MAX = 1000;
 export const zExpectedText = z.string().max(PROFILE_EXPECTED_TEXT_MAX);
 
 export const zCreateUserProfileBody = z.object({
+  acceptedTerms: z
+    .literal(true)
+    .optional()
+    .describe("Required to create a profile or complete registration. Omit on profile edits."),
   firstName: z
     .string()
     .min(2)
