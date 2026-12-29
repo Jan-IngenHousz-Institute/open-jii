@@ -38,7 +38,7 @@ export function OrganizationOpenOnWebButton({
       accessibilityLabel={t("organizations:openOnWeb")}
       className="p-2 active:opacity-60"
     >
-      <ExternalLink size={size} color={color ?? themeColors.inactive} />
+      <ExternalLink size={size} color={color ?? themeColors.mutedForeground} />
     </Pressable>
   );
 }

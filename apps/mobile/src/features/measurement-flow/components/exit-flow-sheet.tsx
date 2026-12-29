@@ -2,16 +2,17 @@ import { BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
 import { useRouter } from "expo-router";
 import { ChevronRight, Pause, Trash2 } from "lucide-react-native";
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFlowStepInfo } from "~/features/measurement-flow/hooks/use-flow-step-info";
 import { teardownFlow } from "~/features/measurement-flow/services/flow-actions";
 import { useExitFlowSheetStore } from "~/features/measurement-flow/stores/use-exit-flow-sheet-store";
-import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { Button } from "~/shared/ui/Button";
 import { useBottomSheetController } from "~/shared/ui/hooks/use-bottom-sheet-controller";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 export function ExitFlowSheet() {
   const isOpen = useExitFlowSheetStore((s) => s.isOpen);
@@ -24,7 +25,7 @@ export function ExitFlowSheet() {
     else router.replace("/(tabs)/");
   };
   const insets = useSafeAreaInsets();
-  const { colors: themeColors } = useTheme();
+  const themeColors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
   const { sheetRef, renderBackdrop } = useBottomSheetController({
     visible: isOpen,
@@ -52,54 +53,56 @@ export function ExitFlowSheet() {
       enableDynamicSizing
       backdropComponent={renderBackdrop}
       onDismiss={close}
-      handleIndicatorStyle={{ backgroundColor: themeColors.inactive }}
+      handleIndicatorStyle={{ backgroundColor: themeColors.mutedForeground }}
       backgroundStyle={{ backgroundColor: themeColors.card }}
       stackBehavior="push"
     >
       <BottomSheetView className="bg-card gap-3 px-4" style={{ paddingBottom: insets.bottom + 16 }}>
-        <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 20 }}>
+        <Text className="text-foreground" style={{ fontFamily: themeFonts.bold, fontSize: 20 }}>
           {t("exitSheet.title")}
         </Text>
-        <Text className="text-muted-body text-[13.5px] leading-5">
+        <Text className="text-muted-foreground text-[13.5px] leading-5">
           {t("exitSheet.body", { step: currentStep, total: totalSteps })}
         </Text>
 
         <Pressable
           onPress={handlePause}
-          className="bg-jii-mint-light border-jii-mint flex-row items-center gap-3 rounded-2xl border p-3.5"
+          className="bg-muted border-border flex-row items-center gap-3 rounded-xl border p-3.5"
         >
           <View
             className="h-10 w-10 items-center justify-center rounded-xl"
-            style={{ backgroundColor: themeColors.brand + "30" }}
+            style={{ backgroundColor: themeColors.primary + "30" }}
           >
-            <Pause size={20} color={themeColors.brand} />
+            <Pause size={20} color={themeColors.primary} />
           </View>
           <View className="min-w-0 flex-1">
-            <Text className="text-[15px] font-bold" style={{ color: themeColors.brand }}>
+            <Text className="text-[15px] font-bold" style={{ color: themeColors.primary }}>
               {t("exitSheet.pause")}
             </Text>
-            <Text className="text-muted-body mt-0.5 text-[12.5px]">{t("exitSheet.pauseSub")}</Text>
+            <Text className="text-muted-foreground mt-0.5 text-[12.5px]">
+              {t("exitSheet.pauseSub")}
+            </Text>
           </View>
-          <ChevronRight size={20} color={themeColors.brand} />
+          <ChevronRight size={20} color={themeColors.primary} />
         </Pressable>
 
         <Pressable
           onPress={handleDiscard}
-          className="border-error/40 bg-card flex-row items-center gap-3 rounded-2xl border p-3.5"
+          className="border-destructive/40 bg-card flex-row items-center gap-3 rounded-xl border p-3.5"
         >
           <View
             className="h-10 w-10 items-center justify-center rounded-xl"
-            style={{ backgroundColor: "#fee2e2" }}
+            style={{ backgroundColor: themeColors.destructive + "30" }}
           >
-            <Trash2 size={20} color={colors.semantic.error} />
+            <Trash2 size={20} color={themeColors.destructive} />
           </View>
           <View className="min-w-0 flex-1">
-            <Text className="text-error text-[15px] font-bold">{t("exitSheet.discard")}</Text>
-            <Text className="text-muted-body mt-0.5 text-[12.5px]">
+            <Text className="text-destructive text-[15px] font-bold">{t("exitSheet.discard")}</Text>
+            <Text className="text-muted-foreground mt-0.5 text-[12.5px]">
               {t("exitSheet.discardSub")}
             </Text>
           </View>
-          <ChevronRight size={20} color={colors.semantic.error} />
+          <ChevronRight size={20} color={themeColors.destructive} />
         </Pressable>
 
         <Button title={t("exitSheet.continue")} onPress={close} variant="ghost" size="md" />

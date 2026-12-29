@@ -3,6 +3,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { ExperimentTableName } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { SqlQueryBuilder } from "../../../common/modules/databricks/services/query-builder/query-builder.base";
+import { warehouseTimedListsQuery } from "../../../common/modules/databricks/services/query-builder/timed-lists-query";
 import type { SchemaData } from "../../../common/modules/databricks/services/sql/sql.types";
 import { success } from "../../../common/utils/fp-utils";
 import type { Result } from "../../../common/utils/fp-utils";
@@ -17,6 +18,7 @@ import type { DatabricksPort } from "../../core/ports/databricks.port";
 import type {
   ExperimentTableReads,
   TableQuery,
+  TimedListRead,
 } from "../../core/ports/experiment-table-reads.port";
 import { NumberAnswersService } from "./number-answers.service";
 
@@ -72,6 +74,10 @@ export class ExperimentWarehouseReadsService implements ExperimentTableReads {
     return Promise.resolve(
       success({ sql: built.value, columns: [], distinct: params.distinct ?? false }),
     );
+  }
+
+  timedListsQuery(query: TableQuery, read: TimedListRead): TableQuery {
+    return warehouseTimedListsQuery(query, read);
   }
 
   countQuery(query: TableQuery): TableQuery {

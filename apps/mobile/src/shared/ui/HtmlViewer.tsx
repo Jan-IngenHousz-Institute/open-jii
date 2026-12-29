@@ -1,7 +1,7 @@
-import { useColorScheme } from "nativewind";
 import React from "react";
 import { View } from "react-native";
 import { WebView } from "react-native-webview";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
 interface HtmlViewerProps {
   htmlContent: string;
@@ -36,26 +36,8 @@ export function HtmlViewer({
   showsVerticalScrollIndicator = true,
   showsHorizontalScrollIndicator = false,
 }: HtmlViewerProps) {
-  const { colorScheme } = useColorScheme();
-  // Body stays transparent so the parent <View>'s background bleeds through
-  // (matches whatever surface — bg-card / bg-background — wraps the WebView).
-  // Avoids the dark-mode gray-800 block that didn't line up with bg-card.
-  const palette =
-    colorScheme === "dark"
-      ? {
-          body: "transparent",
-          text: "#f9fafb",
-          codeBg: "rgba(255,255,255,0.08)",
-          quoteBorder: "rgba(255,255,255,0.2)",
-          quoteBg: "rgba(255,255,255,0.05)",
-        }
-      : {
-          body: "transparent",
-          text: "#111827",
-          codeBg: "#f3f4f6",
-          quoteBorder: "#d1d5db",
-          quoteBg: "#f9fafb",
-        };
+  // The page stays transparent, so the surface around the WebView shows through.
+  const colors = useThemeColors();
 
   const normalizedContent = normalizeQuillLists(htmlContent);
 
@@ -70,8 +52,8 @@ export function HtmlViewer({
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
           font-size: 13px;
           margin: 0;
-          background-color: ${palette.body};
-          color: ${palette.text};
+          background-color: transparent;
+          color: ${colors.foreground};
           line-height: 1.6;
         }
         h1 { font-size: 1.85em; margin: 16px 0 8px 0; font-weight: 600; }
@@ -91,20 +73,20 @@ export function HtmlViewer({
           margin: 4px 0;
         }
         code {
-          background-color: ${palette.codeBg};
+          background-color: ${colors.muted};
           padding: 2px 6px;
           border-radius: 4px;
           font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
           font-size: 0.92em;
         }
         blockquote {
-          border-left: 4px solid ${palette.quoteBorder};
+          border-left: 4px solid ${colors.border};
           margin: 16px 0;
           padding: 8px 16px;
-          background-color: ${palette.quoteBg};
+          background-color: ${colors.muted};
         }
         a {
-          color: #3b82f6;
+          color: ${colors.primary};
           text-decoration: none;
         }
         a:hover {

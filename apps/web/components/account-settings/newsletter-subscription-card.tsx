@@ -46,8 +46,8 @@ export function NewsletterSubscriptionCard() {
     if (statusQuery.isError || !statusQuery.data) {
       return (
         <div className="border-destructive/30 bg-destructive/5 rounded-md border p-4">
-          <div className="text-destructive flex items-start gap-2 text-sm" role="alert">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <div className="text-foreground flex items-start gap-2 text-sm" role="alert">
+            <AlertCircle className="text-destructive mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span>{t("settings.NewsletterSubscriptionCard.error")}</span>
           </div>
           <Button

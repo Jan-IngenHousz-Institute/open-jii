@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import type { NativeSyntheticEvent, TextInputInstance } from "react-native";
-import { View, TextInput, Pressable } from "react-native";
+import { View, Pressable } from "react-native";
+import { TextInput } from "~/shared/ui/text";
 
 interface OTPInputProps {
   length?: number;
@@ -93,14 +94,14 @@ export function OTPInput({
         return (
           <Pressable key={index} onPress={() => handleBoxPress(index)}>
             <View
-              className={`bg-surface h-14 w-12 items-center justify-center rounded-lg ${boxBorder}`}
+              className={`bg-muted h-14 w-12 items-center justify-center rounded-lg ${boxBorder}`}
             >
               <TextInput
                 ref={(ref) => {
                   inputRefs.current[index] = ref;
                 }}
                 // textAlign stays inline: NativeWind 5 crashes when text-center + font-semibold are both classes here.
-                className="text-on-surface h-full w-full text-2xl font-semibold"
+                className="text-foreground h-full w-full text-2xl font-semibold"
                 style={{ textAlign: "center" }}
                 value={digit}
                 onChangeText={(text) => handleChange(text, index)}

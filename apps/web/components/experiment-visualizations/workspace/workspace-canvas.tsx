@@ -19,7 +19,7 @@ import type { ChartFormValues } from "../charts/chart-config";
 import { getChartTypeDef } from "../charts/chart-registry";
 import { ChartWithReadNotice } from "../charts/chart-with-read-notice";
 import { sanitizeDataConfigForSave } from "../charts/data/aggregation";
-import { dataSourcesByRole } from "../charts/data/data-sources";
+import { dataSourcesByRole, readColumnsOf, timedListsOf } from "../charts/data/data-sources";
 import { truncationOf } from "../charts/hooks/use-chart-data";
 import { ProvidedChartRead } from "../charts/provided-read-context";
 
@@ -86,7 +86,8 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
       ? {
           tableName,
           join: dataConfig.join,
-          columns: configuredSources.map((ds) => ds.columnName),
+          timedLists: timedListsOf(configuredSources),
+          columns: readColumnsOf(configuredSources),
           filters,
           aggregation,
           extraGroupByColumns,
@@ -96,6 +97,11 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
         }
       : { tableName: "", columns: [] },
     isReady,
+  );
+
+  const truncation = useMemo(
+    () => truncationOf(fetched, configuredSources),
+    [fetched, configuredSources],
   );
 
   const previewVisualization = useMemo<ExperimentVisualization>(
@@ -198,7 +204,7 @@ export function WorkspaceCanvas({ control, experimentId, visualizationId }: Work
 
   return (
     <Card className="h-[clamp(420px,60vh,640px)] gap-0 overflow-hidden p-4">
-      <ProvidedChartRead truncation={truncationOf(fetched)}>
+      <ProvidedChartRead truncation={truncation}>
         <Renderer
           visualization={previewVisualization}
           experimentId={experimentId}

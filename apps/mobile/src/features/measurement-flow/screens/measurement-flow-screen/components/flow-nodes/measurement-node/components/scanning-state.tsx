@@ -1,10 +1,10 @@
-import { clsx } from "clsx";
 import React, { useEffect, useState } from "react";
-import { View, Text, ActivityIndicator } from "react-native";
+import { View, ActivityIndicator } from "react-native";
 import type { DeviceScanState } from "~/features/connection/hooks/use-multi-scanner";
 import type { DeviceCommandProgress } from "~/features/connection/services/device-command-executor";
 import { useTranslation } from "~/shared/i18n";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import { DeviceScanProgressList } from "./device-scan-progress-list";
 
@@ -44,7 +44,7 @@ function ScanningStateView({
   scanStartedAt,
   requiresInteraction,
 }: ScanningStateProps) {
-  const { classes, colors } = useTheme();
+  const colors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
   const isMultiDevice = (deviceStates?.length ?? 0) > 1;
 
@@ -80,28 +80,28 @@ function ScanningStateView({
 
   return (
     <View className="flex-1 items-center justify-center gap-3">
-      <Text className={clsx("text-center text-xl font-bold", classes.text)}>{title}</Text>
+      <Text className="text-foreground text-center text-xl font-bold">{title}</Text>
       {protocolName && (
-        <Text className={clsx("text-center text-base", classes.textMuted)}>{protocolName}</Text>
+        <Text className="text-muted-foreground text-center text-base">{protocolName}</Text>
       )}
 
       {isMultiDevice && deviceStates ? (
         <DeviceScanProgressList deviceStates={deviceStates} now={now} />
       ) : (
-        <ActivityIndicator size="large" color={colors.brand} />
+        <ActivityIndicator size="large" color={colors.primary} />
       )}
 
       {/* Total elapsed, the primary, always-visible clock. Tabular figures so
           the width doesn't jitter as the digits tick. */}
       <Text
-        className={clsx("text-center text-4xl font-bold", classes.text)}
+        className="text-foreground text-center text-4xl font-bold"
         style={{ fontVariant: ["tabular-nums"] }}
       >
         {formatDuration(elapsedMs)}
       </Text>
       {longest && (
         <View className="gap-1">
-          <Text className={clsx("text-center text-base font-semibold", classes.text)}>
+          <Text className="text-foreground text-center text-base font-semibold">
             {t(
               longest.partial
                 ? "measurementFlow:measurementNode.scanning.subtotal"
@@ -109,7 +109,7 @@ function ScanningStateView({
               { ms: longest.totalMs },
             )}
           </Text>
-          <Text className={clsx("text-center text-xs", classes.textMuted)}>
+          <Text className="text-muted-foreground text-center text-xs">
             {t("measurementFlow:measurementNode.scanning.breakdown", {
               pulse: longest.pulseMs,
               wait: longest.waitMs,
@@ -117,29 +117,29 @@ function ScanningStateView({
             })}
           </Text>
           {plans.some((p) => p.partial) && (
-            <Text className={clsx("text-center text-xs", classes.textMuted)}>
+            <Text className="text-muted-foreground text-center text-xs">
               {t("measurementFlow:measurementNode.scanning.partial")}
             </Text>
           )}
           {plans.some((p) => !p.verified) && (
-            <Text className={clsx("text-center text-xs", classes.textMuted)}>
+            <Text className="text-muted-foreground text-center text-xs">
               {t("measurementFlow:measurementNode.scanning.unverified")}
             </Text>
           )}
         </View>
       )}
       {/* Secondary: plainly states the device is silent, flips to "receiving". */}
-      <Text className={clsx("text-center text-xs", classes.textMuted)}>{activityLabel}</Text>
+      <Text className="text-muted-foreground text-center text-xs">{activityLabel}</Text>
 
       {/* Interactive protocols pause for the user to open/close the clamp. The
           device gives no app-visible signal when it is waiting, so tell the user
           up front to follow the device's own prompts. */}
       {(requiresInteraction === true || plans.some((p) => p.clamp)) && (
         <View className="bg-muted mt-2 max-w-xs rounded-lg p-3">
-          <Text className={clsx("text-center text-sm font-semibold", classes.text)}>
+          <Text className="text-foreground text-center text-sm font-semibold">
             {t("measurementFlow:measurementNode.scanning.interactionTitle")}
           </Text>
-          <Text className={clsx("mt-1 text-center text-xs leading-relaxed", classes.textMuted)}>
+          <Text className="text-muted-foreground mt-1 text-center text-xs leading-relaxed">
             {t("measurementFlow:measurementNode.scanning.interactionHint")}
           </Text>
         </View>

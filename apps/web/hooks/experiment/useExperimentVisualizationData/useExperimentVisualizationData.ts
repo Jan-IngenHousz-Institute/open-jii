@@ -10,6 +10,7 @@ import type {
   ExperimentDataAggregation,
   ExperimentDataFilter,
   ExperimentDataJoin,
+  ExperimentTimedLists,
 } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import {
   aggregateKind,
@@ -23,6 +24,7 @@ const STALE_TIME = 2 * 60 * 1000;
 export interface VisualizationDataConfig {
   tableName: string;
   join?: ExperimentDataJoin;
+  timedLists?: ExperimentTimedLists;
   columns?: string[];
   filters?: ExperimentDataFilter[];
   aggregation?: ExperimentDataAggregation;
@@ -177,6 +179,7 @@ export const useExperimentVisualizationData = (
     columnsCsv,
     sentAggregation,
     dataConfig.join,
+    dataConfig.timedLists,
   ]);
   const freshness = relativeFilterQueryOptions(cleanedFilters, STALE_TIME);
 
@@ -188,6 +191,7 @@ export const useExperimentVisualizationData = (
           tableName: dataConfig.tableName,
           columns: columnsCsv,
           join: dataConfig.join,
+          timedLists: dataConfig.timedLists,
           filters: cleanedFilters,
           aggregation: sentAggregation,
           orderBy: effectiveOrderBy,

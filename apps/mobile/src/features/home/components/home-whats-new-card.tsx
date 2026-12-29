@@ -25,9 +25,9 @@ export function HomeWhatsNewCard() {
 
   return (
     <HomeNavCard
-      icon={<Sparkles size={26} color={themeColors.brand} />}
+      icon={<Sparkles size={26} color={themeColors.primary} />}
       badge={hasUnread ? "top-right" : undefined}
-      badgeClassName="bg-jii-primary-bright"
+      badgeClassName="bg-primary"
       title={t("card.title")}
       subtitle={subtitle}
       onPress={onPress}

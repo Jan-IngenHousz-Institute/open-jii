@@ -1,18 +1,19 @@
 import { router } from "expo-router";
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
+import { Text } from "~/shared/ui/text";
 
 export function ExperimentUnavailable() {
   const { t } = useTranslation(["common", "experiments"]);
 
   return (
     <View className="items-center px-8 py-16">
-      <Text className="text-on-surface font-poppins-bold text-center text-[17px]">
+      <Text className="text-foreground text-center text-[17px] font-bold">
         {t("experiments:detail.unavailable")}
       </Text>
-      <Text className="text-muted-body mt-2 text-center text-[13px]">
+      <Text className="text-muted-foreground mt-2 text-center text-[13px]">
         {t("experiments:detail.unavailableHint")}
       </Text>
       <View className="mt-6">

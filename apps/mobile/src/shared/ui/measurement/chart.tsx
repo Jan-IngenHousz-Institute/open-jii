@@ -1,8 +1,9 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import Svg, { Circle, Line as SvgLine, Polyline, Text as SvgText } from "react-native-svg";
 import { useTranslation } from "~/shared/i18n";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface ChartProps {
   name: string;
@@ -49,7 +50,7 @@ function formatTick(v: number): string {
 }
 
 export function Chart({ name, values }: ChartProps) {
-  const { brand, border, onSurface } = useThemeColors();
+  const { primary, border, foreground } = useThemeColors();
   const { t } = useTranslation("measurementFlow");
 
   // Non-finite numbers (a macro dividing by zero) are gaps, not coordinates:
@@ -58,7 +59,7 @@ export function Chart({ name, values }: ChartProps) {
   const numbers = safeValues?.filter((v): v is number => v !== null) ?? [];
   if (!safeValues || numbers.length === 0) {
     return (
-      <View className="border-border my-5 rounded-2xl border px-5 py-5">
+      <View className="border-border my-5 rounded-xl border px-5 py-5">
         <Text className="text-foreground mb-5 text-center text-xl font-bold">{name}</Text>
         <Text className="text-foreground mt-5 text-center text-base">
           {t("measurementFlow:result.chart.noData")}
@@ -100,8 +101,8 @@ export function Chart({ name, values }: ChartProps) {
   );
 
   return (
-    <View className="border-border bg-card my-5 rounded-2xl border px-5 py-5">
-      <Text className="text-on-surface mb-5 text-center text-xl font-bold">{name}</Text>
+    <View className="border-border bg-card my-5 rounded-xl border px-5 py-5">
+      <Text className="text-foreground mb-5 text-center text-xl font-bold">{name}</Text>
 
       <View className="bg-background h-[280px] items-center justify-center rounded-xl p-4">
         <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
@@ -121,7 +122,7 @@ export function Chart({ name, values }: ChartProps) {
                   x={PADDING.left - 6}
                   y={y + 3}
                   fontSize={9}
-                  fill={onSurface}
+                  fill={foreground}
                   textAnchor="end"
                 >
                   {formatTick(tick)}
@@ -137,7 +138,7 @@ export function Chart({ name, values }: ChartProps) {
                 x={toX(i)}
                 y={CHART_HEIGHT - 4}
                 fontSize={9}
-                fill={onSurface}
+                fill={foreground}
                 textAnchor="middle"
               >
                 {i + 1}
@@ -146,13 +147,13 @@ export function Chart({ name, values }: ChartProps) {
 
           {segments.map((segment, i) =>
             segment.length === 1 ? (
-              <Circle key={`seg-${i}`} cx={segment[0].x} cy={segment[0].y} r={4} fill={brand} />
+              <Circle key={`seg-${i}`} cx={segment[0].x} cy={segment[0].y} r={4} fill={primary} />
             ) : (
               <Polyline
                 key={`seg-${i}`}
                 points={segment.map((p) => `${p.x},${p.y}`).join(" ")}
                 fill="none"
-                stroke={brand}
+                stroke={primary}
                 strokeWidth={2}
                 strokeLinejoin="round"
               />
