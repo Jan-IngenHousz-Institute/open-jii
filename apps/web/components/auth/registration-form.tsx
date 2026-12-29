@@ -66,7 +66,7 @@ export function RegistrationForm({
   const { t } = useTranslation();
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);
-  const [showOTPInput, setShowOTPInput] = useState(false);
+  const [codeRequested, setCodeRequested] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
   // The account takes the address once the code is accepted, and the library refuses to
   // confirm it a second time, so a retry after a later step fails must skip the confirm. The
@@ -82,6 +82,8 @@ export function RegistrationForm({
 
   const isValidEmailCheck = z.string().email().safeParse(userEmail).success;
   const needsEmailVerification = !isValidEmailCheck;
+  // Email confirmation can refresh the page props before the profile save finishes.
+  const showOTPInput = needsEmailVerification && codeRequested;
   const OTP_LENGTH = 6;
 
   const registrationSchema = z
@@ -168,7 +170,7 @@ export function RegistrationForm({
   }, [form, showOTPInput]);
 
   function handleEditEmail() {
-    setShowOTPInput(false);
+    setCodeRequested(false);
     form.setValue("otp", "");
   }
 
@@ -190,12 +192,12 @@ export function RegistrationForm({
         }
 
         setPendingEmail(data.email);
-        setShowOTPInput(true);
+        setCodeRequested(true);
         return;
       }
 
       // User has entered OTP, verify it.
-      if (needsEmailVerification && showOTPInput && data.otp) {
+      if (showOTPInput && data.otp) {
         if (!addressTaken) {
           const result = await confirmEmailChange.mutateAsync({
             newEmail: pendingEmail,
@@ -248,7 +250,7 @@ export function RegistrationForm({
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          {needsEmailVerification && showOTPInput && (
+          {showOTPInput && (
             <RegistrationOtpVerification
               form={form}
               pendingEmail={pendingEmail}
@@ -280,7 +282,7 @@ export function RegistrationForm({
               </>
             ) : needsEmailVerification && !showOTPInput ? (
               t("registration.continueWithEmailVerification")
-            ) : needsEmailVerification && showOTPInput ? (
+            ) : showOTPInput ? (
               t("registration.verifyAndRegister")
             ) : (
               t("registration.register")

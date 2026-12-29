@@ -687,34 +687,56 @@ describe("RegistrationForm", () => {
       expect(authClient.getSession).not.toHaveBeenCalled();
     });
 
-    it("does not confirm the address again when only the profile step is retried", async () => {
-      createUserProfileMock.mockRejectedValueOnce(new Error("Network error"));
-      const user = userEvent.setup();
-      render(<RegistrationForm termsData={termsData} callbackUrl="/platform" />);
-      await user.type(screen.getByLabelText("registration.firstName"), "Carol");
-      await user.type(screen.getByLabelText("registration.lastName"), "Ndlovu");
-      await user.click(screen.getByRole("checkbox", { name: "registration.acceptTerms" }));
-      await reachCodeStep(user);
-      expect(screen.getByRole("button", { name: /resend code/i })).toBeInTheDocument();
+    it.each([false, true])(
+      "retries the profile without confirming the address again (email refreshed: %s)",
+      async (refreshed) => {
+        createUserProfileMock.mockRejectedValueOnce(new Error("Network error"));
+        const user = userEvent.setup();
+        const { rerender } = render(
+          <RegistrationForm termsData={termsData} callbackUrl="/platform" />,
+        );
+        await user.type(screen.getByLabelText("registration.firstName"), "Carol");
+        await user.type(screen.getByLabelText("registration.lastName"), "Ndlovu");
+        await user.click(screen.getByRole("checkbox", { name: "registration.acceptTerms" }));
+        await reachCodeStep(user);
+        expect(screen.getByRole("button", { name: /resend code/i })).toBeInTheDocument();
 
-      // A complete code submits the form by itself.
-      enterCode("123456");
-      await waitFor(() => expect(createUserProfileMock).toHaveBeenCalledTimes(1));
-      await waitFor(() =>
-        expect(toastMock).toHaveBeenCalledWith({ description: "registration.errorMessage" }),
-      );
-      // The account has taken the address, so it can no longer be edited or sent a new code.
-      expect(screen.getByText("carol@uni.edu")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Edit email address" })).toBeNull();
-      expect(screen.queryByRole("button", { name: /resend code/i })).toBeNull();
+        // A complete code submits the form by itself.
+        enterCode("123456");
+        await waitFor(() => expect(createUserProfileMock).toHaveBeenCalledTimes(1));
+        await waitFor(() =>
+          expect(toastMock).toHaveBeenCalledWith({ description: "registration.errorMessage" }),
+        );
+        // The account has taken the address, so it can no longer be edited or sent a new code.
+        expect(screen.getByText("carol@uni.edu")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Edit email address" })).toBeNull();
+        expect(screen.queryByRole("button", { name: /resend code/i })).toBeNull();
 
-      await submitCode(user);
+        if (refreshed) {
+          rerender(
+            <RegistrationForm
+              termsData={termsData}
+              callbackUrl="/platform"
+              userEmail="carol@uni.edu"
+            />,
+          );
+          expect(screen.getByLabelText("registration.firstName")).toHaveValue("Carol");
+          expect(screen.getByLabelText("registration.lastName")).toHaveValue("Ndlovu");
+          expect(screen.getByRole("checkbox", { name: "registration.acceptTerms" })).toBeChecked();
+          await user.click(screen.getByRole("button", { name: "registration.register" }));
+        } else {
+          await submitCode(user);
+        }
 
-      await waitFor(() => expect(createUserProfileMock).toHaveBeenCalledTimes(2));
-      expect(authClient.emailOtp.changeEmail).toHaveBeenCalledTimes(1);
-      expect(authClient.emailOtp.requestEmailChange).toHaveBeenCalledTimes(1);
-      await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/platform"));
-    });
+        await waitFor(() => expect(createUserProfileMock).toHaveBeenCalledTimes(2));
+        expect(createUserProfileMock).toHaveBeenLastCalledWith(
+          expect.objectContaining({ firstName: "Carol", lastName: "Ndlovu", acceptedTerms: true }),
+        );
+        expect(authClient.emailOtp.changeEmail).toHaveBeenCalledTimes(1);
+        expect(authClient.emailOtp.requestEmailChange).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/platform"));
+      },
+    );
 
     it("shows that the address belongs to another account and sends no code", async () => {
       vi.mocked(authClient.emailOtp.requestEmailChange).mockResolvedValue({
