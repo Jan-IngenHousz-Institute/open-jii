@@ -9,10 +9,11 @@ import { showAlert } from "~/shared/ui/AlertDialog";
 
 import { useMeasurementUpload } from "./use-measurement-upload";
 
-const { saveMeasurement, enqueueMany, writeFile } = vi.hoisted(() => ({
+const { saveMeasurement, enqueueMany, writeFile, deleteFile } = vi.hoisted(() => ({
   saveMeasurement: vi.fn(),
   enqueueMany: vi.fn(),
   writeFile: vi.fn(),
+  deleteFile: vi.fn(),
 }));
 
 vi.mock("~/features/recent-measurements/hooks/use-measurements", () => ({
@@ -32,8 +33,15 @@ vi.mock("~/shared/db/measurements-storage", () => ({ getMeasurements: vi.fn() })
 vi.mock("expo-file-system", () => ({
   File: class {
     uri = "file:///cache/rescue.json";
-    create = vi.fn();
+    exists = false;
+    create() {
+      this.exists = true;
+    }
     write = writeFile;
+    delete() {
+      deleteFile();
+      this.exists = false;
+    }
   },
   Paths: { cache: "/cache" },
 }));
@@ -306,6 +314,45 @@ describe("useMeasurementUpload", () => {
         expect.any(String),
         expect.objectContaining({ dialogTitle: "Opslaan als bestand" }),
       );
+    });
+
+    it("releases the partial file so a retry needs room for only one file", async () => {
+      let available = 100;
+      let required = 0;
+      writeFile.mockImplementationOnce((text: string) => {
+        required = new TextEncoder().encode(text).length;
+        available = 0;
+        throw new Error("no space left on device");
+      });
+      deleteFile.mockImplementationOnce(() => {
+        available += 100;
+      });
+      await accept(sensors, ["d1", "d3"]);
+      await saveToFile();
+      expect(shareAsync).not.toHaveBeenCalled();
+
+      available += required - 100;
+      writeFile.mockImplementationOnce((text: string) => {
+        if (new TextEncoder().encode(text).length > available) {
+          throw new Error("no space left on device");
+        }
+      });
+      await saveToFile();
+      expect(shareAsync).toHaveBeenCalledOnce();
+      expect(deleteFile).toHaveBeenCalledOnce();
+      expect(fileContent().devices).toEqual(["d1", "d3"]);
+    });
+
+    it("shares the completed file again without needing space for a second copy", async () => {
+      vi.mocked(shareAsync).mockRejectedValueOnce(new Error("share failed"));
+      await accept(sensors, ["d1", "d3"]);
+      await saveToFile();
+      expect(showAlert).toHaveBeenCalledTimes(2);
+      await saveToFile();
+      expect(shareAsync).toHaveBeenCalledTimes(2);
+      expect(writeFile).toHaveBeenCalledOnce();
+      expect(deleteFile).not.toHaveBeenCalled();
+      expect(enqueueMany).toHaveBeenCalledExactlyOnceWith(["saved-d2"]);
     });
 
     it("brings the message back when the file cannot be written", async () => {

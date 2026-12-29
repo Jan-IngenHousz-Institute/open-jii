@@ -53,10 +53,17 @@ export async function exportMeasurementsToFile(): Promise<void> {
   });
 }
 
-export async function exportUnsavedMeasurementsToFile(
-  measurements: Measurement[],
-  dialogTitle: string,
-): Promise<void> {
+export function createUnsavedMeasurementsExport(measurements: Measurement[], dialogTitle: string) {
+  let completed: File | undefined;
+
+  return async () => {
+    // A failed share can be retried without finding room for a second copy.
+    if (!completed?.exists) completed = await writeUnsavedMeasurements(measurements);
+    await Sharing.shareAsync(completed.uri, { mimeType: "application/json", dialogTitle });
+  };
+}
+
+async function writeUnsavedMeasurements(measurements: Measurement[]): Promise<File> {
   const exportData = {
     exportedAt: new Date().toISOString(),
     totalCount: measurements.length,
@@ -75,10 +82,12 @@ export async function exportUnsavedMeasurementsToFile(
 
   const file = new File(Paths.cache, fileName);
   file.create();
-  await file.write(JSON.stringify(exportData, null, 2));
-
-  await Sharing.shareAsync(file.uri, {
-    mimeType: "application/json",
-    dialogTitle,
-  });
+  try {
+    await file.write(JSON.stringify(exportData, null, 2));
+    return file;
+  } catch (error) {
+    // A full disk can leave a partial file that takes up the space needed for a retry.
+    if (file.exists) file.delete();
+    throw error;
+  }
 }

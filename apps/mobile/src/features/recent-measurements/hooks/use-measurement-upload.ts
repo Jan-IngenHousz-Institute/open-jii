@@ -3,7 +3,7 @@ import { toast } from "sonner-native";
 import type { ScanResultEntry } from "~/features/measurement-flow/domain/flow-transitions";
 import { useMeasurements } from "~/features/recent-measurements/hooks/use-measurements";
 import { buildUploadPayload } from "~/features/recent-measurements/services/build-upload-payload";
-import { exportUnsavedMeasurementsToFile } from "~/features/recent-measurements/services/export-measurements";
+import { createUnsavedMeasurementsExport } from "~/features/recent-measurements/services/export-measurements";
 import { getOutbox } from "~/shared/composition/upload";
 import type { Measurement } from "~/shared/db/measurements-storage";
 import { useTranslation } from "~/shared/i18n";
@@ -21,28 +21,32 @@ type TFn = ReturnType<typeof useTranslation>["t"];
 
 function promptMeasurementFileSave(t: TFn, measurements: Measurement[]) {
   const saveLabel = t("recentMeasurements:alerts.saveToFileButton");
-  showAlert(
-    t("recentMeasurements:alerts.saveErrorTitle"),
-    t("recentMeasurements:alerts.saveErrorMessage", { count: measurements.length }),
-    [
-      {
-        text: saveLabel,
-        variant: "primary",
-        onPress: () => {
-          exportUnsavedMeasurementsToFile(measurements, saveLabel).catch((exportError) => {
-            log.error("Failed to export measurements to file", {
-              err: (exportError as Error)?.message,
-            });
-            toast.error(t("recentMeasurements:alerts.saveToFileError"));
-            promptMeasurementFileSave(t, measurements);
-          });
-        },
-      },
-      { text: t("common:dismiss"), variant: "ghost" },
-    ],
-    // Once the flow moves on, these readings exist nowhere else, so a stray tap must not drop them.
-    { dismissible: false },
-  );
+  const save = createUnsavedMeasurementsExport(measurements, saveLabel);
+
+  function prompt() {
+    showAlert(
+      t("recentMeasurements:alerts.saveErrorTitle"),
+      t("recentMeasurements:alerts.saveErrorMessage", { count: measurements.length }),
+      [
+        { text: saveLabel, variant: "primary", onPress: saveToFile },
+        { text: t("common:dismiss"), variant: "ghost" },
+      ],
+      // Once the flow moves on, these readings exist nowhere else.
+      { dismissible: false },
+    );
+  }
+
+  function saveToFile() {
+    save().catch((error: unknown) => {
+      log.error("Failed to export measurements to file", {
+        err: error instanceof Error ? error.message : "Unknown error",
+      });
+      toast.error(t("recentMeasurements:alerts.saveToFileError"));
+      prompt();
+    });
+  }
+
+  prompt();
 }
 
 interface SharedUploadArgs {
