@@ -1,7 +1,7 @@
 # Sandbox network module
 
 A network for code we did not write. It has no route to the internet or to the platform's network, its
-DNS answers AWS names only, and every connection and lookup is logged.
+DNS answers AWS names only, and its connections and lookups are logged.
 
 The macro and calibration sandboxes run in one, `module.sandbox_network` in each environment. A
 second kind of sandbox gets its own copy of the module, because a DNS firewall covers a whole network.
@@ -19,7 +19,8 @@ them.
   `*.<region>.compute.internal`, and returns NXDOMAIN for every other name. It fails closed. Security
   groups do not filter lookups, so without it code could send data out in the names it looks up.
 - **Logs.** Flow logs go to `/vpc/<flow_log_name_prefix>-flow-logs-<env>` and lookups to
-  `/vpc/<name>-dns-queries-<env>`.
+  `/vpc/<name>-dns-queries-<env>`. AWS does not log a lookup it answers from its cache, so a repeated
+  lookup can appear once. Use the log to see which names were asked for, not how often.
 
 `subnet_ids` waits for the firewall, the logs and the endpoints, so nothing starts in the network
 before they exist.
