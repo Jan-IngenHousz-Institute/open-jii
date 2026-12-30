@@ -19,7 +19,7 @@ variable "isolated_subnet_ids" {
 }
 
 variable "lambda_sg_id" {
-  description = "Security group ID for macro-sandbox Lambda functions (created by VPC module)"
+  description = "Security group ID for macro-sandbox Lambda functions (created by the sandbox-network module)"
   type        = string
 }
 
@@ -59,10 +59,9 @@ variable "log_retention_days" {
   default     = 7
 }
 
-variable "flow_log_retention_days" {
-  description = "CloudWatch log retention for VPC flow logs (days)"
-  type        = number
-  default     = 14
+variable "flow_log_group_name" {
+  description = "Flow log group of the network the functions run in; the rejected-traffic metric reads it"
+  type        = string
 }
 
 variable "tags" {

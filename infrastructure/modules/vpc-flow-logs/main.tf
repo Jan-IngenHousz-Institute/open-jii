@@ -48,15 +48,13 @@ resource "aws_iam_role_policy" "this" {
 }
 
 resource "aws_flow_log" "this" {
-  for_each = toset(var.subnet_ids)
-
-  subnet_id                = each.value
+  vpc_id                   = var.vpc_id
   traffic_type             = var.traffic_type
   iam_role_arn             = aws_iam_role.this.arn
   log_destination          = aws_cloudwatch_log_group.this.arn
   max_aggregation_interval = var.max_aggregation_interval
 
   tags = merge(local.default_tags, {
-    Name = "${var.name_prefix}-flow-log-${each.value}-${var.environment}"
+    Name = "${var.name_prefix}-flow-log-${var.environment}"
   })
 }

@@ -722,6 +722,36 @@ locals {
         # Tags (Terraform)
         "route53:ListTagsForResource",
         "route53:ChangeTagsForResource",
+        # Resolver DNS Firewall and query logs, for the sandboxes' network. They join this key
+        # because a new one renumbers every policy part.
+        "route53resolver:CreateFirewallDomainList",
+        "route53resolver:DeleteFirewallDomainList",
+        "route53resolver:GetFirewallDomainList",
+        "route53resolver:UpdateFirewallDomains",
+        "route53resolver:ListFirewallDomains",
+        "route53resolver:CreateFirewallRuleGroup",
+        "route53resolver:DeleteFirewallRuleGroup",
+        "route53resolver:GetFirewallRuleGroup",
+        "route53resolver:CreateFirewallRule",
+        "route53resolver:DeleteFirewallRule",
+        "route53resolver:UpdateFirewallRule",
+        "route53resolver:ListFirewallRules",
+        "route53resolver:AssociateFirewallRuleGroup",
+        "route53resolver:DisassociateFirewallRuleGroup",
+        "route53resolver:GetFirewallRuleGroupAssociation",
+        "route53resolver:UpdateFirewallRuleGroupAssociation",
+        "route53resolver:GetFirewallConfig",
+        "route53resolver:ListFirewallConfigs",
+        "route53resolver:UpdateFirewallConfig",
+        "route53resolver:CreateResolverQueryLogConfig",
+        "route53resolver:DeleteResolverQueryLogConfig",
+        "route53resolver:GetResolverQueryLogConfig",
+        "route53resolver:AssociateResolverQueryLogConfig",
+        "route53resolver:DisassociateResolverQueryLogConfig",
+        "route53resolver:GetResolverQueryLogConfigAssociation",
+        "route53resolver:ListTagsForResource",
+        "route53resolver:TagResource",
+        "route53resolver:UntagResource",
       ]
       resource = "*"
     }

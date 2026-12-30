@@ -8,14 +8,9 @@ variable "environment" {
   type        = string
 }
 
-variable "subnet_ids" {
-  description = "Subnet IDs to attach flow logs to"
-  type        = list(string)
-
-  validation {
-    condition     = length(var.subnet_ids) > 0
-    error_message = "At least one subnet ID is required for VPC flow logs."
-  }
+variable "vpc_id" {
+  description = "The network to log"
+  type        = string
 }
 
 variable "retention_in_days" {

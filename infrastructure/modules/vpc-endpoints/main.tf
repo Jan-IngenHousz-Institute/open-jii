@@ -67,7 +67,7 @@ resource "aws_vpc_endpoint" "s3" {
   service_name      = "com.amazonaws.${var.aws_region}.s3"
   vpc_endpoint_type = "Gateway"
   route_table_ids   = local.all_route_table_ids
-  tags              = { Name = "open-jii-s3-vpc-endpoint-${var.environment}" }
+  tags              = { Name = "${var.name_prefix}-s3-vpc-endpoint-${var.environment}" }
 }
 
 resource "aws_vpc_endpoint" "sts" {
@@ -79,7 +79,7 @@ resource "aws_vpc_endpoint" "sts" {
   subnet_ids          = var.private_subnet_ids
   private_dns_enabled = true
   security_group_ids  = var.security_group_ids
-  tags                = { Name = "open-jii-sts-vpc-endpoint-${var.environment}" }
+  tags                = { Name = "${var.name_prefix}-sts-vpc-endpoint-${var.environment}" }
 }
 
 resource "aws_vpc_endpoint" "kinesis_streams" {
@@ -91,7 +91,7 @@ resource "aws_vpc_endpoint" "kinesis_streams" {
   subnet_ids          = var.private_subnet_ids
   private_dns_enabled = true
   security_group_ids  = var.security_group_ids
-  tags                = { Name = "open-jii-kinesis-vpc-endpoint-${var.environment}" }
+  tags                = { Name = "${var.name_prefix}-kinesis-vpc-endpoint-${var.environment}" }
 }
 
 resource "aws_vpc_endpoint" "ecr_api" {
@@ -104,7 +104,7 @@ resource "aws_vpc_endpoint" "ecr_api" {
   private_dns_enabled = true
   security_group_ids  = local.isolated_sg_ids
   policy              = local.ecr_endpoint_policy
-  tags                = { Name = "open-jii-ecr-api-vpc-endpoint-${var.environment}" }
+  tags                = { Name = "${var.name_prefix}-ecr-api-vpc-endpoint-${var.environment}" }
 }
 
 resource "aws_vpc_endpoint" "ecr_dkr" {
@@ -117,7 +117,7 @@ resource "aws_vpc_endpoint" "ecr_dkr" {
   private_dns_enabled = true
   security_group_ids  = local.isolated_sg_ids
   policy              = local.ecr_endpoint_policy
-  tags                = { Name = "open-jii-ecr-dkr-vpc-endpoint-${var.environment}" }
+  tags                = { Name = "${var.name_prefix}-ecr-dkr-vpc-endpoint-${var.environment}" }
 }
 
 resource "aws_vpc_endpoint" "logs" {
@@ -130,5 +130,5 @@ resource "aws_vpc_endpoint" "logs" {
   private_dns_enabled = true
   security_group_ids  = local.isolated_sg_ids
   policy              = local.logs_endpoint_policy
-  tags                = { Name = "open-jii-logs-vpc-endpoint-${var.environment}" }
+  tags                = { Name = "${var.name_prefix}-logs-vpc-endpoint-${var.environment}" }
 }

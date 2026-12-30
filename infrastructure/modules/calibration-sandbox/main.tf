@@ -22,8 +22,6 @@ module "ecr" {
   tags = local.common_tags
 }
 
-# The isolated subnets are already flow-logged by the macro sandbox that shares them; a
-# second ALL log of the same subnets doubles the cost and says nothing new.
 module "lambda" {
   source = "../calibration-lambda"
 

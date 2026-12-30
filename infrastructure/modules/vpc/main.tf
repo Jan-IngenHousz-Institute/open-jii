@@ -297,6 +297,9 @@ resource "aws_security_group_rule" "serving_store_from_migration" {
 # -------------------------
 # Macro Sandbox Lambda Security Group
 # -------------------------
+# Nothing uses this group or the calibration sandbox's below since both sandboxes moved to the
+# sandbox-network module. They stay for one release, because Lambda can hold the old network
+# interfaces for 20 minutes after the move and AWS refuses to delete a group in use.
 # No inbound (Lambda doesn't receive connections).
 # Outbound: HTTPS to VPC CIDR only (for ECR API, ECR DKR, and CloudWatch Logs VPC endpoints).
 resource "aws_security_group" "macro_sandbox_lambda" {
