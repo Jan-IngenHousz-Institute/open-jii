@@ -4,8 +4,9 @@ A network for code we did not write. It has no route to the internet or to the p
 DNS answers AWS names only, and every connection and lookup is logged.
 
 The macro and calibration sandboxes run in one, `module.sandbox_network` in each environment. A
-second kind of sandbox gets its own copy of the module with another `name` and `cidr_block`, because
-a DNS firewall covers a whole network.
+second kind of sandbox gets its own copy of the module, because a DNS firewall covers a whole network.
+Give the copy its own `name`, `cidr_block` and `flow_log_name_prefix`, since resource names come from
+them.
 
 ## What it creates
 

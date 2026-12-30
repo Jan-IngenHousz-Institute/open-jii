@@ -1162,9 +1162,10 @@ locals {
     }
 
     # ── ECR replication: service-linked role creation (first-time enablement) ──
-    # Also CloudFront's VPC origin role, needed by the first VPC origin in an account. A key of its
-    # own would shift every later statement into another managed policy, and the deploy role would
-    # briefly lose grants while it rewrites them.
+    # Also CloudFront's VPC origin role, needed by the first VPC origin in an account, and Route 53
+    # Resolver's, needed by the first DNS query log. A key of their own would shift every later
+    # statement into another managed policy, and the deploy role would briefly lose grants while it
+    # rewrites them.
     ecr-replication-slr = {
       actions = [
         "iam:CreateServiceLinkedRole",
@@ -1172,6 +1173,7 @@ locals {
       resource = [
         "arn:aws:iam::*:role/aws-service-role/replication.ecr.amazonaws.com/AWSServiceRoleForECRReplication",
         "arn:aws:iam::*:role/aws-service-role/vpcorigin.cloudfront.amazonaws.com/AWSServiceRoleForCloudFrontVPCOrigin",
+        "arn:aws:iam::*:role/aws-service-role/route53resolver.amazonaws.com/AWSServiceRoleForRoute53Resolver",
       ]
     }
   }
