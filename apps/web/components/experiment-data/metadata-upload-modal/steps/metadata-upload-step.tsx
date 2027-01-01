@@ -35,8 +35,8 @@ export function MetadataUploadStep({ experimentId, onClose }: MetadataUploadStep
         name: node.name,
       }));
 
-    // The pipeline names apart the columns of questions whose labels share a key, so that key
-    // matches none of them.
+    // Where one measurement answers two questions whose labels share a key, the pipeline renames
+    // that key, so matching on it can miss answers.
     const hasOwnKey = (question: QuestionOption) =>
       questions.filter((other) => other.id === question.id).length === 1;
     return questions.filter(hasOwnKey);
