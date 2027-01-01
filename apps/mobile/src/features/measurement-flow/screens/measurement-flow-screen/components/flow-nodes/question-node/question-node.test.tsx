@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import React from "react";
+import { useWindowDimensions } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
@@ -8,6 +9,14 @@ import type { FlowNode } from "~/shared/measurements/flow-node";
 import { NavigationButtons } from "../../navigation-buttons";
 import { QuestionNode } from "./question-node";
 
+vi.mock("@shopify/flash-list", async () => {
+  const { View } = await import("react-native");
+  return {
+    FlashList: ({ ListHeaderComponent }: { ListHeaderComponent: React.ReactElement }) => (
+      <View testID="list">{ListHeaderComponent}</View>
+    ),
+  };
+});
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -64,5 +73,20 @@ describe("QuestionNode", () => {
     expect(useFlowAnswersStore.getState().answersHistory).toEqual([
       { length: "1.234", width: "1.234" },
     ]);
+  });
+
+  it.each([
+    ["stays above a long list on a phone held upright", 915, 1, false],
+    ["scrolls with a long list in a low window", 411, 1, true],
+    ["scrolls with a long list at large text", 915, 1.5, true],
+  ])("%s", (_, height, fontScale, isInList) => {
+    vi.mocked(useWindowDimensions).mockReturnValue({ width: 411, height, scale: 2, fontScale });
+    const options = Array.from({ length: 30 }, (_, i) => `Variety ${i}`);
+    const content = { kind: "multi_choice", text: "Which variety?", options, required: true };
+    render(<QuestionNode node={{ ...numberQuestion("variety"), content }} />);
+
+    expect(screen.getByText("Which variety?")).toBeTruthy();
+    const inList = within(screen.getByTestId("list")).queryByText("Which variety?");
+    expect(Boolean(inList)).toBe(isInList);
   });
 });

@@ -30,7 +30,8 @@ import { YesNoQuestion } from "./question-types/yes-no-question";
 
 /** Up to this many options are read faster than they are searched. */
 const MAX_WITHOUT_SEARCH = 8;
-const LIST_HEADER_FONT_SCALE = 1.4;
+/** In a lower window, or with larger text, a fixed question leaves no room for a long list. */
+const FIXED_HEADER_MIN_HEIGHT = 640;
 
 interface QuestionNodeProps {
   node: FlowNode;
@@ -39,7 +40,7 @@ interface QuestionNodeProps {
 export function QuestionNode({ node }: QuestionNodeProps) {
   const { iterationCount } = useMeasurementFlowStore();
   const themeColors = useThemeColors();
-  const { fontScale } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const { t } = useTranslation("measurementFlow");
   const {
     setAnswer,
@@ -246,8 +247,7 @@ export function QuestionNode({ node }: QuestionNodeProps) {
   );
 
   // A long list keeps the question in view and lets the settings scroll away.
-  // With very large text the question alone can fill the page, so it scrolls too.
-  const isHeaderInList = isLongList && fontScale > LIST_HEADER_FONT_SCALE;
+  const isHeaderInList = isLongList && height / fontScale < FIXED_HEADER_MIN_HEIGHT;
   const listHeader = (
     <>
       {isHeaderInList && header}
