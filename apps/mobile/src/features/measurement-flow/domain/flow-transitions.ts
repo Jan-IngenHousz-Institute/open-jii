@@ -451,10 +451,15 @@ function restartedFrom(state: FlowState, turn: number): Partial<FlowState> {
  */
 export function stepsOfOlderFlow(
   state: FlowState,
-): Pick<FlowState, "passedNodeIds" | "dispatches"> {
+): Pick<FlowState, "passedNodeIds" | "dispatches" | "overviewReturnStep"> {
   const { flowNodes, currentFlowStep, branchReturnStack, isFromOverview, overviewReturnStep } =
     state;
-  // During an edit the visible question sits earlier in the workbook than the paused reading.
+  // Opening an answer cleared the branch stack in older builds. Even with the
+  // return step, we cannot tell which branch assigned the devices. On leaving
+  // the edit, replay from the first known step instead of guessing the plan.
+  if (isFromOverview && Object.keys(state.branchVisitCounts).length > 0) {
+    return { passedNodeIds: [], dispatches: {}, overviewReturnStep: undefined };
+  }
   const here = isFromOverview ? (overviewReturnStep ?? currentFlowStep) : currentFlowStep;
   const lastReading = flowNodes.findIndex((n) => n.id === state.producerCellId);
   let isOnPath = true;

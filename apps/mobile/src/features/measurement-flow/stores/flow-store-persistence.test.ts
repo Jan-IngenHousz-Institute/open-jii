@@ -510,6 +510,25 @@ describe("a flow that the version before passedNodeIds paused", () => {
     expect(store().branchVisitCounts).toEqual({});
   });
 
+  it("replans both devices when a legacy edit erased the jump to their round", async () => {
+    await resume({
+      flowNodes: nodes("b1", "a", "x", "q", "m", "b", "z"),
+      isFromOverview: true,
+      currentFlowStep: 3,
+      overviewReturnStep: 6,
+      branchVisitCounts: { b1: 1, b: 1 },
+      branchReturnStack: [],
+      scanResults: [
+        { device: { id: "d0" }, protocolId: "a", result: { phi2: 0.7 } },
+        { device: { id: "d1" }, protocolId: "x", result: { phi2: 0.8 } },
+      ],
+    });
+    store().returnToOverview();
+    expect(store().currentFlowStep).toBe(0);
+    expect(store().cellOutputs).toEqual({});
+    expect(store().scanResults).toBeUndefined();
+  });
+
   it("clears stale results when an old edit has no saved return position", async () => {
     await resume({
       isFromOverview: true,
