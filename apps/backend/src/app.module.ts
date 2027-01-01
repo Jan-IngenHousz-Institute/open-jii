@@ -21,6 +21,7 @@ import databricksConfig from "./common/config/databricks.config";
 import emailConfig from "./common/config/email.config";
 import githubConfig from "./common/config/github.config";
 import healthConfig from "./common/config/health.config";
+import libraryConfig from "./common/config/library.config";
 import mailchimpConfig from "./common/config/mailchimp.config";
 import notificationConfig from "./common/config/notification.config";
 import orcidConfig from "./common/config/orcid.config";
@@ -38,6 +39,7 @@ import { legacyOpenAPI } from "./common/utils/openapi-compat";
 import { ExperimentModule } from "./experiments/experiment.module";
 import { HealthModule } from "./health/health.module";
 import { IotModule } from "./iot/iot.module";
+import { LibraryModule } from "./library/library.module";
 import { MacroModule } from "./macros/macro.module";
 import { MetricsModule } from "./metrics/metrics.module";
 import { NewsletterModule } from "./newsletter/newsletter.module";
@@ -71,6 +73,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
         healthConfig,
         servingStoreConfig,
         corsConfig,
+        libraryConfig,
       ],
     }),
     LoggerModule.forRoot({ pinoHttp: backendPinoHttpOptions }),
@@ -94,6 +97,7 @@ import { WorkbookModule } from "./workbooks/workbook.module";
     DatabaseModule,
     ExperimentModule,
     IotModule,
+    LibraryModule,
     MacroModule,
     OpenJiiMcpModule,
     MetricsModule,
