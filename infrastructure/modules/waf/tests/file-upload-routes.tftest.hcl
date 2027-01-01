@@ -154,6 +154,14 @@ run "loopback_redirects_stay_counted_beside_file_upload_routes" {
     ]) == 1
     error_message = "The core rule set must count the two loopback rules and the script rule, each once."
   }
+
+  assert {
+    condition = length([
+      for rule in aws_wafv2_web_acl.main.rule : rule
+      if rule.name == "BlockScriptBodyRule" && length(rule.action[0].block) == 1
+    ]) == 1
+    error_message = "BlockScriptBodyRule must still block while loopback redirects are counted on every route."
+  }
 }
 
 run "every_rule_keeps_its_place_without_agents" {
