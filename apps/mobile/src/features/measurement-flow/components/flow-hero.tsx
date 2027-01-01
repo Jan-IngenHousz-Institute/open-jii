@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFlowStepInfo } from "~/features/measurement-flow/hooks/use-flow-step-info";
+import { useQuestionLayout } from "~/features/measurement-flow/hooks/use-question-layout";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import { useTranslation } from "~/shared/i18n";
 import { themeFonts } from "~/shared/theme/tokens.generated";
@@ -32,8 +33,11 @@ export function FlowHero({ title, onExitPress }: FlowHeroProps) {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation("measurementFlow");
   const { currentStep, totalSteps, stepTypeKey, progress } = useFlowStepInfo();
+  const compact = useQuestionLayout().compact && stepTypeKey === "question";
   const lastMatchedPath = useMeasurementFlowStore((s) => s.lastMatchedPath);
 
+  const step = t("hero.stepOfTotal", { step: currentStep, total: totalSteps });
+  const stepType = t(`hero.stepTypeLabel.${stepTypeKey}` as const);
   const progressValue = useSharedValue(progress);
   useEffect(() => {
     progressValue.value = withTiming(progress, {
@@ -59,17 +63,19 @@ export function FlowHero({ title, onExitPress }: FlowHeroProps) {
         style={{ pointerEvents: "none" }}
       />
 
-      <View className="px-5 pb-5 pt-3">
+      <View className={compact ? "px-5 pb-2 pt-1" : "px-5 pb-5 pt-3"}>
         <View className="flex-row items-start justify-between">
           <View className="flex-1 pr-3">
+            {!compact && (
+              <Text
+                className="text-brand-chrome-foreground/70 text-[11px] font-bold"
+                style={{ letterSpacing: 1.6 }}
+              >
+                {t("hero.activeFlow")}
+              </Text>
+            )}
             <Text
-              className="text-brand-chrome-foreground/70 text-[11px] font-bold"
-              style={{ letterSpacing: 1.6 }}
-            >
-              {t("hero.activeFlow")}
-            </Text>
-            <Text
-              numberOfLines={2}
+              numberOfLines={compact ? 1 : 2}
               className="text-brand-chrome-foreground mt-1"
               style={{ fontFamily: themeFonts.bold, fontSize: 22, lineHeight: 26 }}
             >
@@ -96,6 +102,11 @@ export function FlowHero({ title, onExitPress }: FlowHeroProps) {
               </View>
             )}
           </View>
+          {compact && (
+            <Text className="text-brand-chrome-foreground/80 mr-3 self-center text-[12px]">
+              {step} · {stepType}
+            </Text>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("hero.exitLabel")}
@@ -107,15 +118,13 @@ export function FlowHero({ title, onExitPress }: FlowHeroProps) {
           </Pressable>
         </View>
 
-        <View className="mt-5">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-brand-chrome-foreground/80 text-[12px]">
-              {t("hero.stepOfTotal", { step: currentStep, total: totalSteps })}
-            </Text>
-            <Text className="text-brand-chrome-foreground/80 text-[12px]">
-              {t(`hero.stepTypeLabel.${stepTypeKey}` as const)}
-            </Text>
-          </View>
+        <View className={compact ? "" : "mt-5"}>
+          {!compact && (
+            <View className="flex-row items-center justify-between">
+              <Text className="text-brand-chrome-foreground/80 text-[12px]">{step}</Text>
+              <Text className="text-brand-chrome-foreground/80 text-[12px]">{stepType}</Text>
+            </View>
+          )}
           <View className="bg-brand-chrome-foreground/15 mt-2 h-1.5 overflow-hidden rounded-full">
             <Animated.View
               style={[{ height: "100%", backgroundColor: colors.brandAccent }, progressStyle]}

@@ -1,7 +1,8 @@
 import { FlashList } from "@shopify/flash-list";
 import { Check } from "lucide-react-native";
 import React, { useCallback, useMemo } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
+import { useQuestionLayout } from "~/features/measurement-flow/hooks/use-question-layout";
 import { calculateGridLayout } from "~/features/measurement-flow/screens/measurement-flow-screen/components/flow-nodes/question-node/question-types/utils/grid-layout";
 import { useTranslation } from "~/shared/i18n";
 import { FlowNode } from "~/shared/measurements/flow-node";
@@ -28,7 +29,7 @@ export function MultipleChoiceQuestion({
 }: MultipleChoiceQuestionProps) {
   const { t } = useTranslation("measurementFlow");
   const colors = useThemeColors();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, compact } = useQuestionLayout();
   const content = node.content;
 
   const filteredOptions = useMemo(() => {
@@ -37,10 +38,11 @@ export function MultipleChoiceQuestion({
     return content.options?.filter((option) => option.toLowerCase().includes(needle)) ?? [];
   }, [content.options, searchTerm]);
 
-  const numOptions = filteredOptions.length;
+  // Filtering must not change the column count while the user is typing.
+  const numOptions = content.options?.length ?? 0;
   const { layout, columns, buttonHeight, buttonWidth } = useMemo(
-    () => calculateGridLayout(filteredOptions, windowWidth),
-    [filteredOptions, windowWidth],
+    () => calculateGridLayout(content.options ?? [], windowWidth),
+    [content.options, windowWidth],
   );
   const isList = layout === "list";
   const fontSize = isList ? 16 : numOptions <= 2 ? 16 : numOptions <= 4 ? 14 : 12;
@@ -63,10 +65,15 @@ export function MultipleChoiceQuestion({
         <Button
           title={option}
           variant={isSelected ? "tertiary" : "light"}
-          style={{ width: buttonWidth, minHeight: buttonHeight }}
+          // In the two-pane layout let FlashList size the cell to its pane.
+          style={
+            compact
+              ? { marginHorizontal: isList ? 0 : ROW_GAP / 2, minHeight: buttonHeight }
+              : { width: buttonWidth, minHeight: buttonHeight }
+          }
           textStyle={{ fontSize }}
           multiline
-          numberOfLines={isList ? undefined : 2}
+          numberOfLines={isList || compact ? undefined : 2}
           ellipsizeMode="tail"
           onPress={() => handleOptionSelect(option)}
           isDisabled={isDisabled}
@@ -79,6 +86,7 @@ export function MultipleChoiceQuestion({
       buttonHeight,
       buttonWidth,
       colors.primary,
+      compact,
       disabledOptions,
       fontSize,
       handleOptionSelect,
@@ -103,6 +111,7 @@ export function MultipleChoiceQuestion({
           contentContainerStyle={{ paddingBottom: ROW_GAP }}
           ItemSeparatorComponent={() => <View style={{ height: ROW_GAP }} />}
           extraData={selectedValue}
+          keyboardShouldPersistTaps="handled"
           nestedScrollEnabled
         />
       </View>

@@ -104,4 +104,29 @@ describe("MultipleChoiceQuestion", () => {
     rerender(<MultipleChoiceQuestion node={node} selectedValue="" onSelect={vi.fn()} />);
     expect(optionWidths()).toEqual([620, 620]);
   });
+
+  it("lets the answer pane size its own cells and keeps their height while filtering", () => {
+    vi.mocked(useWindowDimensions).mockReturnValue({
+      width: 800,
+      height: 360,
+      scale: 2,
+      fontScale: 1,
+    });
+    const node = makeNode(["A1", "A2", "B1", "B2", "C1", "C2"]);
+    const renderOptions = (searchTerm: string) => (
+      <MultipleChoiceQuestion
+        node={node}
+        selectedValue=""
+        onSelect={vi.fn()}
+        searchTerm={searchTerm}
+      />
+    );
+    const { rerender } = render(renderOptions(""));
+    const initial = screen.UNSAFE_getAllByType(TouchableOpacity)[0].props.style;
+    expect(initial.width).toBeUndefined();
+
+    rerender(renderOptions("B2"));
+    expect(screen.getByText("B2")).toBeTruthy();
+    expect(screen.UNSAFE_getByType(TouchableOpacity).props.style).toEqual(initial);
+  });
 });
