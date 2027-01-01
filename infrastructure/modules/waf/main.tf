@@ -156,6 +156,17 @@ resource "aws_wafv2_web_acl" "main" {
           }
         }
 
+        # BlockScriptBodyRule decides on this rule's label instead
+        dynamic "rule_action_override" {
+          for_each = length(var.file_upload_routes) > 0 ? [1] : []
+          content {
+            action_to_use {
+              count {}
+            }
+            name = "CrossSiteScripting_BODY"
+          }
+        }
+
         # Exclude configured paths from this rule group entirely via scope-down.
         # Uses local.managed_rules_scope_down_statement so both managed rule groups
         # share identical scope-down logic without duplication.
@@ -341,6 +352,99 @@ resource "aws_wafv2_web_acl" "main" {
       visibility_config {
         cloudwatch_metrics_enabled = true
         metric_name                = "${guard.key}Metric"
+        sampled_requests_enabled   = false
+      }
+    }
+  }
+
+  # Compressed file bytes can hold `</`, which CrossSiteScripting_BODY reads as a script, so it only
+  # counts on the routes that take files. This rule blocks on its label everywhere else, so it runs
+  # after the core rule set writes it and before AllowLargeBodyRule, whose allow ends evaluation.
+  # Where agents are allowed it replaces their BlockScriptBody guard and accepts that guard's paths.
+  dynamic "rule" {
+    for_each = length(var.file_upload_routes) > 0 ? [1] : []
+    content {
+      name     = "BlockScriptBodyRule"
+      priority = 1 + local.priority_shift
+
+      action {
+        block {}
+      }
+
+      statement {
+        and_statement {
+          statement {
+            label_match_statement {
+              scope = "LABEL"
+              key   = "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body"
+            }
+          }
+
+          dynamic "statement" {
+            for_each = local.agent_script_paths
+            iterator = path
+            content {
+              not_statement {
+                statement {
+                  regex_match_statement {
+                    regex_string = path.value
+                    field_to_match {
+                      uri_path {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          dynamic "statement" {
+            for_each = var.file_upload_routes
+            iterator = route
+            content {
+              not_statement {
+                statement {
+                  and_statement {
+                    statement {
+                      byte_match_statement {
+                        search_string         = route.value.method
+                        positional_constraint = "EXACTLY"
+                        field_to_match {
+                          method {}
+                        }
+                        text_transformation {
+                          priority = 0
+                          type     = "NONE"
+                        }
+                      }
+                    }
+
+                    statement {
+                      regex_match_statement {
+                        regex_string = route.value.path_regex
+                        field_to_match {
+                          uri_path {}
+                        }
+                        text_transformation {
+                          priority = 0
+                          type     = "NONE"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "BlockScriptBodyRuleMetric"
         sampled_requests_enabled   = false
       }
     }
