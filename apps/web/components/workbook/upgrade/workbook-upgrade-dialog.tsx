@@ -172,7 +172,7 @@ export function WorkbookUpgradeDialog({
               ) : errors.length > 0 ? (
                 <VerdictBlock
                   tone="error"
-                  icon={<XCircle className="h-4 w-4" />}
+                  icon={<XCircle className="text-destructive h-4 w-4" />}
                   title={t("flow.upgradeDiff.verdict.errors")}
                 >
                   <IssueList t={t} issues={errors} />
@@ -302,7 +302,7 @@ function VerdictBlock({
           "border-status-active-foreground/30 bg-status-active text-status-active-foreground",
         tone === "warning" &&
           "border-status-stale-foreground/30 bg-status-stale text-status-stale-foreground",
-        tone === "error" && "border-destructive/30 bg-destructive/10 text-destructive",
+        tone === "error" && "border-destructive/30 bg-destructive/10 text-foreground",
       )}
     >
       <div className="flex items-center gap-2 text-sm font-medium">

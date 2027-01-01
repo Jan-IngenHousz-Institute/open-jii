@@ -58,21 +58,21 @@ export function DiscoverScreen() {
           onChangeText={setSearch}
           transparent
           placeholder={t("discover:search.placeholder")}
-          leftIcon={<Search size={18} color={themeColors.inactive} />}
+          leftIcon={<Search size={18} color={themeColors.mutedForeground} />}
           rightElement={
             <View className="mr-2 flex-row items-center gap-1.5">
               {isSearching ? (
                 <TouchableOpacity
-                  className="bg-gray-background rounded-md p-1"
+                  className="bg-muted rounded-md p-1"
                   onPress={() => setSearch("")}
                   accessibilityRole="button"
                   accessibilityLabel={t("discover:search.clear")}
                 >
-                  <X size={18} color={themeColors.onSurface} />
+                  <X size={18} color={themeColors.foreground} />
                 </TouchableOpacity>
               ) : null}
               {isSearching && status.isFetching ? (
-                <ActivityIndicator size="small" color={themeColors.brand} />
+                <ActivityIndicator size="small" color={themeColors.primary} />
               ) : (
                 <Tag>{`${status.count}`}</Tag>
               )}

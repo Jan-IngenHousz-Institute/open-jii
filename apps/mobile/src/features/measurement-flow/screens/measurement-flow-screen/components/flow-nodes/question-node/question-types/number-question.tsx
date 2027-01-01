@@ -1,10 +1,11 @@
 import { X } from "lucide-react-native";
-import React from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import React, { useRef } from "react";
+import { View, TouchableOpacity } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { QuestionContent } from "~/shared/measurements/flow-node";
 import { Input } from "~/shared/ui/Input";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface NumberQuestionProps {
   content: QuestionContent;
@@ -12,16 +13,70 @@ interface NumberQuestionProps {
   onChange: (text: string) => void;
 }
 
+/** Thousands in groups of three, as in 1,234 or 1,234,567. */
+const GROUPED_THOUSANDS = /^-?[1-9]\d{0,2}(,\d{3})+,?$/;
+
+/**
+ * Some keyboards type a comma as the decimal sign, so a single comma is one. Several commas, or a
+ * comma next to a point, group thousands.
+ */
+function toAnswer(typed: string) {
+  const isDecimalComma = !typed.includes(".") && typed.split(",").length === 2;
+  return isDecimalComma ? typed.replace(",", ".") : typed.replaceAll(",", "");
+}
+
+interface NumberEdit {
+  renderedValue: string;
+  nativeText: string;
+  typed: string;
+}
+
+/**
+ * The field shows 1,234 as 1.234, so the next key comes back without the comma. This puts it back
+ * into `text`, because only the next sign tells whether that comma grouped thousands.
+ */
+function restoreCommas(text: string, value: string, previous: NumberEdit) {
+  const { typed } = previous;
+  const answer = toAnswer(typed);
+  // Android can send the next key before it displays the formatted answer.
+  const nativeEdit =
+    text.slice(0, -1) === previous.nativeText || text === previous.nativeText.slice(0, -1);
+  if (value !== answer && !(nativeEdit && value === previous.renderedValue)) return text;
+
+  const shown = nativeEdit ? previous.nativeText : answer;
+
+  if (text.startsWith(shown)) {
+    const added = text.slice(shown.length);
+    // A second sign after 1,5 is a slip. It must not turn the answer into 15.
+    if (/^[.,]/.test(added) && !GROUPED_THOUSANDS.test(typed)) return answer + added;
+    // One key, or a decimal part pasted behind 1,234: the visible 1.234.5 would be no number.
+    if (added.length === 1 || added.startsWith(".")) return typed + added;
+  }
+
+  if (text === shown.slice(0, -1)) {
+    const shortened = typed.slice(0, -1);
+    // Before a render the user deletes from the native text, which still has its commas.
+    if (value !== answer || toAnswer(shortened) === text) return shortened;
+  }
+
+  // More than one key changed, as in a paste over the whole answer.
+  return text;
+}
+
 export function NumberQuestion({ content, value, onChange }: NumberQuestionProps) {
   const themeColors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
 
+  const lastEdit = useRef<NumberEdit>({ renderedValue: value, nativeText: value, typed: value });
+
   const handleTextChange = (text: string) => {
-    const numericValue = text.replace(/[^0-9.-]/g, "");
-    onChange(numericValue);
+    const typed = restoreCommas(text, value, lastEdit.current).replace(/[^0-9.,-]/g, "");
+    lastEdit.current = { renderedValue: value, nativeText: text, typed };
+    onChange(toAnswer(typed));
   };
 
   const handleClear = () => {
+    lastEdit.current = { renderedValue: "", nativeText: "", typed: "" };
     onChange("");
   };
 
@@ -33,15 +88,18 @@ export function NumberQuestion({ content, value, onChange }: NumberQuestionProps
         placeholder={content.placeholder ?? t("measurementFlow:questionTypes.number.placeholder")}
         value={value}
         onChangeText={handleTextChange}
+        onSelectionChange={({ nativeEvent: { selection } }) => {
+          // Selected text can be replaced by a paste, so from here on only the shown answer counts.
+          if (selection.start !== selection.end) {
+            lastEdit.current = { renderedValue: value, nativeText: value, typed: value };
+          }
+        }}
         keyboardType="numeric"
         containerStyle={{ marginBottom: 0 }}
         rightElement={
           hasValue ? (
-            <TouchableOpacity
-              className="bg-gray-background mr-2 rounded-md p-1"
-              onPress={handleClear}
-            >
-              <X size={20} color={themeColors.onSurface} />
+            <TouchableOpacity className="bg-muted mr-2 rounded-md p-1" onPress={handleClear}>
+              <X size={20} color={themeColors.foreground} />
             </TouchableOpacity>
           ) : undefined
         }

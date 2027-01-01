@@ -8,14 +8,10 @@ import { ProfileAccountCard } from "./profile-account-card";
 const push = vi.hoisted(() => vi.fn<(href: unknown) => void>());
 
 vi.mock("expo-router", () => ({ router: { push: (href: unknown) => push(href) } }));
-vi.mock("~/shared/constants/colors", () => ({ colors: { jii: { darkGreen: "#004000" } } }));
 vi.mock("~/shared/stores/environment-store", () => ({
   getEnvVar: () => "https://app.example.org",
 }));
 vi.mock("~/shared/ui/AlertDialog", () => ({ showAlert: vi.fn() }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ inactive: "#777777" }),
-}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string) =>

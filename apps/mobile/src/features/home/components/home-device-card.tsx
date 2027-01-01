@@ -11,10 +11,11 @@ import {
 import { useDeviceSheetStore } from "~/features/connection/stores/use-device-sheet-store";
 import { useScannerCommandExecutorStore } from "~/features/connection/stores/use-scanner-command-executor-store";
 import { HomeNavCard } from "~/features/home/components/home-nav-card";
-import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
 export function HomeDeviceCard() {
+  const colors = useThemeColors();
   const { t } = useTranslation("home");
   const { t: tConnection } = useTranslation("connection");
   const { data: connectedDevice } = useConnectedDevice();
@@ -63,10 +64,15 @@ export function HomeDeviceCard() {
 
   return (
     <HomeNavCard
-      icon={<DeviceIcon size={22} color={isConnected ? colors.jii.darkGreen : "#8a6800"} />}
-      iconTileClassName={isConnected ? "bg-jii-mint" : "bg-[#fff4d6]"}
+      icon={
+        <DeviceIcon
+          size={22}
+          color={isConnected ? colors.secondaryForeground : colors.statusStaleForeground}
+        />
+      }
+      iconTileClassName={isConnected ? "bg-secondary" : "bg-status-stale"}
       badge={isConnected ? "bottom-right" : undefined}
-      badgeClassName="bg-[#09b732]"
+      badgeClassName="bg-status-active-foreground"
       title={title}
       subtitle={subtitle}
       onPress={onPress}

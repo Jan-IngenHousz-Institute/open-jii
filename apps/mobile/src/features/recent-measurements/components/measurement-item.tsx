@@ -1,6 +1,6 @@
 import { MessageCircleMore, Trash2, UploadCloud } from "lucide-react-native";
 import React, { memo } from "react";
-import { Pressable, Text, TouchableOpacity, View } from "react-native";
+import { Pressable, TouchableOpacity, View } from "react-native";
 import {
   answersTextStyle,
   STATUS_ICON,
@@ -12,7 +12,8 @@ import { useTranslation } from "~/shared/i18n";
 import { AnswerData } from "~/shared/measurements/convert-cycle-answers-to-array";
 import { formatTimeAgo } from "~/shared/time/format-time-ago";
 import { cn } from "~/shared/ui/cn";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface MeasurementItemProps {
   id: string;
@@ -46,7 +47,7 @@ export const MeasurementItem = memo(function MeasurementItem({
   hasComment = false,
   indented = false,
 }: MeasurementItemProps) {
-  const { colors } = useTheme();
+  const colors = useThemeColors();
   const { t } = useTranslation(["common", "recentMeasurements"]);
   const isSynced = status === "successful";
   const isSyncing = useIsProcessing(id);
@@ -56,10 +57,10 @@ export const MeasurementItem = memo(function MeasurementItem({
   return (
     <Pressable
       className={cn(
-        "border-divider border-t py-3 pr-4",
+        "border-border border-t py-3 pr-4",
         // Nested rows carry a lighter shade of the open run's tint, so the
         // whole run reads as one block.
-        indented ? "bg-jii-mint-light border-l-2 pl-8" : "bg-card pl-4",
+        indented ? "bg-muted border-l-2 pl-8" : "bg-card pl-4",
       )}
       onPress={() => onPress?.(id)}
       accessibilityRole="button"
@@ -68,7 +69,7 @@ export const MeasurementItem = memo(function MeasurementItem({
       <Text
         className={cn(
           answersTextStyle({ state: hasAnswers }),
-          hasAnswers ? "text-on-surface" : "text-muted-body",
+          hasAnswers ? "text-foreground" : "text-muted-foreground",
         )}
         numberOfLines={1}
       >
@@ -78,10 +79,10 @@ export const MeasurementItem = memo(function MeasurementItem({
       {/* Bottom row: experiment name on left, timestamp + icon on right */}
       <View className="flex-row items-center justify-between">
         <View className="mr-2 flex-1 flex-row items-center gap-1">
-          <Text className="text-muted-body shrink text-sm font-normal" numberOfLines={1}>
+          <Text className="text-muted-foreground shrink text-sm font-normal" numberOfLines={1}>
             {experimentName}
           </Text>
-          {hasComment && <MessageCircleMore size={14} color={colors.inactive} />}
+          {hasComment && <MessageCircleMore size={14} color={colors.mutedForeground} />}
         </View>
 
         <View className="flex-row items-center gap-1.5">
@@ -94,10 +95,10 @@ export const MeasurementItem = memo(function MeasurementItem({
                     onSync?.(id);
                   }}
                   className="h-8 w-8 items-center justify-center rounded-lg"
-                  style={{ backgroundColor: colors.semantic.info }}
+                  style={{ backgroundColor: colors.statusPublishedForeground }}
                   activeOpacity={0.8}
                 >
-                  <UploadCloud size={16} color="#fff" />
+                  <UploadCloud size={16} color={colors.statusPublished} />
                 </TouchableOpacity>
               )}
               {onDelete && (
@@ -107,15 +108,15 @@ export const MeasurementItem = memo(function MeasurementItem({
                     onDelete(id);
                   }}
                   className="h-8 w-8 items-center justify-center rounded-lg"
-                  style={{ backgroundColor: colors.semantic.error }}
+                  style={{ backgroundColor: colors.destructive }}
                   activeOpacity={0.8}
                 >
-                  <Trash2 size={16} color="#fff" />
+                  <Trash2 size={16} color={colors.destructiveForeground} />
                 </TouchableOpacity>
               )}
             </View>
           )}
-          <Text className="text-muted-body shrink-0 text-sm" numberOfLines={1}>
+          <Text className="text-muted-foreground shrink-0 text-sm" numberOfLines={1}>
             {formatTimeAgo(timestamp)}
           </Text>
           {STATUS_ICON[status](colors)}

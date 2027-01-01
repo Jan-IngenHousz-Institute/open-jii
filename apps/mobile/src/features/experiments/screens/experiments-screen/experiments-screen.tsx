@@ -1,6 +1,6 @@
 import { RefreshCw } from "lucide-react-native";
 import React from "react";
-import { View, Text, TouchableOpacity, Animated } from "react-native";
+import { View, TouchableOpacity, Animated } from "react-native";
 import { useExperimentMeasurements } from "~/features/experiments/hooks/use-experiment-measurements";
 import { useExperiments } from "~/features/experiments/hooks/use-experiments";
 import { useExperimentSelectionStore } from "~/features/experiments/stores/use-experiment-selection-store";
@@ -8,6 +8,7 @@ import { parseExperimentData } from "~/features/experiments/utils/parse-experime
 import { useTranslation } from "~/shared/i18n";
 import { Dropdown } from "~/shared/ui/Dropdown";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import { ExperimentTables } from "./components";
 
@@ -57,7 +58,7 @@ export function ExperimentsScreen() {
 
         {selectedExperimentId && (
           <TouchableOpacity
-            className="border-border bg-surface shadow-xs h-11 w-11 items-center justify-center rounded-lg border shadow-black/10"
+            className="border-border bg-muted shadow-xs h-11 w-11 items-center justify-center rounded-lg border"
             onPress={handleRefresh}
             disabled={isFetching}
           >
@@ -73,7 +74,7 @@ export function ExperimentsScreen() {
                 ],
               }}
             >
-              <RefreshCw size={20} color={themeColors.onSurface} />
+              <RefreshCw size={20} color={themeColors.foreground} />
             </Animated.View>
           </TouchableOpacity>
         )}
@@ -85,7 +86,7 @@ export function ExperimentsScreen() {
         </View>
       ) : (
         <View className="flex-1 items-center justify-center">
-          <Text className="text-inactive text-center text-base">
+          <Text className="text-muted-foreground text-center text-base">
             {t("experiments:screen.emptySelection")}
           </Text>
         </View>

@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { X } from "lucide-react-native";
 import React, { useEffect } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -11,8 +11,10 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFlowStepInfo } from "~/features/measurement-flow/hooks/use-flow-step-info";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
-import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface FlowHeroProps {
   title: string;
@@ -26,6 +28,7 @@ interface FlowHeroProps {
  * the rounded card body.
  */
 export function FlowHero({ title, onExitPress }: FlowHeroProps) {
+  const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation("measurementFlow");
   const { currentStep, totalSteps, stepTypeKey, progress } = useFlowStepInfo();
@@ -45,11 +48,11 @@ export function FlowHero({ title, onExitPress }: FlowHeroProps) {
 
   return (
     <View style={{ paddingTop: insets.top, position: "relative" }}>
-      {/* Soft top-center bright-green highlight for the brand accent.
-          The dark-teal mask is owned by MeasurementFlowScreen so it can
+      {/* Soft top-center highlight in the brand accent.
+          The dark mask is owned by MeasurementFlowScreen so it can
           extend the full photo area, not just this hero box. */}
       <LinearGradient
-        colors={["rgba(73,224,109,0.18)", "rgba(73,224,109,0)"]}
+        colors={[colors.brandAccent + "2E", colors.brandAccent + "00"]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 0.65 }}
         className="absolute inset-0"
@@ -59,13 +62,16 @@ export function FlowHero({ title, onExitPress }: FlowHeroProps) {
       <View className="px-5 pb-5 pt-3">
         <View className="flex-row items-start justify-between">
           <View className="flex-1 pr-3">
-            <Text className="text-[11px] font-bold text-white/70" style={{ letterSpacing: 1.6 }}>
+            <Text
+              className="text-brand-chrome-foreground/70 text-[11px] font-bold"
+              style={{ letterSpacing: 1.6 }}
+            >
               {t("hero.activeFlow")}
             </Text>
             <Text
               numberOfLines={2}
-              className="mt-1 text-white"
-              style={{ fontFamily: "Poppins-Bold", fontSize: 22, lineHeight: 26 }}
+              className="text-brand-chrome-foreground mt-1"
+              style={{ fontFamily: themeFonts.bold, fontSize: 22, lineHeight: 26 }}
             >
               {title}
             </Text>
@@ -74,17 +80,14 @@ export function FlowHero({ title, onExitPress }: FlowHeroProps) {
                 "good" branch. The dot uses the path's authored color. */}
             {lastMatchedPath && (
               <View className="mt-2 flex-row">
-                <View
-                  className="flex-row items-center gap-1.5 rounded-full px-2.5 py-1"
-                  style={{ backgroundColor: "rgba(255,255,255,0.15)" }}
-                >
+                <View className="bg-brand-chrome-foreground/15 flex-row items-center gap-1.5 rounded-full px-2.5 py-1">
                   <View
                     className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: lastMatchedPath.color }}
                   />
                   <Text
                     numberOfLines={1}
-                    className="text-[11px] font-semibold text-white"
+                    className="text-brand-chrome-foreground text-[11px] font-semibold"
                     accessibilityLabel={t("hero.branchPathA11y", { label: lastMatchedPath.label })}
                   >
                     {lastMatchedPath.label}
@@ -98,24 +101,24 @@ export function FlowHero({ title, onExitPress }: FlowHeroProps) {
             accessibilityLabel={t("hero.exitLabel")}
             onPress={onExitPress}
             hitSlop={8}
-            className="h-10 w-10 items-center justify-center rounded-full bg-white/15"
+            className="bg-brand-chrome-foreground/15 h-10 w-10 items-center justify-center rounded-full"
           >
-            <X size={22} color="#FFFFFF" />
+            <X size={22} color={colors.brandChromeForeground} />
           </Pressable>
         </View>
 
         <View className="mt-5">
           <View className="flex-row items-center justify-between">
-            <Text className="text-[12px] text-white/80">
+            <Text className="text-brand-chrome-foreground/80 text-[12px]">
               {t("hero.stepOfTotal", { step: currentStep, total: totalSteps })}
             </Text>
-            <Text className="text-[12px] text-white/80">
+            <Text className="text-brand-chrome-foreground/80 text-[12px]">
               {t(`hero.stepTypeLabel.${stepTypeKey}` as const)}
             </Text>
           </View>
-          <View className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/15">
+          <View className="bg-brand-chrome-foreground/15 mt-2 h-1.5 overflow-hidden rounded-full">
             <Animated.View
-              style={[{ height: "100%", backgroundColor: colors.jii.brightGreen }, progressStyle]}
+              style={[{ height: "100%", backgroundColor: colors.brandAccent }, progressStyle]}
             />
           </View>
         </View>

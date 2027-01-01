@@ -1,9 +1,11 @@
 import { cva } from "class-variance-authority";
 import { X } from "lucide-react-native";
 import React, { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Button } from "~/shared/ui/Button";
 import { cn } from "~/shared/ui/cn";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 export type BannerVariant = "yellow" | "mint" | "info";
 
@@ -18,12 +20,12 @@ interface BannerProps {
   className?: string;
 }
 
-const bannerVariants = cva("flex-row items-start rounded-2xl border p-4", {
+const bannerVariants = cva("flex-row items-start rounded-xl border p-4", {
   variants: {
     variant: {
-      yellow: "bg-jii-yellow-light border-jii-yellow/60 dark:bg-jii-yellow-light/30",
-      mint: "bg-jii-mint border-jii-mint-light dark:bg-jii-mint/30",
-      info: "bg-info/10 border-info/30",
+      yellow: "bg-status-stale border-status-stale-foreground/20",
+      mint: "bg-secondary border-border",
+      info: "bg-status-published border-status-published-foreground/30",
     },
   },
 });
@@ -31,9 +33,9 @@ const bannerVariants = cva("flex-row items-start rounded-2xl border p-4", {
 const bannerTitleVariants = cva("font-bold text-[15px]", {
   variants: {
     variant: {
-      yellow: "text-amber-900 dark:text-amber-200",
-      mint: "text-jii-darker-green dark:text-jii-primary-bright",
-      info: "text-info",
+      yellow: "text-status-stale-foreground",
+      mint: "text-secondary-foreground",
+      info: "text-status-published-foreground",
     },
   },
 });
@@ -41,9 +43,9 @@ const bannerTitleVariants = cva("font-bold text-[15px]", {
 const bannerBodyVariants = cva("mt-0.5 text-[13px]", {
   variants: {
     variant: {
-      yellow: "text-amber-800 dark:text-amber-200/80",
-      mint: "text-muted-body",
-      info: "text-info/80",
+      yellow: "text-status-stale-foreground",
+      mint: "text-muted-foreground",
+      info: "text-status-published-foreground/80",
     },
   },
 });
@@ -58,6 +60,7 @@ export function Banner({
   onDismiss,
   className,
 }: BannerProps) {
+  const colors = useThemeColors();
   return (
     <View className={cn(bannerVariants({ variant }), className)}>
       {icon ? <View className="mr-3 mt-0.5">{icon}</View> : null}
@@ -72,7 +75,7 @@ export function Banner({
       ) : null}
       {onDismiss ? (
         <Pressable onPress={onDismiss} className="ml-2 p-1" hitSlop={8}>
-          <X size={16} color="#6b7280" />
+          <X size={16} color={colors.mutedForeground} />
         </Pressable>
       ) : null}
     </View>

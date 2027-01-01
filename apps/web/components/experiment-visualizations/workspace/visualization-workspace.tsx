@@ -96,6 +96,7 @@ function VisualizationWorkspaceContent({
       columnName: "",
       alias: "",
       aggregate: undefined,
+      timedList: undefined,
       partitionColumn: "",
       orderColumn: "",
     }));

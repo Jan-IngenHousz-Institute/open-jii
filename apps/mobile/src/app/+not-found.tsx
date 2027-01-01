@@ -1,6 +1,7 @@
 import { Link, Stack } from "expo-router";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
+import { Text } from "~/shared/ui/text";
 
 export default function NotFoundScreen() {
   const { t } = useTranslation();
@@ -11,7 +12,7 @@ export default function NotFoundScreen() {
         <Text className="text-foreground text-xl font-bold">{t("notFoundTitle")}</Text>
 
         <Link href="/" className="mt-4 py-4">
-          <Text className="text-info text-sm">{t("notFoundCta")}</Text>
+          <Text className="text-status-published-foreground text-sm">{t("notFoundCta")}</Text>
         </Link>
       </View>
     </>

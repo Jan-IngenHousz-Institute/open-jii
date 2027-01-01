@@ -20,7 +20,7 @@ import {
 
 import { DashboardFiltersProvider } from "../../../experiment-dashboards/dashboard-filters-context";
 import { ProvidedChartRead } from "../provided-read-context";
-import { CUMSUM_NEEDS_X_COLUMN, useChartData } from "./use-chart-data";
+import { CUMSUM_NEEDS_X_COLUMN, truncationOf, useChartData } from "./use-chart-data";
 import { useZoomRead } from "./use-zoom-read";
 
 /** The read a request carried in its body. */
@@ -39,6 +39,140 @@ function buildViz(columns: string[] = ["time", "temp"]) {
     },
   });
 }
+
+describe("truncated timed reads", () => {
+  const sources = buildViz(["time", "temp", "burst", "other"]).dataConfig.dataSources;
+  sources[2].timedList = true;
+  sources[3].timedList = true;
+  sources[3].alias = "Second list";
+  const scalar = { __openjii_reading_series: "", temp: 1 };
+  const point = { __openjii_reading_series: "burst", __openjii_reading_time: 2 };
+
+  it("includes temporal parents and interleaved lists in the returned window", () => {
+    const start = Date.UTC(2025, 10, 27, 9);
+    const data = {
+      columns: [{ name: "time", type_text: "TIMESTAMP" }],
+      rows: [
+        { ...scalar, time: "2025-11-27 09:00:00" },
+        { ...point, __openjii_reading_time: String(start + 1000) },
+        { ...point, __openjii_reading_series: "other", __openjii_reading_time: start + 2000 },
+        { ...scalar, time: "2025-11-27T10:01:00+01:00" },
+      ],
+      totalRows: 8,
+      truncated: true,
+    };
+    expect(truncationOf(data, sources)).toEqual({
+      shown: 4,
+      total: 8,
+      readingWindow: { from: start, to: start + 60000 },
+    });
+    expect(
+      truncationOf({ ...data, columns: [{ name: "time", type_text: "STRING" }] }, sources),
+    ).toEqual({
+      shown: 4,
+      total: 8,
+      keptFirst: true,
+      readingWindow: { from: start + 1000, to: start + 2000 },
+    });
+  });
+
+  it.each(["BIGINT", "DECIMAL(18,2)", "DOUBLE"])(
+    "counts numeric %s parent times in the same window as readings, ignoring null and NaN",
+    (type_text) => {
+      const first = Date.UTC(2000, 0, 1);
+      const last = Date.UTC(10000, 0, 1) - 1;
+      const data = {
+        columns: [{ name: "time", type_text }],
+        rows: [
+          { ...scalar, time: null },
+          { ...scalar, time: NaN },
+          { ...scalar, time: "NaN" },
+          { ...scalar, time: String(first) },
+          { ...point, time: 250, __openjii_reading_time: first + 1000 },
+          { ...scalar, time: last },
+        ],
+        totalRows: 10,
+        truncated: true,
+      };
+      expect(truncationOf(data, sources.slice(0, 3))).toEqual({
+        shown: 6,
+        total: 10,
+        readingWindow: { from: first, to: last },
+      });
+    },
+  );
+
+  it.each(["Infinity", "-Infinity"])("keeps a numeric parent with store value %s first", (time) => {
+    const result = truncationOf(
+      {
+        columns: [{ name: "time", type_text: "DOUBLE" }],
+        rows: [{ ...scalar, time }, point],
+        totalRows: 10,
+        truncated: true,
+      },
+      sources.slice(0, 3),
+    );
+    expect(result).toEqual({
+      shown: 2,
+      total: 10,
+      keptFirst: true,
+      readingWindow: { from: 2, to: 2 },
+    });
+  });
+
+  it("skips an invalid parent timestamp when deriving the range", () => {
+    const rows = [{ ...scalar, time: "invalid" }, point];
+    const data = {
+      columns: [{ name: "time", type_text: "DATE" }],
+      rows,
+      totalRows: 9,
+      truncated: true,
+    };
+    expect(truncationOf(data, sources)?.readingWindow).toEqual({
+      from: 2,
+      to: 2,
+    });
+  });
+
+  it("ignores an untimed parent and reports the numeric reading range without X", () => {
+    const rows = [scalar, point, { ...point, __openjii_reading_time: "3.125" }];
+    expect(truncationOf({ rows, totalRows: 9, truncated: true }, sources.slice(1))).toEqual({
+      shown: 3,
+      total: 9,
+      missingSeries: ["Second list"],
+      keptFirst: true,
+      readingWindow: { from: 2, to: 3.125 },
+    });
+  });
+
+  it("reports that only ordinary rows fit without repeating each missing list", () => {
+    const data = { rows: [scalar, scalar, scalar, scalar], totalRows: 6, truncated: true };
+    expect(truncationOf(data, sources)).toEqual({
+      shown: 4,
+      total: 6,
+      readingWindow: null,
+      keptFirst: true,
+      noReadings: true,
+    });
+  });
+
+  it("names only the missing list when equal times from two parents fill the cap", () => {
+    const lists = [sources[2], sources[3], sources[3]];
+    const data = {
+      rows: [
+        { ...point, id: 1 },
+        { ...point, id: 2 },
+      ],
+      totalRows: 3,
+      truncated: true,
+    };
+    expect(truncationOf(data, lists)?.missingSeries).toEqual(["Second list"]);
+    expect(truncationOf({ ...data, truncated: false }, lists)).toBeUndefined();
+    expect(
+      truncationOf({ ...data, rows: [point, { __openjii_reading_series: "other" }] }, lists),
+    ).toEqual({ shown: 2, total: 3, readingWindow: { from: 2, to: 2 } });
+  });
+});
 
 describe("useChartData", () => {
   it("passes providedData straight through and skips the network", () => {
@@ -68,6 +202,62 @@ describe("useChartData", () => {
     );
 
     expect(screen.getByText("1 of 9")).toBeInTheDocument();
+  });
+
+  it("requests independent list points with joined columns and reports the expanded truncation", async () => {
+    const rows = [
+      { __openjii_reading_series: "burst", __openjii_reading_time: 1, __openjii_reading_value: 10 },
+    ];
+    const spy = server.mount(contract.experiments.queryExperimentData, {
+      body: [
+        createExperimentDataTable({ data: { columns: [], rows, totalRows: 45, truncated: true } }),
+      ],
+    });
+    const viz = buildViz();
+    viz.dataConfig.dataSources.push({
+      tableName: "readings",
+      columnName: "burst",
+      role: "y",
+      timedList: true,
+    });
+    viz.dataConfig.filters = [{ column: "temp", operator: "greater_than", value: 5 }];
+    viz.dataConfig.join = {
+      tableName: "weather",
+      matchColumn: "sensor",
+      primaryTimeColumn: "time",
+      secondaryTimeColumn: "timestamp",
+      toleranceMinutes: 5,
+    };
+    viz.dataConfig.dataSources.push({
+      tableName: "readings",
+      columnName: "second__value",
+      role: "y",
+    });
+    const widgets = [
+      createFilterWidget({
+        config: { tableName: "readings", column: "sensor", operator: "equals", defaultValue: "A" },
+      }),
+    ];
+    const { result } = renderBareHook(() => useChartData(viz, "exp-1", undefined), {
+      wrapper: ({ children }) => (
+        <AllProviders>
+          <DashboardFiltersProvider widgets={widgets}>{children}</DashboardFiltersProvider>
+        </AllProviders>
+      ),
+    });
+    await waitFor(() => expect(result.current.rows).toEqual(rows));
+    expect(readOf(spy.calls[0]).join).toEqual(viz.dataConfig.join);
+    expect(readOf(spy.calls[0]).timedLists).toEqual({ columns: ["burst"], includeRows: true });
+    expect(readOf(spy.calls[0]).filters).toEqual([
+      ...viz.dataConfig.filters,
+      { column: "sensor", operator: "equals", value: "A" },
+    ]);
+    expect(result.current.truncation).toEqual({
+      shown: 1,
+      total: 45,
+      readingWindow: { from: 1, to: 1 },
+      missingSeries: ["temp", "second__value"],
+    });
   });
 
   it("returns the fetched rows when no providedData is supplied", async () => {
