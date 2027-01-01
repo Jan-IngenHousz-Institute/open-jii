@@ -10,10 +10,10 @@ export function disconnectedAppsKey(userId: string | undefined) {
 }
 
 export function useDisconnectedApps() {
-  const { userId } = usePrincipal();
+  const { userId, isPending: isSessionPending } = usePrincipal();
   const history = useQuery({
     queryKey: disconnectedAppsKey(userId),
-    enabled: !!userId,
+    enabled: !isSessionPending && !!userId,
     gcTime: 0,
     queryFn: async ({ signal }) => {
       const clients = await orpcClient.agentWrites.listDisconnectedApps({}, { signal });

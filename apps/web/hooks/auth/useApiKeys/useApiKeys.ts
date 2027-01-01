@@ -12,7 +12,7 @@ export const API_KEYS_KEY = ["auth", "api-keys"] as const;
  * Hook to list the current user's API keys (newest first)
  */
 export function useApiKeys() {
-  const { userId } = usePrincipal();
+  const { userId, isPending: isSessionPending } = usePrincipal();
 
   return useQuery({
     queryKey: withPrincipal(API_KEYS_KEY, userId),
@@ -23,6 +23,6 @@ export function useApiKeys() {
       if (response.error) throw new Error(response.error.message);
       return response.data;
     },
-    enabled: !!userId,
+    enabled: !isSessionPending && !!userId,
   });
 }

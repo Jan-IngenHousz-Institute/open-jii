@@ -1,5 +1,6 @@
 "use client";
 
+import { usePrincipal } from "@/components/auth/principal-context";
 import { unwrapAuthResult } from "@/hooks/organization/auth-organization-result";
 import { useQuery } from "@tanstack/react-query";
 
@@ -14,10 +15,12 @@ export const ACCOUNT_INFO_KEY = ["auth", "account-info"] as const;
  * no retry, and kept for a long time once read.
  */
 export function useAccountInfo(accountId: string, enabled: boolean) {
+  const { isPending: isSessionPending } = usePrincipal();
+
   return useQuery({
     queryKey: [...ACCOUNT_INFO_KEY, accountId],
     queryFn: async () => unwrapAuthResult(await authClient.accountInfo({ query: { accountId } })),
-    enabled,
+    enabled: enabled && !isSessionPending,
     retry: false,
     staleTime: 60 * 60 * 1000,
   });

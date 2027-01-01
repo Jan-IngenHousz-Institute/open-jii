@@ -14,11 +14,11 @@ export const LINKED_ACCOUNTS_KEY = ["auth", "accounts"] as const;
  * the account-info lookup take; `accountId` is the provider's own id (an ORCID iD).
  */
 export function useLinkedAccounts() {
-  const { userId } = usePrincipal();
+  const { userId, isPending: isSessionPending } = usePrincipal();
 
   return useQuery({
     queryKey: withPrincipal(LINKED_ACCOUNTS_KEY, userId),
     queryFn: async () => unwrapAuthResult(await authClient.listAccounts()),
-    enabled: !!userId,
+    enabled: !isSessionPending && !!userId,
   });
 }

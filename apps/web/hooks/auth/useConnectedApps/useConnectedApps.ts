@@ -56,7 +56,7 @@ export function connectedAppsOptions(userId: string | undefined) {
 
 export function useConnectedApps() {
   const { userId, isPending } = usePrincipal();
-  const apps = useQuery({ ...connectedAppsOptions(userId), enabled: !!userId });
+  const apps = useQuery({ ...connectedAppsOptions(userId), enabled: !isPending && !!userId });
   if (userId) return apps;
 
   // A disabled query stays pending even after the session lookup fails.

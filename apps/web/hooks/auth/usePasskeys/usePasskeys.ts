@@ -12,7 +12,7 @@ export const PASSKEYS_KEY = ["auth", "passkeys"] as const;
  * Hook to list the current user's passkeys
  */
 export function usePasskeys() {
-  const { userId } = usePrincipal();
+  const { userId, isPending: isSessionPending } = usePrincipal();
 
   return useQuery({
     queryKey: withPrincipal(PASSKEYS_KEY, userId),
@@ -21,6 +21,6 @@ export function usePasskeys() {
       if (response.error) throw new Error(response.error.message);
       return response.data;
     },
-    enabled: !!userId,
+    enabled: !isSessionPending && !!userId,
   });
 }
