@@ -382,6 +382,60 @@ resource "aws_iam_policy" "backend_s3_presign" {
   })
 }
 
+# Lets the backend create, follow and cancel device jobs, find the certificates
+# that lack the jobs policy, and store the firmware images its jobs refer to.
+# iot:AttachPolicy is already on the task role, from the ecs module.
+resource "aws_iam_policy" "backend_device_jobs" {
+  count = var.enable_firmware_jobs ? 1 : 0
+
+  name = "open_jii_${var.environment}_backend_device_jobs"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        # Jobs target single things, so no thing group is granted.
+        Sid    = "ManageDeviceJobs"
+        Effect = "Allow"
+        Action = [
+          "iot:CreateJob",
+          "iot:DescribeJob",
+          "iot:GetJobDocument",
+          "iot:ListJobExecutionsForJob",
+          "iot:DescribeJobExecution",
+          "iot:CancelJob",
+          "iot:CancelJobExecution"
+        ]
+        Resource = [
+          "arn:aws:iot:${var.aws_region}:${data.aws_caller_identity.current.account_id}:job/*",
+          "arn:aws:iot:${var.aws_region}:${data.aws_caller_identity.current.account_id}:thing/*"
+        ]
+      },
+      {
+        Sid      = "FindCertificatesWithJobsPolicy"
+        Effect   = "Allow"
+        Action   = ["iot:ListTargetsForPolicy"]
+        Resource = aws_iot_policy.jobs.arn
+      },
+      {
+        Sid      = "PublishFirmwareImage"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
+        Resource = "${var.firmware_bucket_arn}/*"
+      },
+      {
+        # Required to hand the presign role to Jobs in PresignedUrlConfig.
+        Sid      = "PassPresignRole"
+        Effect   = "Allow"
+        Action   = ["iam:PassRole"]
+        Resource = aws_iam_role.jobs_presign[0].arn
+        Condition = {
+          StringEquals = { "iam:PassedToService" = "iot.amazonaws.com" }
+        }
+      }
+    ]
+  })
+}
+
 # IAM policy granting the Databricks storage-credential role read access to the
 # large-iot bucket so the DLT pipeline can ingest payloads via Auto Loader.
 # Gated on the bucket ARN so environments without a large-iot bucket (DR)

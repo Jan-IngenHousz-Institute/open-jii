@@ -29,6 +29,11 @@ output "backend_s3_presign_policy_arn" {
   value       = aws_iam_policy.backend_s3_presign.arn
 }
 
+output "backend_device_jobs_policy_arn" {
+  description = "ARN of the IAM policy that allows the backend ECS task role to run device jobs and store firmware images (null when enable_firmware_jobs is false)"
+  value       = var.enable_firmware_jobs ? aws_iam_policy.backend_device_jobs[0].arn : null
+}
+
 output "databricks_large_iot_read_policy_arn" {
   description = "ARN of the IAM policy granting the Databricks storage-credential role read access to the large-iot bucket (null when large_iot_bucket_arn is unset)"
   value       = var.large_iot_bucket_arn != "" ? aws_iam_policy.databricks_large_iot_read[0].arn : null

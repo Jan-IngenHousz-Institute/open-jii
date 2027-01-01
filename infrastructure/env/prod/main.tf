@@ -3185,6 +3185,14 @@ module "backend_ecs" {
       value = module.iot_core.jobs_policy_name
     },
     {
+      name  = "AWS_IOT_JOBS_PRESIGN_ROLE_ARN"
+      value = module.iot_core.jobs_presign_role_arn
+    },
+    {
+      name  = "DEVICE_MAINTENANCE_MODE"
+      value = "list"
+    },
+    {
       # A family left unset renders the Firmware tab as "JII does not publish
       # firmware for this device family yet" rather than an error.
       #
@@ -3254,6 +3262,10 @@ module "backend_ecs" {
     {
       name  = "AWS_DATA_EXPORTS_BUCKET_NAME"
       value = module.data_exports_s3.bucket_id
+    },
+    {
+      name  = "AWS_FIRMWARE_BUCKET"
+      value = module.firmware_s3.bucket_id
     }
   ]
 
@@ -3264,6 +3276,7 @@ module "backend_ecs" {
     module.calibration_sandbox.invoke_policy_arn,
     module.iot_core.backend_s3_presign_policy_arn,
     module.data_exports.backend_read_policy_arn,
+    module.iot_core.backend_device_jobs_policy_arn,
   ]
 
   tags = {

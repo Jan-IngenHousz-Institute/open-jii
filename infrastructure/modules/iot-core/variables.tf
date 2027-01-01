@@ -105,7 +105,7 @@ variable "firmware_bucket_arn" {
 }
 
 variable "enable_firmware_jobs" {
-  description = "Create the IAM role AWS IoT Jobs assumes to presign firmware objects. A static flag, not derived from the bucket ARN, so a first apply can plan it"
+  description = "Create the IAM role AWS IoT Jobs assumes to presign firmware objects, and the policy that lets the backend run device jobs. A static flag, not derived from the bucket ARN, so a first apply can plan it"
   type        = bool
   default     = false
 }
