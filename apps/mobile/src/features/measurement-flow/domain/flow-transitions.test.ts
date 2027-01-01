@@ -21,6 +21,9 @@ const makeQuestion = (id: string): FlowNode =>
 const makeMeasurement = (id: string): FlowNode =>
   ({ id, type: "measurement", name: id, content: { params: {}, protocolId: "p" } }) as FlowNode;
 
+const makeMacro = (id: string): FlowNode =>
+  ({ id, type: "analysis", name: id, content: { params: {}, macroId: id } }) as FlowNode;
+
 const inFlow = (overrides: Partial<FlowState> = {}): FlowState => ({
   ...initialFlowState,
   experimentId: "exp-1",
@@ -245,6 +248,52 @@ describe("the way back from an answer that was opened from the overview", () => 
     it("leaves out a measurement that was not taken", () => {
       expect(returnToOverviewState(opened([plot, mA, mB], {}))).toMatchObject({
         currentFlowStep: 2,
+      });
+    });
+
+    describe("when that step is a macro", () => {
+      const before = { ...scan("mA"), cellOutputs: { mA: { value: 1 }, macro: { spad: 40 } } };
+      const nodes = [mA, plot, makeMacro("macro"), branch("b1"), mB];
+      const accepted = { ...before, measuredNodeIds: ["mA", "macro"] };
+
+      it("goes to the measurement that feeds it, so the branch decides on a new output", () => {
+        const state = opened(nodes, { ...accepted, branchVisitCounts: { b1: 1 } });
+        expect(returnToOverviewState(state)).toMatchObject({
+          currentFlowStep: 0,
+          ...NO_SCAN,
+          measuredNodeIds: [],
+          branchVisitCounts: {},
+          cellOutputs: {},
+        });
+      });
+
+      it("does not offer the same reading again when a branch comes before it", () => {
+        const order = [mA, plot, branch("b1"), makeMacro("macro"), mB];
+        const state = opened(order, { ...accepted, branchVisitCounts: { b1: 1 } });
+        expect(returnToOverviewState(state)).toMatchObject({ currentFlowStep: 0, ...NO_SCAN });
+      });
+
+      it("goes to the last of the measurements before it", () => {
+        const order = [makeMeasurement("m0"), mA, plot, makeMacro("macro"), mB];
+        const state = opened(order, { ...accepted, measuredNodeIds: ["m0", "mA", "macro"] });
+        expect(returnToOverviewState(state)).toMatchObject({
+          currentFlowStep: 1,
+          measuredNodeIds: ["m0"],
+        });
+      });
+
+      it("leaves out a macro on a path that was not taken", () => {
+        const order = [mA, plot, branch("b1"), makeMacro("macro"), mB];
+        const state = opened(order, { ...before, branchVisitCounts: { b1: 1 } });
+        expect(returnToOverviewState(state)).toMatchObject({ currentFlowStep: 2 });
+      });
+
+      it("counts a macro from the moment its result is accepted", () => {
+        const state = inFlow({ flowNodes: nodes, currentFlowStep: 2, ...before });
+        expect(nextStepState(state)).toEqual({
+          currentFlowStep: 3,
+          measuredNodeIds: ["mA", "macro"],
+        });
       });
     });
 

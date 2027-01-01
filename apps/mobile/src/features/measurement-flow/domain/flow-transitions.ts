@@ -103,8 +103,8 @@ export interface FlowState {
   // The last dispatch of this iteration, kept after its round is done and its
   // skips are used up. Transient like devicePlan.
   dispatch?: Dispatch;
-  // Measurement and command steps that gave a result in this iteration. The
-  // answers before them are in use.
+  // Measurement and command steps that gave a result in this iteration, and
+  // macro steps whose result was accepted. The answers before them are in use.
   measuredNodeIds: string[];
 }
 
@@ -170,6 +170,8 @@ export function nextStepState(state: FlowState): Partial<FlowState> {
     return returnToOverviewState(state);
   }
   if (state.experimentId && state.flowNodes.length > 0) {
+    const left = state.flowNodes[state.currentFlowStep];
+    const accepted = left?.type === "analysis" ? withMeasured(state, left.id) : {};
     // Skip dispatch targets the last device round already executed, each once.
     let nextFlowStep = state.currentFlowStep + 1;
     const skippedIds: string[] = [];
@@ -193,11 +195,12 @@ export function nextStepState(state: FlowState): Partial<FlowState> {
     }
     if (skippedIds.length > 0) {
       return {
+        ...accepted,
         currentFlowStep: nextFlowStep,
         consumedNodeIds: state.consumedNodeIds.filter((id) => !skippedIds.includes(id)),
       };
     }
-    return { currentFlowStep: nextFlowStep };
+    return { ...accepted, currentFlowStep: nextFlowStep };
   }
   return { currentStep: state.currentStep + 1 };
 }
@@ -303,21 +306,28 @@ export function navigateToQuestionFromOverviewState(
 
 // Back to the step the question was opened from, or to an earlier one that has
 // used the answer in this iteration: the answer may have changed, so that step
-// measures or decides again.
+// measures or decides again. A macro can only run again on a new reading, so it
+// leads back to the measurement before it, also when that came before the question.
 export function returnToOverviewState(state: FlowState): Partial<FlowState> {
   if (isQuestionsOnlyFlow(state.flowNodes)) {
     return { isQuestionsSubmitPending: true, isFromOverview: false, branchReturnStack: [] };
   }
   const from = state.overviewReturnStep ?? firstMeasurementStep(state.flowNodes);
+  const isBetween = (i: number) => i > state.currentFlowStep && i < from;
+  const isMeasured = ({ id }: FlowNode) => state.measuredNodeIds.includes(id);
+  const isMacro = ({ type }: FlowNode) => type === "analysis";
   const used = state.flowNodes.findIndex(
-    ({ id }, i) =>
-      i > state.currentFlowStep &&
-      i < from &&
-      (state.measuredNodeIds.includes(id) || state.branchVisitCounts[id]),
+    (n, i) =>
+      isBetween(i) && !isMacro(n) && (isMeasured(n) || Boolean(state.branchVisitCounts[n.id])),
   );
+  const macro = state.flowNodes.findIndex((n, i) => isBetween(i) && isMacro(n) && isMeasured(n));
+  const reading = state.flowNodes
+    .map((n, i) => i < macro && !isMacro(n) && isMeasured(n))
+    .lastIndexOf(true);
+  const step = Math.min(from, ...[used, reading].filter((i) => i !== -1));
   return {
-    ...(used === -1 ? {} : clearedFromStep(state, used)),
-    currentFlowStep: used === -1 ? from : used,
+    ...(step === from ? {} : clearedFromStep(state, step)),
+    currentFlowStep: step,
     isFromOverview: false,
     branchReturnStack: [],
   };
@@ -361,14 +371,16 @@ export function recordScanState(
   results: ScanResultEntry[] | undefined,
   producerCellId: string | undefined,
 ): Partial<FlowState> {
-  const isNew =
-    !!results?.length && !!producerCellId && !state.measuredNodeIds.includes(producerCellId);
   return {
     scanResults: results,
     scanResult: results?.[0]?.result,
     producerCellId,
-    ...(isNew ? { measuredNodeIds: [...state.measuredNodeIds, producerCellId] } : {}),
+    ...(results?.length && producerCellId ? withMeasured(state, producerCellId) : {}),
   };
+}
+
+function withMeasured({ measuredNodeIds }: FlowState, id: string): Partial<FlowState> {
+  return measuredNodeIds.includes(id) ? {} : { measuredNodeIds: [...measuredNodeIds, id] };
 }
 
 // Records where Back should land after a branch jumps to `landing`. Called with
