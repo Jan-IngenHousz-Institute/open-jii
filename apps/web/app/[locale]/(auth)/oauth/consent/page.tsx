@@ -92,7 +92,7 @@ export default async function OAuthConsentPage({
   const query = await searchParams;
   return (
     <>
-      <PublicNavbar locale={locale} searchParams={query} />
+      <PublicNavbar isAuthPage locale={locale} searchParams={query} />
       <AuthBackground alt="" />
       <main className="relative z-10 flex min-h-[calc(100svh-4rem)] items-center justify-center px-4 py-8">
         {await consentContent({ locale, params: query })}

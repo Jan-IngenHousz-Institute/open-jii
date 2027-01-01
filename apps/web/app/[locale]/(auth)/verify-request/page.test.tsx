@@ -6,7 +6,9 @@ import { auth } from "~/app/actions/auth";
 import VerifyRequestPage from "./page";
 
 vi.mock("@/components/navigation/public-navbar", () => ({
-  PublicNavbar: () => <nav aria-label="main navigation" />,
+  PublicNavbar: ({ isAuthPage }: { isAuthPage?: boolean }) => (
+    <nav aria-label={isAuthPage ? "main navigation" : "navigation that may wait"} />
+  ),
 }));
 vi.mock("~/components/auth/auth-hero-section", () => ({
   AuthHeroSection: () => <section aria-label="auth hero" />,
@@ -34,6 +36,6 @@ describe("VerifyRequestPage", () => {
     render(ui);
     expect(screen.getByText("auth.verifyRequest")).toBeInTheDocument();
     expect(screen.getByText("auth.verifyRequestDetails")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: /main/i })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "main navigation" })).toBeInTheDocument();
   });
 });

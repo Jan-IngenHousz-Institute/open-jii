@@ -1,7 +1,9 @@
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
 
-type IntersectionCallback = (entries: { isIntersecting: boolean }[]) => void;
+type IntersectionCallback = (
+  entries: { isIntersecting: boolean; intersectionRatio: number }[],
+) => void;
 
 interface StubbedObserver {
   callback: IntersectionCallback;
@@ -36,7 +38,7 @@ export function stubIntersectionObserver() {
     act(() => {
       for (const observer of observers) {
         if (observer.active) {
-          observer.callback([{ isIntersecting }]);
+          observer.callback([{ isIntersecting, intersectionRatio: isIntersecting ? 1 : 0 }]);
         }
       }
     });

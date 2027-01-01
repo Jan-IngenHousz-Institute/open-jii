@@ -22,7 +22,7 @@ export default async function LoginPage(props: {
   return (
     <>
       {/* Navbar stays sticky on top */}
-      <PublicNavbar locale={locale} searchParams={searchParams} />
+      <PublicNavbar isAuthPage locale={locale} searchParams={searchParams} />
 
       <AuthBackground alt="Login background" />
 

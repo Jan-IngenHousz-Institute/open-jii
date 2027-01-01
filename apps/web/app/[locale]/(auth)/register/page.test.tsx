@@ -10,7 +10,9 @@ import { contract } from "@repo/api/contract";
 import RegisterPage from "./page";
 
 vi.mock("@/components/navigation/public-navbar", () => ({
-  PublicNavbar: () => <nav aria-label="main navigation" />,
+  PublicNavbar: ({ isAuthPage }: { isAuthPage?: boolean }) => (
+    <nav aria-label={isAuthPage ? "main navigation" : "navigation that may wait"} />
+  ),
 }));
 vi.mock("~/components/auth/auth-hero-section", () => ({
   AuthHeroSection: () => <section aria-label="auth hero" />,
@@ -116,7 +118,7 @@ describe("RegisterPage", () => {
     const ui = await RegisterPage(props);
     expect(profile.called).toBe(false);
     render(ui);
-    expect(screen.getByRole("navigation", { name: /main/i })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "main navigation" })).toBeInTheDocument();
     expect(screen.getByRole("form", { name: /registration/i })).toBeInTheDocument();
     expect(screen.getByAltText(/registration background/i)).toBeInTheDocument();
   });

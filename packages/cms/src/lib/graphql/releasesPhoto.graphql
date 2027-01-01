@@ -1,0 +1,10 @@
+query releasesPhoto($locale: String, $preview: Boolean) {
+  landingMetadataCollection(limit: 1, locale: $locale, preview: $preview) {
+    items {
+      releasesPhoto {
+        ...ImageFields
+      }
+      releasesPhotoAlt
+    }
+  }
+}

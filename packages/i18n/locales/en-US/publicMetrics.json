@@ -7,6 +7,7 @@
   "hero": {
     "sentence": "<em>{{measurements}}</em> measurements, <em>{{volume}}</em> of measurement data, recorded across <em>{{timezones}}</em> time zones."
   },
+  "counted": "This counts every measurement stored in openJII, in public and private experiments. Rows of uploaded tables are not included.",
   "community": {
     "sentence": "This month the community recorded <em>{{measurements}}</em> measurements across <em>{{experiments}}</em> experiments, from <em>{{contributors}}</em> contributors and <em>{{devices}}</em> devices at <em>{{institutions}}</em> institutions."
   },

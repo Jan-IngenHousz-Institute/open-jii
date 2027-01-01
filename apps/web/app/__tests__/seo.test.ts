@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadLivePages } from "~/components/cms/live-pages";
 import { getContentfulClients } from "~/lib/contentful";
 
 import { defaultLocale, locales } from "@repo/i18n/config";
@@ -48,6 +49,8 @@ const nextCache = vi.hoisted(() => {
 
 vi.mock("next/cache", () => ({ unstable_cache: nextCache.unstableCache }));
 
+vi.mock("~/components/cms/live-pages", () => ({ loadLivePages: vi.fn() }));
+
 describe("public SEO routes", () => {
   const sitemapPages =
     vi.fn<(variables: { locale: string; limit: number; skip: number }) => Promise<unknown>>();
@@ -64,6 +67,7 @@ describe("public SEO routes", () => {
 
   beforeEach(() => {
     nextCache.reset();
+    vi.mocked(loadLivePages).mockResolvedValue([]);
     sitemapPages.mockResolvedValue({
       pageBlogPostCollection: { items: [] },
     });
@@ -254,6 +258,17 @@ describe("public SEO routes", () => {
       new Date("2026-01-02T00:00:00.000Z"),
       new Date("2026-02-02T00:00:00.000Z"),
     ]);
+  });
+
+  it("lists the pages of the launch only while they are live", async () => {
+    const urls = async () => (await sitemap()).map(({ url }) => url);
+    const plots = `${SITE_URL}/${defaultLocale}/plots`;
+    expect(await urls()).not.toContain(plots);
+    vi.mocked(loadLivePages).mockResolvedValue(["/plots", "/assistant"]);
+    expect(await urls()).toEqual(
+      expect.arrayContaining([plots, `${SITE_URL}/${defaultLocale}/assistant`]),
+    );
+    expect(await urls()).not.toContain(`${SITE_URL}/${defaultLocale}/product`);
   });
 
   it("aggregates every blog and release page until each collection total is covered", async () => {

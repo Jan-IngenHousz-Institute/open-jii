@@ -1,0 +1,121 @@
+/* The header and footer of the public website and of the documentation, and the measures both share. */
+@layer properties, theme, base, components, utilities;
+
+@layer components {
+  :root {
+    --public-gutter: clamp(20px, 4.5vw, 64px);
+    --public-header: 68px;
+    --public-barley: 260px;
+  }
+  @media (min-width: 1000px) {
+    :root {
+      --public-header: 76px;
+    }
+  }
+  @media (min-width: 768px) and (min-height: 481px) {
+    :root {
+      --public-barley: 430px;
+    }
+  }
+
+  .public-site {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
+  }
+
+  .public-wrap {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-inline: var(--public-gutter);
+  }
+
+  /* Over the photo or sky that opens the page, the header has no color of its own. */
+  .public-header {
+    /* The line under the current page, what a pointer or the focus marks, and the links' own color. */
+    --header-mark: var(--brand-accent);
+    --header-text: var(--brand-chrome-foreground);
+    --header-gold-logo: block;
+    --header-page-logo: none;
+    position: relative;
+    z-index: 30;
+    min-height: var(--public-header);
+    background-color: var(--public-teal);
+    color: var(--header-text);
+  }
+  .public-header-gold-logo {
+    display: var(--header-gold-logo);
+  }
+  .public-header-page-logo {
+    display: var(--header-page-logo);
+  }
+  body:has([data-public-opening]) .public-header {
+    position: absolute;
+    inset-inline: 0;
+    background-color: transparent;
+  }
+
+  /* Where the page opens on its own ground, the header has the page's colors. The open phone menu
+     covers the screen with a dark field, so there it goes back to its own. */
+  body:has([data-public-opening="page"]) .public-header:not(:has(.public-menu[open])) {
+    --header-mark: var(--primary);
+    --header-text: var(--foreground);
+  }
+  html:not(.dark)
+    body:has([data-public-opening="page"])
+    .public-header:not(:has(.public-menu[open])) {
+    --header-gold-logo: none;
+    --header-page-logo: block;
+  }
+  /* The same for a photo that a phone shows below the header, so that the header covers nobody. */
+  @media (max-width: 639px) {
+    body:has([data-phone-opening="page"]) .public-header:not(:has(.public-menu[open])) {
+      --header-mark: var(--primary);
+      --header-text: var(--foreground);
+    }
+    html:not(.dark)
+      body:has([data-phone-opening="page"])
+      .public-header:not(:has(.public-menu[open])) {
+      --header-gold-logo: none;
+      --header-page-logo: block;
+    }
+  }
+
+  /* Barley, drawn in three depths. Each layer is a mask that repeats sideways without a seam, so its
+     color follows the page: far plants are close to the background, near ones and the ground are the
+     teal, or green in dark, that goes on below. */
+  .public-barley {
+    --barley-far: color-mix(in oklab, var(--public-teal) 34%, var(--background));
+    --barley-mid: color-mix(in oklab, var(--public-teal) 66%, var(--background));
+    --barley-near: var(--public-teal);
+    position: relative;
+    height: var(--public-barley);
+    pointer-events: none;
+
+    & > span {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(var(--barley-far) 70%, var(--barley-mid));
+      /* Each depth repeats after its own width, so no group of plants comes back on a wide screen. */
+      mask: url("./barley/barley-far.svg") center bottom / auto 91% repeat-x;
+    }
+    & > :nth-child(2) {
+      background: linear-gradient(var(--barley-mid) 70%, var(--barley-near));
+      mask-image: url("./barley/barley-mid.svg");
+      mask-size: auto 96%;
+    }
+    & > :nth-child(3) {
+      background: var(--barley-near);
+      mask-image: url("./barley/barley-near.svg");
+      mask-size: auto 100%;
+    }
+  }
+
+  /* The ears reach into the space that the page leaves below its last section. */
+  .public-footer {
+    margin-top: calc(var(--public-barley) * -0.2);
+  }
+}

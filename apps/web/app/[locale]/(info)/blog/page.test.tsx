@@ -1,4 +1,5 @@
 import { assertExists, render, screen } from "@/test/test-utils";
+import { unpublishedLink } from "@/test/unpublished-link";
 import { notFound } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { getContentfulClients } from "~/lib/contentful";
@@ -82,6 +83,14 @@ describe("BlogLandingPage", () => {
     expect(screen.getByRole("region", { name: /featured hero/i })).toHaveTextContent(
       "Featured Post",
     );
+    expect(screen.getByRole("region", { name: /post grid/i })).toHaveTextContent("2 posts");
+  });
+
+  it("stays up when a photo of the public page is unpublished", async () => {
+    mockPageBlog.mockRejectedValue(unpublishedLink(defaultResult));
+    const ui = await Page(params);
+    assertExists(ui, "Page should return a UI element for this fixture");
+    render(ui);
     expect(screen.getByRole("region", { name: /post grid/i })).toHaveTextContent("2 posts");
   });
 

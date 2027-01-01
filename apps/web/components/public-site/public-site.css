@@ -1,0 +1,96 @@
+/* Public layouts inherit the platform theme. Utilities override these component styles. The header,
+   footer and shared measures are in `@repo/ui/styles/public-chrome.css`. */
+@layer properties, theme, base, components, utilities;
+
+@layer components {
+  .public-site {
+    --public-band: clamp(72px, 9vw, 136px);
+  }
+
+  /* A page is at least as tall as the window: what it does not fill goes to `main`, so that the
+     footer always ends at the bottom. */
+  .public-site:has(> main) {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .public-site > main {
+    flex: 1 0 auto;
+  }
+
+  /* The headings, paragraphs and links of the page itself, not those of the header and footer. */
+  .public-site main {
+    /* Editors' text may hold a long address or name, which would widen a phone's page. */
+    overflow-wrap: anywhere;
+
+    & :is(h1, h2, h3) {
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+    & h2 {
+      font-size: clamp(1.75rem, 1.375rem + 1.6vw, 2.75rem);
+      line-height: 1.12;
+    }
+    & h3 {
+      font-size: 1.375rem;
+      line-height: 1.15;
+    }
+    & p {
+      max-width: 62ch;
+      text-wrap: pretty;
+    }
+    & a {
+      color: var(--primary);
+      text-decoration: underline 1px;
+      text-underline-offset: 0.2em;
+    }
+    & a:hover {
+      text-decoration-thickness: 2px;
+    }
+    & :focus-visible {
+      outline: 3px solid var(--ring);
+      outline-offset: 3px;
+    }
+  }
+
+  /* A band in the logo teal, or a deep green in dark. Links turn white on it and the focus ring gold. */
+  .public-site main .public-teal {
+    background-color: var(--public-teal);
+    color: var(--brand-chrome-foreground);
+    & :focus-visible {
+      outline-color: var(--brand-accent);
+    }
+
+    & a {
+      color: inherit;
+    }
+  }
+
+  /* The edge where a picture ends. The picture loses strength until only the page is left, and no
+     color of its own comes in between. The two variables say where in the box that starts and ends.
+     Text on a picture stands before the start, or after the end. */
+  .public-dissolve {
+    --dissolve-from: 45%;
+    --dissolve-to: 100%;
+    --dissolve-length: calc(var(--dissolve-to) - var(--dissolve-from));
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom in oklab,
+      transparent var(--dissolve-from),
+      color-mix(in oklab, var(--background) 5%, transparent)
+        calc(var(--dissolve-from) + var(--dissolve-length) * 0.15),
+      color-mix(in oklab, var(--background) 20%, transparent)
+        calc(var(--dissolve-from) + var(--dissolve-length) * 0.32),
+      color-mix(in oklab, var(--background) 50%, transparent)
+        calc(var(--dissolve-from) + var(--dissolve-length) * 0.53),
+      color-mix(in oklab, var(--background) 80%, transparent)
+        calc(var(--dissolve-from) + var(--dissolve-length) * 0.74),
+      color-mix(in oklab, var(--background) 95%, transparent)
+        calc(var(--dissolve-from) + var(--dissolve-length) * 0.89),
+      var(--background) var(--dissolve-to)
+    );
+    pointer-events: none;
+  }
+}

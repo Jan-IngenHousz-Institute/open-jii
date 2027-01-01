@@ -125,5 +125,18 @@
         }
       ]
     }
+  },
+  "public-assistant-page": {
+    "name": "The public page about connecting an assistant, its home section and its footer link. They also need the new home page and the page's own entry, both published in Contentful. Set this to 0% to hide all three for everyone. Visitors are anonymous here, so only environment works as a condition.",
+    "active": true,
+    "continuity": false,
+    "tags": ["web", "feature"],
+    "filters": {
+      "groups": [
+        {
+          "rollout_percentage": 100
+        }
+      ]
+    }
   }
 }
