@@ -16,7 +16,7 @@ import { publishedDates } from "@/components/whats-new/whats-new-shared";
 import { WhatsNewSheet } from "@/components/whats-new/whats-new-sheet";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type React from "react";
 import { Suspense } from "react";
 import { auth } from "~/app/actions/auth";
@@ -24,7 +24,7 @@ import { isFeatureFlagEnabledForSession } from "~/lib/posthog-server";
 
 import { FEATURE_FLAGS } from "@repo/analytics";
 import type { Namespace } from "@repo/i18n";
-import { defaultNamespace, namespaces } from "@repo/i18n/config";
+import { defaultNamespace, isKnownLocale, namespaces } from "@repo/i18n/config";
 import { loadNamespaceBundles } from "@repo/i18n/server";
 import { SidebarEdgePeek, SidebarInset, SidebarProvider } from "@repo/ui/components/sidebar";
 import { Toaster } from "@repo/ui/components/toaster";
@@ -56,6 +56,10 @@ export default async function AppLayout({
   params: Promise<{ locale: string }>;
 }>) {
   const { locale } = await params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
   const session = await auth();
 
   if (!session?.user) {

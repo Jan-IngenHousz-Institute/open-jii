@@ -1,7 +1,7 @@
 import { PublicNavbar } from "@/components/navigation/public-navbar";
 import type { SearchParamsType } from "@/util/searchParams";
 import { getFirstSearchParam } from "@/util/searchParams";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import z from "zod";
 import { auth } from "~/app/actions/auth";
 import { AuthBackground } from "~/components/auth/auth-background";
@@ -10,14 +10,19 @@ import { RegistrationForm } from "~/components/auth/registration-form";
 import { TermsAndConditionsDialog } from "~/components/auth/terms-and-conditions-dialog";
 import { getAuthCallback } from "~/lib/auth-callback";
 
+import { isKnownLocale } from "@repo/i18n/config";
 import { Toaster } from "@repo/ui/components/toaster";
 
 export default async function UserRegistrationPage(props: {
   params: Promise<{ locale: string }>;
   searchParams: SearchParamsType;
 }) {
-  const session = await auth();
   const { locale } = await props.params;
+  if (!isKnownLocale(locale)) {
+    notFound();
+  }
+
+  const session = await auth();
   const searchParams = await props.searchParams;
   const { callbackUrl } = searchParams;
 
