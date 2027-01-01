@@ -14,7 +14,12 @@ vi.mock("~/shared/stores/environment-store", () => ({ getEnvVar }));
 
 const entry = {
   sys: { id: "terms1", environmentId: "master", publishedAt: "2026-03-01T09:00:00Z" },
-  content: { json: { nodeType: "document" } },
+  content: {
+    json: {
+      nodeType: "document",
+      content: [{ nodeType: "paragraph", content: [{ nodeType: "text", value: "Terms" }] }],
+    },
+  },
 };
 const page = { pageTermsAndConditionsCollection: { items: [entry] } };
 
@@ -37,10 +42,26 @@ describe("useRegistrationTerms", () => {
     );
     rerender();
     expect(query).toHaveBeenCalledExactlyOnceWith(
-      { locale: "nl-NL", preview: false },
+      { locale: "nl-NL", preview: false, useFallbackLocale: false },
       undefined,
       expect.any(AbortSignal),
     );
+  });
+
+  it("displays and records the explicit English fallback if Dutch is unavailable", async () => {
+    query.mockResolvedValueOnce({
+      pageTermsAndConditionsCollection: { items: [{ content: null }] },
+    });
+    const { result } = renderHook(() => useRegistrationTerms("nl-NL"));
+    await waitFor(() =>
+      expect(result.current.terms?.version).toBe("master:terms1:en-US:2026-03-01T09:00:00.000Z"),
+    );
+    expect(query).toHaveBeenLastCalledWith(
+      { locale: "en-US", preview: false, useFallbackLocale: false },
+      undefined,
+      expect.any(AbortSignal),
+    );
+    expect(result.current.terms?.json).toEqual(entry.content.json);
   });
 
   it("cancels a stalled request so it can be retried", async () => {
@@ -61,8 +82,21 @@ describe("useRegistrationTerms", () => {
     }
   });
 
-  it("offers a retry instead of using an unversioned document", async () => {
-    query.mockResolvedValueOnce({ pageTermsAndConditionsCollection: { items: [] } });
+  it.each([
+    [],
+    [
+      {
+        ...entry,
+        content: {
+          json: {
+            nodeType: "document",
+            content: [{ nodeType: "paragraph", content: [{ nodeType: "text", value: "   " }] }],
+          },
+        },
+      },
+    ],
+  ])("offers a retry for an absent or blank document (%#)", async (...items) => {
+    query.mockResolvedValueOnce({ pageTermsAndConditionsCollection: { items } });
     const { result } = renderHook(() => useRegistrationTerms("en-US"));
     await waitFor(() => expect(result.current.failed).toBe(true));
     expect(result.current.terms).toBeNull();

@@ -11,6 +11,7 @@ import {
   LOCAL_TERMS_VERSION,
   termsVersionOf,
 } from "@repo/api/domains/user/terms-version";
+import { registrationTerms } from "@repo/cms/client";
 import initTranslations from "@repo/i18n/server";
 
 interface TermsAndConditionsDialogProps {
@@ -31,33 +32,37 @@ export async function TermsAndConditionsDialog({
   });
 
   try {
-    const termsQuery = await getTermsAndConditions(locale, preview);
-    const termsAndConditions = termsQuery.pageTermsAndConditionsCollection?.items[0];
+    const publication = publishedOnly
+      ? await registrationTerms(locale, (language) => getTermsAndConditions(language, false, false))
+      : null;
+    const termsAndConditions = publishedOnly
+      ? publication?.entry
+      : (await getTermsAndConditions(locale, preview)).pageTermsAndConditionsCollection?.items[0];
     if (!termsAndConditions) throw new Error("Missing terms and conditions");
 
     return {
-      version:
-        !preview && termsAndConditions.content?.json
-          ? termsVersionOf(termsAndConditions.sys, locale)
-          : null,
+      version: publication ? termsVersionOf(termsAndConditions.sys, publication.locale) : null,
       title: (
         <TermsAndConditionsTitle
           termsAndConditions={termsAndConditions}
-          locale={locale}
+          locale={publication?.locale ?? locale}
           preview={preview}
         />
       ),
       content: (
         <TermsAndConditionsContent
           termsAndConditions={termsAndConditions}
-          locale={locale}
+          locale={publication?.locale ?? locale}
           preview={preview}
         />
       ),
     };
   } catch {
     return {
-      version: isLocalTermsOrigin(env.NEXT_PUBLIC_API_URL) ? LOCAL_TERMS_VERSION : null,
+      version:
+        publishedOnly && !env.CONTENTFUL_SPACE_ID && isLocalTermsOrigin(env.NEXT_PUBLIC_API_URL)
+          ? LOCAL_TERMS_VERSION
+          : null,
       title: t("registration.termsAndConditions"),
       content: (
         <div className="text-muted-foreground space-y-2 text-sm">

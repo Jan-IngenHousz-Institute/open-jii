@@ -9,6 +9,7 @@ import {
   LOCAL_TERMS_VERSION,
   termsVersionOf,
 } from "@repo/api/domains/user/terms-version";
+import { registrationTerms } from "@repo/cms/client";
 
 interface Terms {
   version: string;
@@ -20,15 +21,21 @@ async function loadTerms(locale: string, signal: AbortSignal): Promise<Terms> {
   if (!client && isLocalTermsOrigin(getEnvVar("BACKEND_URI"))) {
     return { version: LOCAL_TERMS_VERSION, json: null };
   }
-  const result = await client?.pageTermsAndConditions(
-    { locale, preview: false },
-    undefined,
+  if (!client) throw new Error("Missing Contentful configuration");
+  const publication = await registrationTerms(
+    locale,
+    (language) =>
+      client.pageTermsAndConditions(
+        { locale: language, preview: false, useFallbackLocale: false },
+        undefined,
+        signal,
+      ),
     signal,
   );
-  const entry = result?.pageTermsAndConditionsCollection?.items[0];
-  const version = termsVersionOf(entry?.sys, locale);
-  if (!version || !entry?.content?.json) throw new Error("Missing published terms");
-  return { version, json: entry.content.json };
+  if (!publication?.entry.content) throw new Error("Missing published terms");
+  const version = termsVersionOf(publication.entry.sys, publication.locale);
+  if (!version) throw new Error("Missing publication version");
+  return { version, json: publication.entry.content.json };
 }
 
 // Keep one publication for the life of this form, including email verification and retries.
