@@ -1,5 +1,6 @@
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import React from "react";
+import { Text } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
@@ -54,6 +55,7 @@ vi.mock("~/shared/i18n", () => ({
         "measurementFlow:questionsSubmit.editComment": "Edit comment",
         "measurementFlow:questionsSubmit.addComment": "Add comment",
         "measurementFlow:questionsSubmit.flag": "Flag",
+        "recentMeasurements:flagType.needs_review": "Beoordeling nodig",
         "measurementFlow:questionsSubmit.finish": "Finish",
         "measurementFlow:questionsSubmit.uploading": "Uploading...",
         "measurementFlow:questionsSubmit.submitContinue": "Submit & Continue",
@@ -77,9 +79,15 @@ vi.mock("~/shared/ui/measurement/comment-modal", () => ({
   },
 }));
 vi.mock("~/shared/ui/measurement/flag-type-modal", () => ({
-  FlagTypeModal: ({ visible }: { visible: boolean }) => {
+  FlagTypeModal: ({
+    visible,
+    onSelect,
+  }: {
+    visible: boolean;
+    onSelect: (type: string) => void;
+  }) => {
     if (visible) modalOpened("flag");
-    return null;
+    return visible ? <Text onPress={() => onSelect("needs_review")}>Pick a flag</Text> : null;
   },
 }));
 
@@ -124,6 +132,15 @@ beforeEach(() => {
 });
 
 describe("QuestionsOnlySubmitNode", () => {
+  it("names the chosen flag in the language of the app", () => {
+    render(<QuestionsOnlySubmitNode />);
+
+    fireEvent.press(screen.getByText("Flag"));
+    fireEvent.press(screen.getByText("Pick a flag"));
+
+    expect(screen.getByText("Beoordeling nodig")).toBeTruthy();
+  });
+
   it("renders the ReadyState overview plus Finish and Submit buttons", () => {
     useMeasurementFlowStore.setState({
       experimentId: "exp-1",

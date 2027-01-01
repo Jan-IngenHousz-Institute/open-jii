@@ -63,11 +63,7 @@ export function FailedUploadPanel({ measurement, reason, onDone }: Props) {
         title={t("recentMeasurements:failedPanel.title")}
         body={`${t(uploadFailureMessageKey(reason))} ${t("recentMeasurements:failedPanel.kept")}`}
       />
-      <Button
-        title={t("recentMeasurements:failedPanel.export")}
-        variant="secondary"
-        onPress={() => void exportReading()}
-      />
+      <Button title={exportLabel} variant="secondary" onPress={() => void exportReading()} />
       {lostAccess && experimentId ? (
         <Button
           title={t("recentMeasurements:failedPanel.openExperiment")}

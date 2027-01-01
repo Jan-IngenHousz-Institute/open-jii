@@ -10,7 +10,6 @@ import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-
 import { useQuestionsUpload } from "~/features/recent-measurements/hooks/use-questions-upload";
 import { useTranslation } from "~/shared/i18n";
 import { convertCycleAnswersToArray } from "~/shared/measurements/convert-cycle-answers-to-array";
-import { FLAG_TYPE_LABELS } from "~/shared/measurements/measurement-annotations";
 import { createLogger } from "~/shared/observability/logger";
 import { getSyncedLocalISO, getSyncedUtcISO, getTimeSyncState } from "~/shared/time/time-sync";
 import { Button } from "~/shared/ui/Button";
@@ -39,7 +38,7 @@ export function QuestionsOnlySubmitNode() {
   } = useMeasurementFlowStore();
   const finishAndExit = useFinishFlow();
   const colors = useThemeColors();
-  const { t } = useTranslation("measurementFlow");
+  const { t } = useTranslation(["measurementFlow", "recentMeasurements"]);
   const { experiments } = useExperiments();
   const { session } = useSession();
   const { getCycleAnswers } = useFlowAnswersStore();
@@ -186,7 +185,9 @@ export function QuestionsOnlySubmitNode() {
         >
           <Flag size={18} color={flagType ? colors.destructive : colors.mutedForeground} />
           <Text className={flagType ? "text-foreground" : "text-muted-foreground"}>
-            {flagType ? FLAG_TYPE_LABELS[flagType] : t("measurementFlow:questionsSubmit.flag")}
+            {flagType
+              ? t(`recentMeasurements:flagType.${flagType}`)
+              : t("measurementFlow:questionsSubmit.flag")}
           </Text>
         </Pressable>
       </View>

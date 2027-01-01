@@ -8,7 +8,7 @@ import { FailedUploadPanel } from "./failed-upload-panel";
 const state = vi.hoisted(() => ({
   push: vi.fn<(href: unknown) => void>(),
   uploadOne: vi.fn<(id: string) => Promise<void>>(),
-  exportOne: vi.fn<(data: unknown) => Promise<void>>(),
+  exportOne: vi.fn<(data: unknown, title: string) => Promise<void>>(),
   toastError: vi.fn<(message: string) => void>(),
   stored: vi.fn<(id: string) => Promise<unknown>>(),
 }));
@@ -19,7 +19,10 @@ vi.mock("~/features/recent-measurements/hooks/use-measurements", () => ({
   useMeasurements: () => ({ uploadOne: state.uploadOne }),
 }));
 vi.mock("~/features/recent-measurements/services/export-measurements", () => ({
-  createUnsavedMeasurementsExport: ([data]: unknown[]) => () => state.exportOne(data),
+  createUnsavedMeasurementsExport:
+    ([data]: unknown[], title: string) =>
+    () =>
+      state.exportOne(data, title),
 }));
 vi.mock("~/shared/db/measurements-storage", () => ({
   getMeasurement: (id: string) => state.stored(id),
@@ -51,12 +54,17 @@ beforeEach(() => {
 });
 
 describe("FailedUploadPanel", () => {
-  it("exports this one reading", async () => {
+  it("exports this one reading under the name of the button", async () => {
     render(<FailedUploadPanel measurement={MEASUREMENT} reason="Rejected" onDone={onDone} />);
 
     fireEvent.press(screen.getByText("recentMeasurements:failedPanel.export"));
 
-    await vi.waitFor(() => expect(state.exportOne).toHaveBeenCalledWith(MEASUREMENT.data));
+    await vi.waitFor(() =>
+      expect(state.exportOne).toHaveBeenCalledWith(
+        MEASUREMENT.data,
+        "recentMeasurements:failedPanel.export",
+      ),
+    );
     expect(state.stored).toHaveBeenCalledWith("m1");
     expect(onDone).not.toHaveBeenCalled();
   });
