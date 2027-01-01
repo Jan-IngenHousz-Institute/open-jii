@@ -114,11 +114,7 @@ targets:
       pipelines:
         centrum:
           clusters:
-            # Graviton with the same cores, memory and local disk as production's nodes.
-            # Databricks does not mix Graviton and x86 in one cluster, so the driver moves too.
             - label: default
-              node_type_id: r7gd.large
-              driver_node_type_id: r7g.xlarge
               num_workers: 1
           configuration:
             # Dev only so far. Without it Auto Loader lists the buckets to find new files.
