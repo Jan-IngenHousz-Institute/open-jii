@@ -1,10 +1,10 @@
+import { usePrincipal } from "@/components/auth/principal-context";
 import { useMutationState } from "@tanstack/react-query";
 
 import type {
   NotificationCategory,
   UpdateNotificationPreferenceBody,
 } from "@repo/api/domains/notification/notification.schema";
-import { useSession } from "@repo/auth/client";
 
 import { notificationPreferenceMutationKey } from "../useUpdateNotificationPreference/useUpdateNotificationPreference";
 
@@ -24,10 +24,10 @@ export interface NotificationPreferenceSaves {
  * category's own state.
  */
 export const useNotificationPreferenceSaves = (): NotificationPreferenceSaves => {
-  const { data: session } = useSession();
+  const { userId } = usePrincipal();
 
   const saves = useMutationState({
-    filters: { mutationKey: notificationPreferenceMutationKey(session?.user.id) },
+    filters: { mutationKey: notificationPreferenceMutationKey(userId) },
     select: (mutation) => ({
       status: mutation.state.status,
       category: (mutation.state.variables as UpdateNotificationPreferenceBody | undefined)

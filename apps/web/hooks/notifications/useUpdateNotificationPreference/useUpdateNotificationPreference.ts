@@ -1,9 +1,9 @@
+import { usePrincipal } from "@/components/auth/principal-context";
 import { withPrincipal } from "@/hooks/principal-query-key";
 import { orpc } from "@/lib/orpc";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { NotificationPreferences } from "@repo/api/domains/notification/notification.schema";
-import { useSession } from "@repo/auth/client";
 
 import { notificationPreferencesKey } from "../useNotificationPreferences/useNotificationPreferences";
 
@@ -38,13 +38,13 @@ const rowKey = (row: { category: string; channel: string }) => `${row.category}:
  */
 export const useUpdateNotificationPreference = () => {
   const queryClient = useQueryClient();
-  const { data: session } = useSession();
+  const { userId } = usePrincipal();
 
   return useMutation({
     ...orpc.notifications.updateNotificationPreference.mutationOptions({
       onSuccess: (data, variables) => {
         queryClient.setQueryData<NotificationPreferences>(
-          notificationPreferencesKey(session?.user.id),
+          notificationPreferencesKey(userId),
           (cached) => {
             const savedKey = rowKey(variables);
             const saved = data.preferences.find((preference) => rowKey(preference) === savedKey);
@@ -62,6 +62,6 @@ export const useUpdateNotificationPreference = () => {
         );
       },
     }),
-    mutationKey: notificationPreferenceMutationKey(session?.user.id),
+    mutationKey: notificationPreferenceMutationKey(userId),
   });
 };
