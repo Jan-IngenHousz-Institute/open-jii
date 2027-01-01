@@ -4,16 +4,25 @@ import {
   TermsAndConditionsContent,
   TermsAndConditionsTitle,
 } from "~/components/cms/terms-and-conditions";
+import { env } from "~/env";
 
-import type { PageTermsAndConditionsFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import {
+  isLocalTermsOrigin,
+  LOCAL_TERMS_VERSION,
+  termsVersionOf,
+} from "@repo/api/domains/user/terms-version";
 import initTranslations from "@repo/i18n/server";
 
 interface TermsAndConditionsDialogProps {
   locale: string;
+  publishedOnly?: boolean;
 }
 
-export async function TermsAndConditionsDialog({ locale }: TermsAndConditionsDialogProps) {
-  const { isEnabled: preview } = await draftMode();
+export async function TermsAndConditionsDialog({
+  locale,
+  publishedOnly = false,
+}: TermsAndConditionsDialogProps) {
+  const preview = !publishedOnly && (await draftMode()).isEnabled;
 
   // Initialize translations for fallback content
   const { t } = await initTranslations({
@@ -23,10 +32,14 @@ export async function TermsAndConditionsDialog({ locale }: TermsAndConditionsDia
 
   try {
     const termsQuery = await getTermsAndConditions(locale, preview);
-    const termsAndConditions = termsQuery.pageTermsAndConditionsCollection
-      ?.items[0] as PageTermsAndConditionsFieldsFragment;
+    const termsAndConditions = termsQuery.pageTermsAndConditionsCollection?.items[0];
+    if (!termsAndConditions) throw new Error("Missing terms and conditions");
 
     return {
+      version:
+        !preview && termsAndConditions.content?.json
+          ? termsVersionOf(termsAndConditions.sys, locale)
+          : null,
       title: (
         <TermsAndConditionsTitle
           termsAndConditions={termsAndConditions}
@@ -44,6 +57,7 @@ export async function TermsAndConditionsDialog({ locale }: TermsAndConditionsDia
     };
   } catch {
     return {
+      version: isLocalTermsOrigin(env.NEXT_PUBLIC_API_URL) ? LOCAL_TERMS_VERSION : null,
       title: t("registration.termsAndConditions"),
       content: (
         <div className="text-muted-foreground space-y-2 text-sm">

@@ -52,7 +52,7 @@ export default async function UserRegistrationPage(props: {
   const emailOnly = registered && !hasValidEmail;
 
   // Fetch terms and conditions data
-  const termsData = await TermsAndConditionsDialog({ locale });
+  const termsData = await TermsAndConditionsDialog({ locale, publishedOnly: true });
 
   return (
     <>
@@ -69,6 +69,7 @@ export default async function UserRegistrationPage(props: {
             <div className="flex flex-col md:px-10">
               <div className="w-full md:max-w-md">
                 <RegistrationForm
+                  key={locale}
                   callbackUrl={destination}
                   termsData={termsData}
                   userEmail={session.user.email}

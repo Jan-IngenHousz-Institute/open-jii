@@ -61,6 +61,7 @@ describe("saveProfile", () => {
       lastName: "Lovelace",
       avatarUrl: null,
       acceptedTerms: true as const,
+      termsVersion: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
     };
 
     await saveProfile(profile);

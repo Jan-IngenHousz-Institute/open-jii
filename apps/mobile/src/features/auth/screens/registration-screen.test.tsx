@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 import React from "react";
-import { AppState, Linking } from "react-native";
+import { AppState } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import RegistrationScreen from "~/features/auth/screens/registration-screen";
 import auth from "~/shared/i18n/locales/en-US/auth.json";
@@ -19,6 +19,30 @@ const { mutateAsync, logout, sendOtp, verifyOtp, reloadSession, session, connect
   }));
 
 vi.mock("~/features/auth/hooks/use-session", () => ({ useSession: () => session }));
+const { termsState } = vi.hoisted(() => ({
+  termsState: { failed: false, retry: vi.fn() },
+}));
+vi.mock("~/features/auth/hooks/use-registration-terms", () => ({
+  useRegistrationTerms: () => ({
+    ...termsState,
+    terms: termsState.failed
+      ? null
+      : {
+          version: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
+          json: {
+            nodeType: "document",
+            data: {},
+            content: [
+              {
+                nodeType: "paragraph",
+                data: {},
+                content: [{ nodeType: "text", value: "Published terms", marks: [], data: {} }],
+              },
+            ],
+          },
+        },
+  }),
+}));
 vi.mock("~/features/auth/hooks/use-logout", () => ({ useLogout: () => logout }));
 vi.mock("~/features/auth/hooks/use-registration", () => ({
   useRegistration: () => ({ mutateAsync, isPending: false }),
@@ -37,6 +61,7 @@ vi.mock("~/shared/stores/environment-store", () => ({
 }));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
+    i18n: { language: "en-US" },
     t: (key: string) => {
       const path = key.replace(/^auth:/, "").split(".");
       const value = path.reduce<unknown>(
@@ -50,6 +75,8 @@ vi.mock("~/shared/i18n", () => ({
 vi.mock("@expo/vector-icons/MaterialIcons", () => ({ default: () => null }));
 
 beforeEach(() => {
+  termsState.failed = false;
+  termsState.retry.mockReset();
   session.user.email = "ada@example.com";
   connection.online = true;
   refetch.mockReset().mockResolvedValue(undefined);
@@ -107,6 +134,7 @@ describe("RegistrationScreen", () => {
       lastName: "Lovelace",
       avatarUrl: "https://example.test/a.png",
       acceptedTerms: true,
+      termsVersion: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
       newsletterOptIn: true,
     });
     expect(sendOtp).not.toHaveBeenCalled();
@@ -261,14 +289,22 @@ describe("RegistrationScreen", () => {
     expect(screen.getByText(auth.registration.lastNameError)).toBeTruthy();
   });
 
-  it("opens the terms and conditions on the web", () => {
-    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  it("shows the same published terms in the form without leaving registration", () => {
     render(<RegistrationScreen />);
-
     fireEvent.press(screen.getByText(auth.registration.readTerms));
+    expect(screen.getByText("Published terms")).toBeTruthy();
+    fireEvent.press(screen.getByText(auth.registration.hideTerms));
+    expect(screen.queryByText("Published terms")).toBeNull();
+  });
 
-    expect(openURL).toHaveBeenCalledWith("https://example.test/terms-and-conditions");
-    openURL.mockRestore();
+  it("keeps the form open for retry when the terms could not load", () => {
+    termsState.failed = true;
+    render(<RegistrationScreen />);
+    expect(screen.getByText(auth.registration.termsUnavailable)).toBeTruthy();
+    fireEvent.press(screen.getByText(auth.registration.register));
+    expect(mutateAsync).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText("common:retry"));
+    expect(termsState.retry).toHaveBeenCalledTimes(1);
   });
 
   it("shows the server's reason under the email when the code is refused", async () => {

@@ -54,17 +54,20 @@ async function settleWithin(promise: Promise<unknown>, ms: number): Promise<void
 
 export function RegistrationForm({
   callbackUrl,
-  termsData,
+  termsData: initialTerms,
   userEmail,
   emailOnly = false,
 }: {
   callbackUrl?: string;
-  termsData: { title: React.ReactNode; content: React.ReactNode };
+  termsData: { title: React.ReactNode; content: React.ReactNode; version: string | null };
   userEmail?: string;
   emailOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
+  // Email verification can revalidate the page. Keep the document and its version together
+  // until this registration finishes, even if a new edition is published in the meantime.
+  const [termsData] = useState(initialTerms);
   const [isPending, setIsPending] = useState(false);
   const [codeRequested, setCodeRequested] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
@@ -113,7 +116,8 @@ export function RegistrationForm({
           else if (!z.string().email().safeParse(data.email).success)
             addIssue("email", t("registration.emailInvalid"));
         }
-        if (!data.acceptedTerms) addIssue("acceptedTerms", t("registration.acceptTermsError"));
+        if (!termsData.version) addIssue("acceptedTerms", t("errors.termsUnavailable"));
+        else if (!data.acceptedTerms) addIssue("acceptedTerms", t("registration.acceptTermsError"));
       }
 
       if (showOTPInput && data.otp?.length !== OTP_LENGTH) addIssue("otp", t("auth.otpError"));
@@ -227,6 +231,7 @@ export function RegistrationForm({
         lastName: data.lastName ?? "",
         avatarUrl: session?.user.image ?? null,
         acceptedTerms: data.acceptedTerms ? true : undefined,
+        termsVersion: termsData.version ?? undefined,
       });
     } catch {
       toast({ description: t("registration.errorMessage") || "Registration failed" });

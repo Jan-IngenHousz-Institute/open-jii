@@ -44,6 +44,28 @@ describe("TermsAndConditionsDialog", () => {
     expect(screen.getByText("Body")).toBeInTheDocument();
   });
 
+  it("uses the published document and its own version for registration, even in draft mode", async () => {
+    vi.mocked(draftMode).mockResolvedValue({ isEnabled: true } as never);
+    mockClient.pageTermsAndConditions.mockResolvedValue({
+      pageTermsAndConditionsCollection: {
+        items: [
+          {
+            title: "Terms",
+            content: { json: {} },
+            sys: { id: "terms1", environmentId: "master", publishedAt: "2026-03-01T09:00:00Z" },
+          },
+        ],
+      },
+    });
+    const result = await TermsAndConditionsDialog({ locale: "nl-NL", publishedOnly: true });
+    expect(result.version).toBe("master:terms1:nl-NL:2026-03-01T09:00:00.000Z");
+    expect(mockClient.pageTermsAndConditions).toHaveBeenCalledWith({
+      locale: "nl-NL",
+      preview: false,
+    });
+    vi.mocked(draftMode).mockResolvedValue({ isEnabled: false } as never);
+  });
+
   it("uses previewClient in draft mode", async () => {
     vi.mocked(draftMode).mockResolvedValueOnce({ isEnabled: true } as never);
 

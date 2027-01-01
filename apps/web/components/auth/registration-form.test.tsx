@@ -45,6 +45,7 @@ vi.mock("~/hooks/profile/useCreateUserProfile/useCreateUserProfile", () => ({
 }));
 
 const termsData = {
+  version: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
   title: "Terms and Conditions",
   content: "Mock terms content",
 };
@@ -138,6 +139,7 @@ describe("RegistrationForm", () => {
         lastName: "Doe",
         avatarUrl: null,
         acceptedTerms: true,
+        termsVersion: termsData.version,
       });
     });
   });
@@ -370,13 +372,24 @@ describe("RegistrationForm", () => {
 
   it("renders custom terms data when provided", async () => {
     const user = userEvent.setup();
-    const customTermsData = { title: "Custom Terms", content: "Custom content" };
+    const customTermsData = { ...termsData, title: "Custom Terms", content: "Custom content" };
     render(<RegistrationForm {...defaultProps} termsData={customTermsData} />);
 
     await user.click(screen.getByText("auth.terms")); // open dialog
 
     expect(await screen.findByText("Custom Terms")).toBeInTheDocument();
     expect(await screen.findByText("Custom content")).toBeInTheDocument();
+  });
+
+  it("does not register against unavailable terms", async () => {
+    const user = userEvent.setup();
+    render(<RegistrationForm {...defaultProps} termsData={{ ...termsData, version: null }} />);
+    await user.type(screen.getByLabelText("registration.firstName"), "Jane");
+    await user.type(screen.getByLabelText("registration.lastName"), "Doe");
+    await user.click(screen.getByRole("checkbox", { name: "registration.acceptTerms" }));
+    await user.click(screen.getByRole("button", { name: "registration.register" }));
+    expect(await screen.findByText("errors.termsUnavailable")).toBeInTheDocument();
+    expect(createUserProfileMock).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -715,7 +728,7 @@ describe("RegistrationForm", () => {
         if (refreshed) {
           rerender(
             <RegistrationForm
-              termsData={termsData}
+              termsData={{ ...termsData, version: "master:terms1:en-US:2026-03-02T09:00:00.000Z" }}
               callbackUrl="/platform"
               userEmail="carol@uni.edu"
             />,
@@ -730,7 +743,12 @@ describe("RegistrationForm", () => {
 
         await waitFor(() => expect(createUserProfileMock).toHaveBeenCalledTimes(2));
         expect(createUserProfileMock).toHaveBeenLastCalledWith(
-          expect.objectContaining({ firstName: "Carol", lastName: "Ndlovu", acceptedTerms: true }),
+          expect.objectContaining({
+            firstName: "Carol",
+            lastName: "Ndlovu",
+            acceptedTerms: true,
+            termsVersion: termsData.version,
+          }),
         );
         expect(authClient.emailOtp.changeEmail).toHaveBeenCalledTimes(1);
         expect(authClient.emailOtp.requestEmailChange).toHaveBeenCalledTimes(1);

@@ -7,6 +7,7 @@ export interface ProfileInput {
   lastName: string;
   avatarUrl: string | null;
   acceptedTerms: true;
+  termsVersion: string;
 }
 
 export function requestRegistrationEmailCode(newEmail: string) {

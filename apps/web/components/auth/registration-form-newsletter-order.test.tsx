@@ -35,7 +35,11 @@ vi.mock("~/hooks/profile/useCreateUserProfile/useCreateUserProfile", () => ({
   }),
 }));
 
-const termsData = { title: "Terms and Conditions", content: "Mock terms content" };
+const termsData = {
+  title: "Terms and Conditions",
+  content: "Mock terms content",
+  version: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
+};
 
 async function register(callbackUrl: string) {
   render(
