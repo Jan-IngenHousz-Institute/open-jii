@@ -20,7 +20,7 @@ interface AlertState {
 }
 
 interface AlertOptions {
-  /** Whether a tap beside the message closes it. Defaults to true. */
+  /** Whether Back or a tap beside the message closes it. Defaults to true. */
   dismissible?: boolean;
 }
 
@@ -57,6 +57,7 @@ export function showAlert(
 
 export function AlertDialog() {
   const { visible, title, message, buttons, dismissible, hide } = useAlertStore();
+  const close = dismissible ? hide : undefined;
 
   const handlePress = (button: AlertButton) => {
     hide();
@@ -69,12 +70,12 @@ export function AlertDialog() {
       transparent
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={dismissible ? hide : undefined}
+      onRequestClose={close}
     >
       <Pressable
         testID="alert-backdrop"
         className="bg-brand-chrome/50 flex-1 items-center justify-center"
-        onPress={dismissible ? hide : undefined}
+        onPress={close}
         accessible={false}
       >
         <Pressable
