@@ -1,8 +1,9 @@
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { Eye, EyeOff } from "lucide-react-native";
 import React, { useState } from "react";
-import { View, TextInput, Text, TextInputProps, ViewStyle, TouchableOpacity } from "react-native";
+import { View, TextInputProps, ViewStyle, TouchableOpacity } from "react-native";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { TextInput, Text } from "~/shared/ui/text";
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -46,15 +47,15 @@ export function Input({
 
   return (
     <View className="mb-4" style={containerStyle}>
-      {label && <Text className="text-on-surface mb-1.5 text-sm">{label}</Text>}
+      {label && <Text className="text-foreground mb-1.5 text-sm">{label}</Text>}
       <View
-        className={`flex-row items-center rounded-lg border ${borderClass} ${transparent ? "" : "bg-surface"}`}
+        className={`flex-row items-center rounded-lg border ${borderClass} ${transparent ? "" : "bg-muted"}`}
         style={overlay ? { position: "relative" } : undefined}
       >
         {leftIcon && <View className="pl-3">{leftIcon}</View>}
         <TextComponent
-          className="text-on-surface flex-1 px-3 py-2.5 text-base"
-          placeholderTextColor={themeColors.inactive}
+          className="text-foreground flex-1 px-3 py-2.5 text-base"
+          placeholderTextColor={themeColors.mutedForeground}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           secureTextEntry={isPassword && !showPassword}
@@ -64,9 +65,9 @@ export function Input({
         {isPassword && (
           <TouchableOpacity onPress={() => setShowPassword(!showPassword)} className="p-2.5">
             {showPassword ? (
-              <EyeOff size={20} color={themeColors.onSurface} />
+              <EyeOff size={20} color={themeColors.foreground} />
             ) : (
-              <Eye size={20} color={themeColors.onSurface} />
+              <Eye size={20} color={themeColors.foreground} />
             )}
           </TouchableOpacity>
         )}
@@ -75,7 +76,7 @@ export function Input({
       {error ? (
         <Text className="text-destructive mt-1 text-xs">{error}</Text>
       ) : helper ? (
-        <Text className="text-inactive mt-1 text-xs">{helper}</Text>
+        <Text className="text-muted-foreground mt-1 text-xs">{helper}</Text>
       ) : null}
     </View>
   );

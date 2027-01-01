@@ -3,9 +3,9 @@ import { act, render, waitFor } from "@testing-library/react-native";
 import React, { useContext } from "react";
 import { Appearance, Text } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { darkTheme, lightTheme } from "~/shared/constants/theme";
 
 import { ThemeContext, ThemeProvider } from "./ThemeContext";
+import type { ThemeContextValue } from "./ThemeContext";
 
 const { colorSchemeSetMock, asyncStorageStore } = vi.hoisted(() => ({
   colorSchemeSetMock: vi.fn(),
@@ -41,20 +41,14 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 
-type EnhancedTheme = typeof lightTheme & {
-  changeTheme: (pref: "light" | "dark") => Promise<void>;
-  themePreference: "light" | "dark";
-};
-
-const Probe: React.FC<{ onRender: (theme: EnhancedTheme) => void }> = ({ onRender }) => {
-  const themeCtx = useContext(ThemeContext) as EnhancedTheme;
+const Probe: React.FC<{ onRender: (theme: ThemeContextValue) => void }> = ({ onRender }) => {
+  const themeCtx = useContext(ThemeContext);
   onRender(themeCtx);
-  const darkActive = themeCtx.isDark;
-  return <Text>{darkActive === true ? "dark" : "light"}</Text>;
+  return <Text>{themeCtx.themePreference}</Text>;
 };
 
 const renderWithProvider = () => {
-  let latest: EnhancedTheme | undefined;
+  let latest: ThemeContextValue | undefined;
   const utils = render(
     <ThemeProvider>
       <Probe onRender={(t) => (latest = t)} />
@@ -89,8 +83,6 @@ describe("ThemeProvider", () => {
     const { getTheme } = renderWithProvider();
     await waitFor(() => expect(AsyncStorage.getItem).toHaveBeenCalledWith("themePreference"));
     await waitFor(() => expect(getTheme().themePreference).toBe("light"));
-    expect(getTheme().isDark).toBe(false);
-    expect(getTheme().classes).toEqual(lightTheme.classes);
     expect(colorSchemeSetMock).toHaveBeenLastCalledWith("light");
     expect(AsyncStorage.setItem).toHaveBeenCalledWith("themePreference", "light");
   });
@@ -99,8 +91,6 @@ describe("ThemeProvider", () => {
     vi.spyOn(Appearance, "getColorScheme").mockReturnValue("dark");
     const { getTheme } = renderWithProvider();
     await waitFor(() => expect(getTheme().themePreference).toBe("dark"));
-    expect(getTheme().isDark).toBe(true);
-    expect(getTheme().classes).toEqual(darkTheme.classes);
     expect(colorSchemeSetMock).toHaveBeenLastCalledWith("dark");
     expect(AsyncStorage.setItem).toHaveBeenCalledWith("themePreference", "dark");
   });
@@ -110,7 +100,6 @@ describe("ThemeProvider", () => {
     vi.spyOn(Appearance, "getColorScheme").mockReturnValue("light");
     const { getTheme } = renderWithProvider();
     await waitFor(() => expect(getTheme().themePreference).toBe("dark"));
-    expect(getTheme().isDark).toBe(true);
     expect(colorSchemeSetMock).toHaveBeenLastCalledWith("dark");
   });
 
@@ -119,7 +108,6 @@ describe("ThemeProvider", () => {
     vi.spyOn(Appearance, "getColorScheme").mockReturnValue("dark");
     const { getTheme } = renderWithProvider();
     await waitFor(() => expect(getTheme().themePreference).toBe("light"));
-    expect(getTheme().isDark).toBe(false);
     expect(colorSchemeSetMock).toHaveBeenLastCalledWith("light");
   });
 
@@ -133,7 +121,6 @@ describe("ThemeProvider", () => {
 
     expect(AsyncStorage.setItem).toHaveBeenCalledWith("themePreference", "dark");
     await waitFor(() => expect(getTheme().themePreference).toBe("dark"));
-    expect(getTheme().isDark).toBe(true);
     expect(colorSchemeSetMock).toHaveBeenLastCalledWith("dark");
   });
 
@@ -147,7 +134,6 @@ describe("ThemeProvider", () => {
       ),
     );
     expect(getTheme().themePreference).toBe("light");
-    expect(getTheme().isDark).toBe(false);
   });
 
   it("logs and does not change preference when AsyncStorage.setItem rejects on changeTheme", async () => {

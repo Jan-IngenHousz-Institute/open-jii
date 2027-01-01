@@ -67,9 +67,6 @@ vi.mock("~/shared/ui/AlertDialog", () => ({
     state.alertButtons = buttons;
   },
 }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ warningFg: "#92400e", brand: "#005e5e" }),
-}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, values?: { name?: string }) => {

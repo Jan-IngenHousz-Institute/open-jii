@@ -38,7 +38,7 @@ export function ExperimentOpenOnWebButton({
       accessibilityLabel={t("experiments:detail.openWeb")}
       className="p-2 active:opacity-60"
     >
-      <ExternalLink size={size} color={color ?? themeColors.inactive} />
+      <ExternalLink size={size} color={color ?? themeColors.mutedForeground} />
     </Pressable>
   );
 }

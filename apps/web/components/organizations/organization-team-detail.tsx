@@ -320,7 +320,7 @@ export function OrganizationTeamDetail({
       {canManage && (
         <section className="border-destructive/40 bg-destructive/5 flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <span className="text-destructive block text-sm font-semibold">
+            <span className="text-foreground block text-sm font-semibold">
               {t("organizations.teams.deleteTitle")}
             </span>
             <span className="text-muted-foreground mt-0.5 block text-xs leading-relaxed">

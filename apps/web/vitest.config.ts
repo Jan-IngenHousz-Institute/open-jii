@@ -3,6 +3,9 @@ import { mergeConfig, defineConfig } from "vitest/config";
 
 import { uiConfig } from "@repo/vitest-config/ui";
 
+// Exercise UTC parsing and daylight saving even on a UTC runner.
+process.env.TZ = "America/Los_Angeles";
+
 // Ensure alias is not overridden by uiConfig
 const aliasConfig = defineConfig({
   resolve: {

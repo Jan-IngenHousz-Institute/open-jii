@@ -77,8 +77,8 @@ export function NotificationPreferencesCard() {
     if (preferencesQuery.isError) {
       return (
         <div className="border-destructive/30 bg-destructive/5 rounded-md border p-4">
-          <div className="text-destructive flex items-start gap-2 text-sm" role="alert">
-            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <div className="text-foreground flex items-start gap-2 text-sm" role="alert">
+            <AlertCircle className="text-destructive mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{t("preferences.error")}</span>
           </div>
           <Button

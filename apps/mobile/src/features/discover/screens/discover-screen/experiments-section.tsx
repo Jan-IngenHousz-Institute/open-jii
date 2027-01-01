@@ -6,10 +6,10 @@ import { useSession } from "~/features/auth/hooks/use-session";
 import { DiscoverExperimentRow } from "~/features/discover/components/discover-experiment-row";
 import { useJoinCodeEntrySheet } from "~/features/experiments/hooks/use-join-code-entry-sheet";
 import { experimentDirectoryQuery } from "~/shared/api/directory-queries";
-import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
 import { Card } from "~/shared/ui/Card";
 import { RowItem } from "~/shared/ui/RowItem";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
 import { DiscoverResults } from "./discover-results";
 import type { DiscoverSectionProps } from "./discover-results";
@@ -19,6 +19,7 @@ function openExperiment(id: string) {
 }
 
 export function ExperimentsSection(props: DiscoverSectionProps) {
+  const colors = useThemeColors();
   const { t } = useTranslation("discover");
   const { open, sheet } = useJoinCodeEntrySheet();
   const { user } = useSession();
@@ -33,8 +34,8 @@ export function ExperimentsSection(props: DiscoverSectionProps) {
         <>
           <Card padded={false} style={{ marginTop: 10 }}>
             <RowItem
-              icon={<KeyRound size={18} color={colors.jii.darkGreen} />}
-              iconBackgroundClassName="bg-jii-mint"
+              icon={<KeyRound size={18} color={colors.secondaryForeground} />}
+              iconBackgroundClassName="bg-secondary"
               title={t("haveCode")}
               subtitle={t("haveCodeHint")}
               onPress={open}

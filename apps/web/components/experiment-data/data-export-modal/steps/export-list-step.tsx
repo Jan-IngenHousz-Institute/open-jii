@@ -74,7 +74,7 @@ export function ExportListStep({
     const errorMessage =
       parseApiError(error)?.message ?? t("experimentData.exportModal.unknownError");
     return (
-      <div className="border-destructive/30 bg-destructive/10 text-destructive rounded-md border p-4 text-sm">
+      <div className="border-destructive/30 bg-destructive/10 text-foreground rounded-md border p-4 text-sm">
         {t("experimentData.exportModal.error")}: {errorMessage}
       </div>
     );

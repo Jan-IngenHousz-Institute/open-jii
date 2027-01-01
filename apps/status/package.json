@@ -15,6 +15,7 @@
   "dependencies": {
     "@repo/i18n": "workspace:*",
     "@repo/monitoring": "workspace:*",
+    "@repo/theme": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-query": "catalog:react-query",
     "lucide-react": "^0.507.0",

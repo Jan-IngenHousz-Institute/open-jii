@@ -2,10 +2,11 @@ import { cva } from "class-variance-authority";
 import { CameraView } from "expo-camera";
 import { Info, X } from "lucide-react-native";
 import React, { useRef } from "react";
-import { Dimensions, Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Dimensions, Modal, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { createLogger } from "~/shared/observability/logger";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import { CameraPermissionState, useCameraPermission } from "./camera-permission-state";
 
@@ -14,8 +15,8 @@ const log = createLogger("qr-scanner");
 const closeButtonVariants = cva("absolute right-5 top-14 z-10 rounded-full p-2", {
   variants: {
     cameraActive: {
-      true: "border border-white/20 bg-white/10",
-      false: "bg-black/50",
+      true: "border border-brand-chrome-foreground/20 bg-brand-chrome/70",
+      false: "bg-brand-chrome/50",
     },
   },
   defaultVariants: {
@@ -37,7 +38,7 @@ export function QRScannerModal({
   showMatchNote,
 }: QRScannerModalProps) {
   const [permission, requestPermission] = useCameraPermission();
-  const { colors } = useTheme();
+  const colors = useThemeColors();
   const { t } = useTranslation("common");
   const { height } = Dimensions.get("window");
 
@@ -78,13 +79,13 @@ export function QRScannerModal({
 
         {/* Scrim — dims everything outside the scan window */}
         <View className="absolute inset-0" pointerEvents="none">
-          <View className="flex-1 bg-black/40" />
+          <View className="bg-brand-chrome/50 flex-1" />
           <View className="h-72 flex-row">
-            <View className="flex-1 bg-black/40" />
+            <View className="bg-brand-chrome/50 flex-1" />
             <View className="w-72" />
-            <View className="flex-1 bg-black/40" />
+            <View className="bg-brand-chrome/50 flex-1" />
           </View>
-          <View className="flex-1 bg-black/40" />
+          <View className="bg-brand-chrome/50 flex-1" />
         </View>
 
         {/* Viewfinder corners */}
@@ -92,19 +93,19 @@ export function QRScannerModal({
           <View className="h-72 w-72">
             <View
               className="absolute left-0 top-0 h-10 w-10 border-l-4 border-t-4"
-              style={{ borderColor: colors.neutral.white }}
+              style={{ borderColor: colors.brandChromeForeground }}
             />
             <View
               className="absolute right-0 top-0 h-10 w-10 border-r-4 border-t-4"
-              style={{ borderColor: colors.neutral.white }}
+              style={{ borderColor: colors.brandChromeForeground }}
             />
             <View
               className="absolute bottom-0 left-0 h-10 w-10 border-b-4 border-l-4"
-              style={{ borderColor: colors.neutral.white }}
+              style={{ borderColor: colors.brandChromeForeground }}
             />
             <View
               className="absolute bottom-0 right-0 h-10 w-10 border-b-4 border-r-4"
-              style={{ borderColor: colors.neutral.white }}
+              style={{ borderColor: colors.brandChromeForeground }}
             />
           </View>
         </View>
@@ -114,8 +115,8 @@ export function QRScannerModal({
           className="absolute self-center"
           style={{ top: height / 2 - 144 - 50 }} // center - half of frame - offset
         >
-          <View className="rounded-full border border-white/20 bg-white/10 px-5 py-2.5">
-            <Text className="text-sm font-medium text-white">
+          <View className="border-brand-chrome-foreground/20 bg-brand-chrome/70 rounded-full border px-5 py-2.5">
+            <Text className="text-brand-chrome-foreground text-sm font-medium">
               {t("common:qrScanner.alignPrompt")}
             </Text>
           </View>
@@ -125,10 +126,10 @@ export function QRScannerModal({
         {showMatchNote && (
           <View
             pointerEvents="none"
-            className="absolute bottom-10 mx-10 flex-row items-center gap-2.5 rounded-2xl border border-white/20 bg-white/10 px-4 py-3"
+            className="border-brand-chrome-foreground/20 bg-brand-chrome/70 absolute bottom-10 mx-10 flex-row items-center gap-2.5 rounded-xl border px-4 py-3"
           >
-            <Info size={18} color="rgba(255,255,255,0.9)" />
-            <Text className="flex-1 text-xs leading-5 text-white">
+            <Info size={18} color={colors.brandChromeForeground} />
+            <Text className="text-brand-chrome-foreground flex-1 text-xs leading-5">
               {t("common:qrScanner.matchNote")}
             </Text>
           </View>
@@ -144,7 +145,7 @@ export function QRScannerModal({
           className={closeButtonVariants({ cameraActive: !!permission?.granted })}
           onPress={onClose}
         >
-          <X size={24} color={colors.neutral.white} />
+          <X size={24} color={colors.brandChromeForeground} />
         </TouchableOpacity>
 
         {renderContent()}

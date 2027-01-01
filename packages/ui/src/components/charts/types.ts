@@ -7,7 +7,11 @@ export type ReferenceLineSpec = {
   color?: string;
   dash?: "solid" | "dash" | "dot" | "dashdot";
   width?: number;
-} & ({ axis: "x" | "y"; value: number } | { axis: "sloped"; slope: number; intercept: number });
+} & (
+  | { axis: "x" | "y"; value: number }
+  | { axis: "x"; value: string }
+  | { axis: "sloped"; slope: number; intercept: number }
+);
 
 // Core chart configuration interface for Plotly charts
 export interface PlotlyChartConfig extends Partial<Config> {

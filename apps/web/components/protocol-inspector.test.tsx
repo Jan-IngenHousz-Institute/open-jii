@@ -30,7 +30,7 @@ it("shows the full timing bar across collapsed repeats", () => {
   const plan = schedule([{ set_repeats: 8, _protocol_set_: [block] }]);
   render(<Timeline plan={plan} />);
   const bar = screen.getByRole("button", { name: "iot.preview.timeline" });
-  expect(bar.style.backgroundImage.match(/--primary/g)).toHaveLength(8);
+  expect(bar.style.backgroundImage.match(/--tone-pulse/g)).toHaveLength(8);
   expect(bar.style.backgroundImage.match(/--chart-3/g)).toHaveLength(7);
 });
 
@@ -98,7 +98,9 @@ it("navigates marker-only blocks, identical cycles and the last pulse window of 
   await user.click(button(/cycle 2 · .*pulse/));
   expect(visit).toHaveBeenLastCalledWith("/0/_protocol_set_/31/pulse_distance/1", false);
   await user.click(button("iot.preview.block"));
-  expect(button("iot.preview.timeline").style.backgroundImage.match(/--primary/g)).toHaveLength(2);
+  expect(button("iot.preview.timeline").style.backgroundImage.match(/--tone-pulse/g)).toHaveLength(
+    2,
+  );
   await user.click(button("iot.preview.cycle"));
   expect(screen.getByText(/1–8 \/ 400/)).toBeVisible();
   fireEvent.change(screen.getByRole("slider"), { target: { value: "392" } });

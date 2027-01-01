@@ -16,7 +16,7 @@ import { resolveSwipeSnap } from "~/features/recent-measurements/utils/resolve-s
 import { useTranslation } from "~/shared/i18n";
 import { cn } from "~/shared/ui/cn";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
 const SPRING_CONFIG = { damping: 40, stiffness: 350 };
 /** Horizontal movement (px) before pan activates - avoids revealing on light touch */
@@ -55,7 +55,7 @@ export const SwipeableRow = memo(function SwipeableRow({
   expanded = false,
   children,
 }: SwipeableRowProps) {
-  const { colors } = useTheme();
+  const colors = useThemeColors();
   const { t } = useTranslation("recentMeasurements");
   const { data: online } = useIsOnline();
   const translateX = useSharedValue(0);
@@ -152,10 +152,10 @@ export const SwipeableRow = memo(function SwipeableRow({
         }}
         style={actionsStyle}
         className={cn(
-          "border-divider absolute bottom-0 right-0 top-0 flex-row border-t",
+          "border-border absolute bottom-0 right-0 top-0 flex-row border-t",
           // Match the row being swiped, or the actions flash a mismatched
           // background from under a tinted run.
-          expanded ? "bg-jii-mint" : indented ? "bg-jii-mint-light" : "bg-card",
+          expanded ? "bg-secondary" : indented ? "bg-muted" : "bg-card",
         )}
       >
         {showSync && (
@@ -167,7 +167,7 @@ export const SwipeableRow = memo(function SwipeableRow({
             accessibilityRole="button"
             accessibilityLabel={t("swipe.uploadButton")}
           >
-            <UploadCloud size={22} color={colors.semantic.info} strokeWidth={1.8} />
+            <UploadCloud size={22} color={colors.statusPublishedForeground} strokeWidth={1.8} />
           </TouchableOpacity>
         )}
 
@@ -180,7 +180,7 @@ export const SwipeableRow = memo(function SwipeableRow({
             accessibilityRole="button"
             accessibilityLabel={t("swipe.commentButton")}
           >
-            <MessageSquare size={22} color={colors.onSurface} strokeWidth={1.8} />
+            <MessageSquare size={22} color={colors.foreground} strokeWidth={1.8} />
           </TouchableOpacity>
         )}
 
@@ -193,7 +193,7 @@ export const SwipeableRow = memo(function SwipeableRow({
             accessibilityRole="button"
             accessibilityLabel={t("swipe.deleteButton")}
           >
-            <Trash2 size={22} color={colors.semantic.error} strokeWidth={1.8} />
+            <Trash2 size={22} color={colors.destructive} strokeWidth={1.8} />
           </TouchableOpacity>
         )}
       </Animated.View>

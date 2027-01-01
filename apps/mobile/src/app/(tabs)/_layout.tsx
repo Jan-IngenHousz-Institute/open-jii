@@ -9,6 +9,7 @@ import { RecentTabIcon } from "~/features/recent-measurements/components/recent-
 import { usePruneExpiredMeasurements } from "~/features/recent-measurements/hooks/use-prune-expired-measurements";
 import { WhatsNewSheet } from "~/features/release-notes/components/whats-new-sheet";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { AnimatedTabBar } from "~/shared/ui/animated-tab-bar";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { DevIndicator } from "~/shared/ui/widgets/dev-indicator";
@@ -44,10 +45,10 @@ export default function TabLayout() {
             paddingBottom: 60 + insets.bottom,
             backgroundColor: themeColors.background,
           },
-          tabBarActiveTintColor: themeColors.brand,
-          tabBarInactiveTintColor: themeColors.inactive,
+          tabBarActiveTintColor: themeColors.primary,
+          tabBarInactiveTintColor: themeColors.mutedForeground,
           tabBarStyle: {
-            backgroundColor: themeColors.surface,
+            backgroundColor: themeColors.muted,
             borderTopColor: themeColors.border,
             height: 60 + insets.bottom,
             paddingBottom: insets.bottom,
@@ -58,9 +59,9 @@ export default function TabLayout() {
           headerStyle: {
             backgroundColor: themeColors.background,
           },
-          headerTintColor: themeColors.onSurface,
+          headerTintColor: themeColors.foreground,
           headerTitleStyle: {
-            fontWeight: "bold",
+            fontFamily: themeFonts.bold,
             fontSize: 24,
           },
           headerShadowVisible: false,

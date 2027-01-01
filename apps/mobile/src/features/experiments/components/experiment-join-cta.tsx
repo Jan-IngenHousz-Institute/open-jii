@@ -2,7 +2,7 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { router } from "expo-router";
 import { Clock } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { ExperimentJoinRequestSheet } from "~/features/experiments/components/experiment-join-request-sheet";
 import { JoinCodeEntrySheet } from "~/features/experiments/components/join-code-entry-sheet";
 import { canStartMeasuring } from "~/features/experiments/domain/start-measuring";
@@ -16,6 +16,7 @@ import { Banner } from "~/shared/ui/Banner";
 import { Button } from "~/shared/ui/Button";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import type {
   ExperimentMembershipStatus,
@@ -41,7 +42,7 @@ export function ExperimentJoinCta({
   onRefreshAccess,
 }: ExperimentJoinCtaProps) {
   const { t } = useTranslation(["common", "experiments"]);
-  const { warningFg } = useThemeColors();
+  const { statusStaleForeground } = useThemeColors();
   const { data: online } = useIsOnline();
   const isOffline = online === false;
   const requestSheetRef = useRef<BottomSheetModal>(null);
@@ -74,7 +75,7 @@ export function ExperimentJoinCta({
           <Banner
             variant="yellow"
             title={t("experiments:detail.flowInProgress")}
-            icon={<Clock size={18} color={warningFg} />}
+            icon={<Clock size={18} color={statusStaleForeground} />}
             actionLabel={t("experiments:detail.flowInProgressAction")}
             // Deliberately no selection change: the running flow owns it.
             onAction={() => router.push("/measurement-flow")}
@@ -98,7 +99,7 @@ export function ExperimentJoinCta({
           size="lg"
         />
         {noWorkbook ? (
-          <Text className="text-muted-body text-center text-[12px]">
+          <Text className="text-muted-foreground text-center text-[12px]">
             {t("experiments:detail.noWorkbook")}
           </Text>
         ) : null}
@@ -128,7 +129,7 @@ export function ExperimentJoinCta({
         <Banner
           variant="yellow"
           title={t("experiments:join.pending")}
-          icon={<Clock size={18} color={warningFg} />}
+          icon={<Clock size={18} color={statusStaleForeground} />}
         />
         <Button
           title={t("experiments:join.cancel")}
@@ -138,7 +139,7 @@ export function ExperimentJoinCta({
           isLoading={isCancelling}
         />
         {isOffline ? (
-          <Text className="text-muted-body text-center text-[12px]">
+          <Text className="text-muted-foreground text-center text-[12px]">
             {t("experiments:join.offlineHint")}
           </Text>
         ) : null}
@@ -155,7 +156,7 @@ export function ExperimentJoinCta({
         size="lg"
       />
       {isOffline ? (
-        <Text className="text-muted-body text-center text-[12px]">
+        <Text className="text-muted-foreground text-center text-[12px]">
           {t("experiments:join.offlineHint")}
         </Text>
       ) : null}

@@ -5,22 +5,24 @@ import { useColumnMetadata } from "@/hooks/experiment/useColumnMetadata/useColum
 import { useTableRowCounts } from "@/hooks/experiment/useTableRowCounts/useTableRowCounts";
 import { useCallback, useMemo, useState } from "react";
 
+import { READING_SERIES } from "@repo/api/domains/experiment/data/experiment-data.schema";
 import type { ExperimentSeriesTraceType } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { supportsSlopedReferenceLines } from "@repo/api/domains/experiment/visualizations/experiment-visualizations.schema";
 import { useTranslation } from "@repo/i18n";
 import type { CartesianSeries } from "@repo/ui/components/charts/cartesian-chart";
-import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
+import type { PlotlyChartConfig, ReferenceLineSpec } from "@repo/ui/components/charts/types";
 
 import { useChartAxisPreviewPublisher } from "../../workspace/context/chart-axis-preview-context";
-import { narrowChartConfig } from "../chart-config";
+import { narrowChartConfig, xAxisWithoutColumn } from "../chart-config";
 import { ChartConfigError, ChartFrame } from "../chart-frame";
 import type { ChartResolution } from "../chart-resolution-notice";
-import { readColumnsOf } from "../data/data-sources";
+import { readColumnsOf, timedListsOf } from "../data/data-sources";
 import { useAxisRanges } from "../hooks/use-axis-ranges";
 import { useChartData } from "../hooks/use-chart-data";
 import { useZoomRead } from "../hooks/use-zoom-read";
 import type { ChartRendererProps } from "../types";
-import { transformCartesianData } from "./cartesian-transform";
+import { transformCartesianData, usesRowIndex } from "./cartesian-transform";
+import { resolveReadingAxis } from "./reading-axis";
 import type { AxisRanges } from "./relayout-ranges";
 import { axisPosition, reduceSeries } from "./series-reduction";
 import type { AxisRange } from "./series-reduction";
@@ -78,7 +80,6 @@ export function CartesianRenderer({
 
   const [isShowingAll, setIsShowingAll] = useState(false);
   const toggleShowingAll = useCallback(() => setIsShowingAll((showing) => !showing), []);
-  const { ranges, onRelayout } = useAxisRanges(chartConfig.facetSharedX !== false);
 
   // A long series is drawn from buckets of the whole table, decided from the table's row count
   // before any rows are read; until that count and the x column's type are in, nothing is read.
@@ -95,6 +96,29 @@ export function CartesianRenderer({
     enabled: !isAwaitingDecision && !isBucketPath,
   });
   const { rows, isRefreshing, truncation, filters } = chartData;
+
+  const lists = useMemo(() => timedListsOf(dataSources), [dataSources]);
+  const onlyTimedLists = lists?.includeRows === false;
+  // Never send a provisional mix of numeric and date X values while metadata is in flight.
+  const awaitingXType = !!lists?.includeRows && !!xColumn && isColumnsLoading;
+  const readingScale = useMemo(
+    () =>
+      awaitingXType
+        ? { axis: null }
+        : resolveReadingAxis(rows, lists, chartConfig.xAxisType, xColumn, xColumnType),
+    [rows, lists, awaitingXType, xColumn, xColumnType, chartConfig.xAxisType],
+  );
+  const { axis: readingAxis, needsTimestamp } = readingScale;
+  const useIndexForX = usesRowIndex(dataSources, xColumn);
+  const xAxisType =
+    readingAxis === "mixed" || useIndexForX ? "linear" : (readingAxis ?? chartConfig.xAxisType);
+  const baseRevision = `${visualization.id}:${xColumn ?? ""}:${xAxisType ?? ""}`;
+  // Plotly and local reduction must discard the same zoom, including on a cached preview change.
+  // Log ranges are exponents, so a zoom never outlives a switch of the scale.
+  const revision = lists
+    ? JSON.stringify([baseRevision, readingAxis, onlyTimedLists, useIndexForX])
+    : baseRevision;
+  const { ranges, onRelayout } = useAxisRanges(chartConfig.facetSharedX !== false, revision);
 
   // A full read that came back truncated is drawn from buckets as well.
   const zoomReadPlan = useMemo(
@@ -133,25 +157,31 @@ export function CartesianRenderer({
   const drawnRows = isZoomReadable && zoomRead.rows ? zoomRead.rows : ownRows;
 
   const isLoading =
+    awaitingXType ||
     isAwaitingDecision ||
     (isBucketPath
       ? zoomRead.rows === undefined && !zoomRead.error && !zoomRead.hasNoRange
       : chartData.isLoading);
-  const error = isBucketPath ? zoomRead.error : chartData.error;
+  // An older server may ignore timedLists and return the unexpanded table.
+  const unexpanded =
+    !!lists && rows.length > 0 && !rows.some((row) => typeof row[READING_SERIES] === "string");
+  const error = isBucketPath ? zoomRead.error : (chartData.error ?? unexpanded);
 
   // KEEP IN SYNC with field reads in `transformCartesianData` and its helpers.
   // Re-derive: `grep -oE 'chartConfig\\.[a-zA-Z_]+' cartesian-transform.ts | sort -u`.
-  const { chartSeries, subplots, colorAxis, useIndexForX } = useMemo(() => {
+  const { chartSeries, subplots, colorAxis } = useMemo(() => {
     return transformCartesianData(drawnRows, dataSources, chartConfig, {
       defaultTraceType,
       supportsContinuousColor,
       supportsSize,
       colorColumnType,
       markerShapePerGroup,
+      readingScale,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- leaf-listed; see KEEP IN SYNC comment.
   }, [
     drawnRows,
+    readingScale,
     dataSources,
     defaultTraceType,
     supportsContinuousColor,
@@ -193,13 +223,12 @@ export function CartesianRenderer({
     [chartSeries],
   );
   const isSharedX = subplots?.sharedX === true;
-  const reduction = useMemo(
-    () =>
-      isShowingAll
-        ? { series: chartSeries, isReduced: false }
-        : reduceSeries(chartSeries, positions, (series) => rangeFor(series, ranges, isSharedX)),
-    [chartSeries, positions, ranges, isSharedX, isShowingAll],
-  );
+  const reduction = useMemo(() => {
+    if (isShowingAll) return { series: chartSeries, isReduced: false };
+    return reduceSeries(chartSeries, positions, (series) =>
+      rangeFor(series, ranges, isSharedX, xAxisType),
+    );
+  }, [chartSeries, positions, ranges, isSharedX, isShowingAll, xAxisType]);
 
   const isDrawingZoomRead = isZoomReadable && zoomRead.rows !== undefined;
   const resolution: ChartResolution = {
@@ -220,16 +249,33 @@ export function CartesianRenderer({
   );
   const isLargeChart = pointMarkCount > WEBGL_POINT_MARK_THRESHOLD;
 
+  // Keep the shared X defaults in the form for when an ordinary series returns.
   const effectiveConfig: PlotlyChartConfig = useMemo(
     () => ({
       ...chartConfig,
-      xAxisType: useIndexForX ? "linear" : chartConfig.xAxisType,
+      ...(onlyTimedLists ? xAxisWithoutColumn(chartConfig, xColumn, xColumnType) : {}),
+      xAxisType,
       useWebGL: chartConfig.useWebGL === true || isLargeChart,
-      referenceLines: supportsSloped
-        ? chartConfig.referenceLines
-        : chartConfig.referenceLines?.filter((line) => line.axis !== "sloped"),
+      referenceLines: chartConfig.referenceLines?.flatMap<ReferenceLineSpec>((line) => {
+        if (line.axis === "sloped" && !supportsSloped) return [];
+        if (readingAxis !== "date" || line.axis !== "x") return [line];
+        if (!Number.isFinite(line.value)) return [];
+        const date = new Date(line.value);
+        return Number.isFinite(date.getTime())
+          ? [{ ...line, axis: "x", value: date.toISOString() }]
+          : [];
+      }),
     }),
-    [chartConfig, useIndexForX, isLargeChart, supportsSloped],
+    [
+      chartConfig,
+      readingAxis,
+      onlyTimedLists,
+      xColumn,
+      xColumnType,
+      xAxisType,
+      isLargeChart,
+      supportsSloped,
+    ],
   );
 
   // Until the table's columns are in, every configured column would read as missing. The column
@@ -254,6 +300,13 @@ export function CartesianRenderer({
       hasRows={drawnRows.length > 0}
       truncation={isDrawingZoomRead ? zoomRead.truncation : truncation}
       resolution={resolution}
+      notice={
+        needsTimestamp
+          ? t("workspace.charts.readingNeedsTimestamp")
+          : readingAxis === "mixed"
+            ? t("workspace.charts.readingMixedTimes")
+            : undefined
+      }
     >
       <div className="flex h-full w-full flex-col">
         <CartesianChart
@@ -261,7 +314,7 @@ export function CartesianRenderer({
           config={effectiveConfig}
           subplots={subplots}
           colorAxis={colorAxis}
-          uirevision={`${visualization.id}:${xColumn ?? ""}`}
+          uirevision={revision}
           onRelayout={onRelayout}
           onPrimaryAxisTypes={supportsSloped ? publishAxisTypes : undefined}
         />
@@ -290,7 +343,10 @@ function rangeFor(
   series: CartesianSeries,
   ranges: AxisRanges,
   isSharedX: boolean,
+  xAxisType: PlotlyChartConfig["xAxisType"],
 ): AxisRange | undefined {
   const own = ranges[series.xaxisId ?? "x"];
-  return own ?? (isSharedX ? Object.values(ranges)[0] : undefined);
+  const range = own ?? (isSharedX ? Object.values(ranges)[0] : undefined);
+  // Plotly reports log ranges as exponents. Local reduction compares them with raw X values.
+  return range && xAxisType === "log" ? [10 ** range[0], 10 ** range[1]] : range;
 }

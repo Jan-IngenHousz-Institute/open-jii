@@ -1,16 +1,16 @@
-import { clsx } from "clsx";
 import { ChevronRight, MessageCircleMore } from "lucide-react-native";
 import React, { useMemo, useState } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
+import { View, TouchableOpacity, ActivityIndicator } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import type { MacroMessageGroup, MacroOutput } from "~/shared/measurements/macro-output";
 import { partitionMacroOutput } from "~/shared/measurements/partition-macro-output";
 import { PythonRuntimeUnavailableError } from "~/shared/measurements/python-runtime-unavailable-error";
 import { TabBar } from "~/shared/ui/TabBar";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Chart } from "~/shared/ui/measurement/chart";
 import { MacroFieldDisclosure, MacroFieldGrid } from "~/shared/ui/measurement/macro-field-grid";
 import { MacroMessages } from "~/shared/ui/measurement/macro-messages";
+import { Text } from "~/shared/ui/text";
 
 type TabKey = "result" | "raw";
 
@@ -38,7 +38,7 @@ export function MeasurementResult({
   error,
   onCommentPress,
 }: MeasurementResultProps) {
-  const { classes, colors } = useTheme();
+  const colors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
   const [activeTab, setActiveTab] = useState<TabKey>("result");
 
@@ -63,7 +63,7 @@ export function MeasurementResult({
   );
 
   const renderRawContent = () => (
-    <Text className={clsx("font-mono text-sm leading-5", classes.text)}>{rawJson}</Text>
+    <Text className="text-foreground font-mono text-sm leading-5">{rawJson}</Text>
   );
 
   const fields = useMemo(() => partitionMacroOutput(outputs), [outputs]);
@@ -74,7 +74,7 @@ export function MeasurementResult({
     if (isRuntimeUnavailable) {
       return (
         <View className="items-center justify-center p-6">
-          <Text className={clsx("text-center", classes.textSecondary)}>
+          <Text className="text-muted-foreground text-center">
             {t("measurementFlow:result.pythonRuntimeUnavailable")}
           </Text>
         </View>
@@ -83,8 +83,8 @@ export function MeasurementResult({
 
     if (error) {
       return (
-        <View className="rounded-lg bg-red-50 p-3 dark:bg-red-900/20">
-          <Text className={clsx("text-sm text-red-600 dark:text-red-400", classes.text)}>
+        <View className="bg-destructive/10 rounded-lg p-3">
+          <Text className={"text-foreground text-sm"}>
             {t("measurementFlow:result.processingError", { message: error.message })}
           </Text>
         </View>
@@ -92,13 +92,13 @@ export function MeasurementResult({
     }
 
     if (isLoading) {
-      return <ActivityIndicator size="large" color={colors.brand} />;
+      return <ActivityIndicator size="large" color={colors.primary} />;
     }
 
     if (!outputs?.length || fields.isEmpty) {
       return (
         <View className="items-center justify-center p-6">
-          <Text className={clsx("text-center text-lg", classes.textSecondary)}>
+          <Text className="text-muted-foreground text-center text-lg">
             {t("measurementFlow:result.noDataAvailable")}
           </Text>
         </View>
@@ -116,7 +116,7 @@ export function MeasurementResult({
         {fields.values.length > 0 && <MacroFieldGrid fields={fields.values} />}
 
         {fields.values.length === 0 && fields.charts.length === 0 && (
-          <Text className={clsx("text-sm", classes.textSecondary)}>
+          <Text className="text-muted-foreground text-sm">
             {t("measurementFlow:result.allFieldsEmpty")}
           </Text>
         )}
@@ -139,9 +139,7 @@ export function MeasurementResult({
                   <Text className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wide">
                     {field.name}
                   </Text>
-                  <Text className={clsx("font-mono text-xs leading-5", classes.text)}>
-                    {field.json}
-                  </Text>
+                  <Text className="text-foreground font-mono text-xs leading-5">{field.json}</Text>
                 </View>
               ))}
             </View>
@@ -156,21 +154,17 @@ export function MeasurementResult({
       {/* Comment button */}
       {onCommentPress && (
         <TouchableOpacity
-          className={clsx(
-            "flex-row items-center justify-between rounded-lg border px-3 py-3",
-            classes.card,
-            classes.border,
-          )}
+          className="bg-card border-border flex-row items-center justify-between rounded-lg border px-3 py-3"
           activeOpacity={0.7}
           onPress={onCommentPress}
         >
           <View className="flex-row items-center gap-2">
-            <MessageCircleMore size={18} color={colors.brand} />
-            <Text className={clsx("text-[15px] font-medium", classes.text)}>
+            <MessageCircleMore size={18} color={colors.primary} />
+            <Text className="text-foreground text-[15px] font-medium">
               {t("measurementFlow:result.comment")}
             </Text>
           </View>
-          <ChevronRight size={16} color={colors.brand} />
+          <ChevronRight size={16} color={colors.primary} />
         </TouchableOpacity>
       )}
 

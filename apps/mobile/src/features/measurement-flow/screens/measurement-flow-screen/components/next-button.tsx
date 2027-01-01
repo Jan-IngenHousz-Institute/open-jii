@@ -1,9 +1,10 @@
 import clsx from "clsx";
 import { ChevronRight } from "lucide-react-native";
 import React from "react";
-import { Text, TouchableOpacity } from "react-native";
+import { TouchableOpacity } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface NextButtonProps {
   onPress: () => void;
@@ -12,8 +13,7 @@ interface NextButtonProps {
 
 export function NextButton({ onPress, isDisabled = false }: NextButtonProps) {
   const { t } = useTranslation("measurementFlow");
-  const { scheme } = useThemeColors();
-  const iconColor = scheme === "dark" ? "#121212" : "#FFFFFF";
+  const colors = useThemeColors();
 
   // WORKAROUND: Key with timestamp to force remount on every render — bypasses
   // a native style caching bug in Expo SDK 54.
@@ -32,7 +32,7 @@ export function NextButton({ onPress, isDisabled = false }: NextButtonProps) {
       <Text className="text-primary-foreground text-lg font-semibold">
         {t("measurementFlow:navigation.next")}
       </Text>
-      <ChevronRight size={20} color={iconColor} />
+      <ChevronRight size={20} color={colors.primaryForeground} />
     </TouchableOpacity>
   );
 }

@@ -24,7 +24,7 @@ import { getMeasurement } from "~/shared/db/measurements-storage";
 import { useTranslation } from "~/shared/i18n";
 import { luxonLocale } from "~/shared/i18n/luxon-locale";
 import { createLogger } from "~/shared/observability/logger";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
 const log = createLogger("recent-measurements");
 
@@ -37,7 +37,7 @@ type ListRow =
 const FLASHLIST_CONTENT_STYLE = { paddingTop: 12, paddingBottom: 16 };
 
 export function RecentMeasurementsScreen() {
-  const { colors } = useTheme();
+  const colors = useThemeColors();
   const navigation = useNavigation();
   const { i18n } = useTranslation(["common", "recentMeasurements"]);
   const [filter, setFilter] = useState<MeasurementFilter>("all");
@@ -304,7 +304,7 @@ export function RecentMeasurementsScreen() {
         />
       ) : (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={colors.inactive} />
+          <ActivityIndicator color={colors.mutedForeground} />
         </View>
       )}
 

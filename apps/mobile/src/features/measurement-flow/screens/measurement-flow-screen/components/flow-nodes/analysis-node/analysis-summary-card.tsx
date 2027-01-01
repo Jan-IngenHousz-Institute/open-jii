@@ -2,10 +2,10 @@ import { cva } from "class-variance-authority";
 import { clsx } from "clsx";
 import { DateTime } from "luxon";
 import React from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, TouchableOpacity } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import type { AnswerData } from "~/shared/measurements/convert-cycle-answers-to-array";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { Text } from "~/shared/ui/text";
 
 const answersValueStyle = cva("flex-1", {
   variants: {
@@ -31,40 +31,31 @@ export function AnalysisSummaryCard({
   displayTimestamp,
   onPress,
 }: AnalysisSummaryCardProps) {
-  const { classes } = useTheme();
   const { t } = useTranslation("measurementFlow");
 
   return (
     <TouchableOpacity activeOpacity={0.75} onPress={onPress}>
       <View className="bg-muted my-4 gap-1.5 rounded-xl p-4">
         <View className="flex-row items-center">
-          <Text className={clsx("font-semibold", classes.text)}>
+          <Text className="text-foreground font-semibold">
             {t("measurementFlow:analysis.summary.experiment")}
           </Text>
-          <Text
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            className={clsx("flex-1", classes.textMuted)}
-          >
+          <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
             {experimentName}
           </Text>
         </View>
         {protocolName && (
           <View className="flex-row items-center">
-            <Text className={clsx("font-semibold", classes.text)}>
+            <Text className="text-foreground font-semibold">
               {t("measurementFlow:analysis.summary.protocol")}
             </Text>
-            <Text
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              className={clsx("flex-1", classes.textMuted)}
-            >
+            <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
               {protocolName}
             </Text>
           </View>
         )}
         <View className="flex-row items-center">
-          <Text className={clsx("font-semibold", classes.text)}>
+          <Text className="text-foreground font-semibold">
             {t("measurementFlow:analysis.summary.answers")}
           </Text>
           <Text
@@ -72,7 +63,7 @@ export function AnalysisSummaryCard({
             ellipsizeMode="tail"
             className={clsx(
               answersValueStyle({ hasAnswers: questions.length > 0 }),
-              classes.textMuted,
+              "text-muted-foreground",
             )}
           >
             {questions.length === 0
@@ -81,14 +72,10 @@ export function AnalysisSummaryCard({
           </Text>
         </View>
         <View className="flex-row items-center">
-          <Text className={clsx("font-semibold", classes.text)}>
+          <Text className="text-foreground font-semibold">
             {t("measurementFlow:analysis.summary.date")}
           </Text>
-          <Text
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            className={clsx("flex-1", classes.textMuted)}
-          >
+          <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground flex-1">
             {DateTime.fromISO(displayTimestamp).toFormat("d MMMM yyyy, HH:mm")}
           </Text>
         </View>

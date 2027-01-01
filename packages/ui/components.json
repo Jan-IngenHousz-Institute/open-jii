@@ -5,7 +5,7 @@
   "tsx": true,
   "tailwind": {
     "config": "../../tooling/tailwind/web.ts",
-    "css": "src/styles/theme.css",
+    "css": "../theme/src/theme.css",
     "baseColor": "zinc",
     "cssVariables": true
   },
