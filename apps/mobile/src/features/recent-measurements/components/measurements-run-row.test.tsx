@@ -10,14 +10,11 @@ vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, vars?: Record<string, unknown>) => {
       const count = vars?.count as number | undefined;
-      const name = vars?.name as string | undefined;
       const map: Record<string, string> = {
         "swipe.uploadButton": "Upload",
         "swipe.deleteButton": "Delete",
         "recentMeasurements:list.runMeasurementCount": `${count} measurements`,
         "recentMeasurements:list.noQuestionsAnswered": "No questions answered",
-        "recentMeasurements:accessibility.expandRun": `Expand workbook run: ${name}, ${count} measurements`,
-        "recentMeasurements:accessibility.collapseRun": `Collapse workbook run: ${name}, ${count} measurements`,
       };
       return map[key] ?? key;
     },
@@ -92,14 +89,39 @@ describe("MeasurementsRunRow", () => {
     expect(screen.getByText("3 measurements")).toBeTruthy();
   });
 
-  it("announces why a collapsed run failed, because its label hides the children", () => {
+  it("shows and announces what tells two runs of one experiment apart", () => {
+    const questions = ["Yes", "C5", "44"].map((question_answer, i) => ({
+      question_label: ["healthy", "plot", "height"][i],
+      question_text: "",
+      question_answer,
+    }));
+    const measured = { ...item("a", "successful"), timestamp: "2026-05-18T10:14:00", questions };
+    render(
+      <MeasurementsRunRow
+        {...defaultProps}
+        entry={entry({ ...measured, hasComment: true }, item("b", "pending"))}
+      />,
+    );
+
+    expect(screen.getByText("C5 · 44")).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        "Healthy Yes, Photosynthesis, C5 · 44, 2 measurements, 10:14, " +
+          "experiments:readings.state.pending, recentMeasurements:accessibility.comment",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("announces why a run failed", () => {
     const failed = { ...item("a", "failed"), failureReason: "CredentialError" };
     render(<MeasurementsRunRow {...defaultProps} entry={entry(failed, item("b", "failed"))} />);
 
-    expect(screen.getByA11yHint("recentMeasurements:failureReason.credentials")).toBeTruthy();
+    expect(
+      screen.getByLabelText(/state\.failed, recentMeasurements:failureReason\.credentials$/),
+    ).toBeTruthy();
   });
 
-  it("leaves a run with nothing wrong without a hint", () => {
+  it("says nothing about a failure for a run with nothing wrong", () => {
     render(
       <MeasurementsRunRow
         {...defaultProps}
@@ -107,7 +129,7 @@ describe("MeasurementsRunRow", () => {
       />,
     );
 
-    expect(screen.queryByA11yHint(/failureReason/)).toBeNull();
+    expect(screen.getByLabelText(/state\.successful$/)).toBeTruthy();
   });
 
   it("toggles the run open when the row is pressed", () => {
@@ -123,31 +145,16 @@ describe("MeasurementsRunRow", () => {
     expect(onToggle).toHaveBeenCalledWith("run:2026-05-18:run-1");
   });
 
-  it("announces its expanded state, name and size for screen readers", () => {
+  it.each([true, false])("announces whether it is open: %s", (expanded) => {
     render(
       <MeasurementsRunRow
         {...defaultProps}
-        expanded
+        expanded={expanded}
         entry={entry(item("a", "successful"), item("b", "successful"))}
       />,
     );
-    // The accessibility label replaces the row's children, so it must carry
-    // the experiment name and the measurement count they visually show.
-    expect(
-      screen.getByLabelText("Collapse workbook run: Photosynthesis, 2 measurements"),
-    ).toBeTruthy();
-  });
 
-  it("names the collapsed run for screen readers too", () => {
-    render(
-      <MeasurementsRunRow
-        {...defaultProps}
-        entry={entry(item("a", "successful"), item("b", "successful"), item("c", "pending"))}
-      />,
-    );
-    expect(
-      screen.getByLabelText("Expand workbook run: Photosynthesis, 3 measurements"),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Photosynthesis, 2/, expanded })).toBeTruthy();
   });
 
   it("offers Upload for a run that still has unsynced measurements", () => {

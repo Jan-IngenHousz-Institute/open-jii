@@ -99,11 +99,7 @@
   },
   "accessibility": {
     "comment": "Has a comment",
-    "curve": "{{name}} curve",
-    "expandRun_one": "Expand workbook run: {{name}}, {{count}} measurement",
-    "expandRun_other": "Expand workbook run: {{name}}, {{count}} measurements",
-    "collapseRun_one": "Collapse workbook run: {{name}}, {{count}} measurement",
-    "collapseRun_other": "Collapse workbook run: {{name}}, {{count}} measurements"
+    "curve": "{{name}} curve"
   },
   "toasts": {
     "uploadFailed": "Upload failed. Please try again.",

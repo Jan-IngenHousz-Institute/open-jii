@@ -89,6 +89,18 @@ describe("reading row", () => {
     expect(screen.getByText("Light response")).toBeTruthy();
   });
 
+  it.each([
+    ["a curve and a number", "a", /Healthy Yes, Barley, C5 · 44, 10:14, PAM, Yield 0.61/],
+    ["a number", "c", /Healthy Yes, Barley, C5 · 44, 10:14, PAR 0/],
+  ])("shows the other answers next to %s", (_, id, spoken) => {
+    const questions = [answer("healthy", "Yes"), answer("plot", "C5"), answer("", "44")];
+    render(<MeasurementItem {...row} id={id} questions={questions} />);
+
+    expect(screen.getByText("Healthy Yes")).toBeTruthy();
+    expect(screen.getByText("C5 · 44")).toBeTruthy();
+    expect(screen.getByLabelText(spoken)).toBeTruthy();
+  });
+
   it("keeps the answer in a survey and leaves out the redundant experiment name on its own page", () => {
     render(
       <MeasurementItem

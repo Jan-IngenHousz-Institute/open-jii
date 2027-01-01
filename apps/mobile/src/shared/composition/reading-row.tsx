@@ -34,6 +34,15 @@ export function readingName(questions: readonly AnswerData[]): string {
   return label.charAt(0).toUpperCase() + label.slice(1) + " " + answer;
 }
 
+/** What tells readings apart when they share the answer in their name. */
+export function otherAnswers(questions: readonly AnswerData[]): string {
+  return questions
+    .filter(hasAnswer)
+    .slice(1)
+    .map((q) => q.question_answer)
+    .join(" · ");
+}
+
 export function readingTime(timestamp: string) {
   const date = new Date(timestamp);
   if (!Number.isFinite(date.getTime())) return "";
@@ -78,14 +87,7 @@ export const ReadingRow = memo(function ReadingRow({
   const fallback = protocolName && protocolName !== "questions" ? protocolName : experimentName;
   const title = readingName(questions) || fallback;
   const context = inExperiment || title === experimentName ? "" : experimentName;
-  const answers =
-    !trace && !value
-      ? questions
-          .filter(hasAnswer)
-          .slice(1)
-          .map((q) => q.question_answer)
-          .join(" · ")
-      : "";
+  const answers = otherAnswers(questions);
   const time = readingTime(timestamp);
   const state = t(`experiments:readings.state.${status}`);
   const failure = status === "failed" ? t(uploadFailureMessageKey(failureReason ?? null)) : "";

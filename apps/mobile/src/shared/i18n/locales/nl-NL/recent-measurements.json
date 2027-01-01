@@ -99,11 +99,7 @@
   },
   "accessibility": {
     "comment": "Met opmerking",
-    "curve": "Curve van {{name}}",
-    "expandRun_one": "Workbookrun uitklappen: {{name}}, {{count}} meting",
-    "expandRun_other": "Workbookrun uitklappen: {{name}}, {{count}} metingen",
-    "collapseRun_one": "Workbookrun inklappen: {{name}}, {{count}} meting",
-    "collapseRun_other": "Workbookrun inklappen: {{name}}, {{count}} metingen"
+    "curve": "Curve van {{name}}"
   },
   "toasts": {
     "uploadFailed": "Upload mislukt. Probeer het opnieuw.",
