@@ -18,6 +18,7 @@ import {
 import { MCP_PATH, MCP_RESOURCE_METADATA_PATH } from "./services/auth/mcp-routes";
 import { McpCalls } from "./services/calls/mcp-calls";
 import { OperationCatalogue } from "./services/catalogue/operation-catalogue";
+import { AssistantOperations } from "./services/dispatch/assistant-operations";
 import { InternalOperationDispatch } from "./services/dispatch/internal-operation-dispatch";
 import { OperationTools } from "./services/dispatch/operation-tools";
 
@@ -55,13 +56,14 @@ class McpSigningModule {}
       }),
     }),
   ],
-  exports: [OperationCatalogue, McpCalls, ApiGrantService],
+  exports: [OperationCatalogue, McpCalls, ApiGrantService, AssistantOperations],
   providers: [
     ApiGrantService,
     OperationCatalogue,
     McpCalls,
     InternalOperationDispatch,
     OperationTools,
+    AssistantOperations,
   ],
 })
 export class OpenJiiMcpModule implements NestModule, OnApplicationBootstrap {

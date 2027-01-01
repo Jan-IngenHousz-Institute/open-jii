@@ -7,7 +7,7 @@ import { APIError } from "better-auth/api";
 import type { Request } from "express";
 
 import { agentLogFields, isRequestId } from "../../../../config/agent-log-fields";
-import { agentCaller, agentLogClientId } from "../../../../config/agent-requests";
+import { agentCaller, agentLogClientId, ASSISTANT_CLIENT } from "../../../../config/agent-requests";
 import { classNameOf, errorCodeOf } from "../../../../utils/error-names";
 import { MCP_PATH } from "../../../mcp/services/auth/mcp-routes";
 import { ReportedOperationFailure } from "../../../mcp/services/dispatch/internal-operation-dispatch";
@@ -117,7 +117,8 @@ export function reportMcpFailure(
     typeof request === "object" && request !== null ? reporter.requestIdOf(request) : undefined;
   const errorCode = errorCodeOf(exception);
   const details = agentLogFields({
-    route: MCP_PATH,
+    // The assistant runs operations without an MCP request.
+    route: agentCaller()?.clientId === ASSISTANT_CLIENT.id ? undefined : MCP_PATH,
     status: exception instanceof HttpException ? exception.getStatus() : 500,
     [kind]: name,
     clientId: agentLogClientId(agentCaller()),

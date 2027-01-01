@@ -1,4 +1,3 @@
-import type { AuthInfo } from "@modelcontextprotocol/server";
 import {
   BadRequestException,
   GatewayTimeoutException,
@@ -21,6 +20,8 @@ import { API_READ, MCP_SCOPES, TOOL_REGISTRY } from "@repo/mcp/tool-registry";
 import { errorStatus } from "../../../../utils/openapi-compat";
 import { ApiGrantService } from "../auth/api-grant";
 import { McpIdentity } from "../auth/mcp-tokens";
+import { ConnectedAppAuthority } from "../auth/operation-authority";
+import type { OperationAuthority } from "../auth/operation-authority";
 import { McpCalls } from "../calls/mcp-calls";
 import { OperationCatalogue } from "../catalogue/operation-catalogue";
 import type { PublishedOperation } from "../catalogue/published-api";
@@ -42,7 +43,7 @@ import {
 import type { OperationCall } from "./internal-operation-dispatch";
 import { OperationGuidance, readRecovery } from "./operation-guidance";
 
-const findInput = z.strictObject({
+export const findInput = z.strictObject({
   query: z
     .string()
     .trim()
@@ -61,7 +62,7 @@ const findOutput = z.object({
     }),
   ),
 });
-const callInput = z.strictObject({
+export const callInput = z.strictObject({
   idempotencyKey: zIdempotencyKey
     .optional()
     .describe(
@@ -74,6 +75,21 @@ const callInput = z.strictObject({
     .describe("Input matching the schema find_operation returned"),
 });
 const callOutput = z.object({ result: z.unknown() });
+
+export interface OperationRequest {
+  name: string;
+  input: Record<string, unknown>;
+  idempotencyKey?: string;
+  /** The published operation to run. Without it, `name` must be a basic read. */
+  operation?: PublishedOperation;
+  authority: OperationAuthority;
+  signal: AbortSignal;
+  requestId?: string;
+  /** Adds the HTTP status and declared headers to the result, as a direct tool returns them. */
+  direct?: boolean;
+  /** Runs on a change's valid input before it is reserved. Throwing stops the change. */
+  confirm?: (inputDigest: string) => Promise<void>;
+}
 
 @Injectable()
 export class OperationTools {
@@ -118,9 +134,25 @@ export class OperationTools {
     const api = auth?.scopes.includes(API_READ);
     const operation = api ? this.operations.published(name) : undefined;
     if (api && !operation) throw new ForbiddenException();
-    if (idempotencyKey !== undefined && !operation?.mutation) throw new BadRequestException();
+    return this.run({
+      name,
+      input,
+      idempotencyKey,
+      operation,
+      authority: new ConnectedAppAuthority(this.caller, this.grants, context),
+      signal: cancellationSignal(context),
+      requestId: requestIdOf(context.request),
+      direct: context.name !== TOOL_REGISTRY.call_operation.name,
+    });
+  }
+
+  /** Every caller's operations pass through here, whoever vouches for them. */
+  async run(request: OperationRequest) {
+    const { operation } = request;
+    if (request.idempotencyKey !== undefined && !operation?.mutation)
+      throw new BadRequestException();
     const deadline = AbortSignal.timeout(this.dispatch.timeoutMs);
-    const signal = AbortSignal.any([cancellationSignal(context), deadline]);
+    const signal = AbortSignal.any([request.signal, deadline]);
     const stopped = () => {
       if (!deadline.aborted) return new OperationCancelledException(operation?.mutation);
       return new GatewayTimeoutException(
@@ -134,10 +166,9 @@ export class OperationTools {
     const cancel = () => reject(stopped());
     signal.addEventListener("abort", cancel, { once: true });
     try {
-      const action =
-        operation && auth
-          ? this.published(operation, input, context, auth, signal, idempotencyKey)
-          : this.read(name, input, context, signal);
+      const action = operation
+        ? this.published(operation, { ...request, signal })
+        : this.read({ ...request, signal });
       return await Promise.race([action, aborted]);
     } catch (error) {
       if (error instanceof ORPCError) {
@@ -153,28 +184,17 @@ export class OperationTools {
 
   private async published(
     operation: PublishedOperation,
-    input: Record<string, unknown>,
-    context: McpContext,
-    auth: AuthInfo,
-    signal: AbortSignal,
-    idempotencyKey?: string,
+    { input, idempotencyKey, authority, signal, requestId, direct, confirm }: OperationRequest,
   ) {
     const { name } = operation;
     this.calls.nameOperation(name);
-    const principal = await this.caller.resolve(context);
-    const verify = async () => {
-      const grant = await this.grants.require(auth, signal);
-      if (principal.id !== grant.userId || (operation.mutation && !grant.write))
-        throw new ForbiddenException();
-      return grant;
-    };
-    const grant = await verify();
+    const principal = await authority.resolve();
+    const grant = await authority.permit(principal, signal, operation.mutation);
     const request = await operation.encode(input);
     const metadata: { status?: number; headers?: Record<string, unknown> } = {};
     const caller: OperationCall = {
       onSuccess(status, received) {
         if (operation.status !== status) throw new BadGatewayException();
-        const direct = context.name !== TOOL_REGISTRY.call_operation.name;
         if (direct) metadata.status = status;
         if (operation.headers) {
           // Parse only explicitly typed response fields. Never expose the transport headers.
@@ -188,8 +208,8 @@ export class OperationTools {
       },
       signal,
       operation: name,
-      agent: auth,
-      requestId: requestIdOf(context.request),
+      agent: authority.agent,
+      requestId,
     };
     if (!operation.mutation) {
       const result = await this.dispatch
@@ -199,13 +219,15 @@ export class OperationTools {
       return { result, ...metadata };
     }
     const store = this.store;
-    const requestId = randomUUID();
+    const requestHash = hashInput(input);
+    await confirm?.(requestHash);
+    const writeRequestId = randomUUID();
     const attempt = await store.begin(
       {
         ...grant,
         operation: name,
-        requestId,
-        requestHash: hashInput(input),
+        requestId: writeRequestId,
+        requestHash,
         idempotencyKey,
       },
       signal,
@@ -221,13 +243,13 @@ export class OperationTools {
       }
     };
     try {
-      await verify();
+      await authority.recheck(principal, signal);
       const result = await this.dispatch.execute(
         request,
         principal,
         {
           ...caller,
-          requestId,
+          requestId: writeRequestId,
           onSend: () => {
             progress.sent = true;
           },
@@ -259,20 +281,15 @@ export class OperationTools {
     }
   }
 
-  private async read(
-    name: string,
-    input: Record<string, unknown>,
-    context: McpContext,
-    signal: AbortSignal,
-  ) {
+  private async read({ name, input, authority, signal, requestId }: OperationRequest) {
     checkCancellation(signal);
-    const principal = await this.caller.resolve(context);
+    const principal = await authority.resolve();
     checkCancellation(signal);
     const caller = {
-      requestId: requestIdOf(context.request),
+      requestId,
       signal,
       operation: name,
-      agent: context.authInfo,
+      agent: authority.agent,
     };
     const operation = this.operations.read(name);
     this.calls.nameOperation(operation.name);
