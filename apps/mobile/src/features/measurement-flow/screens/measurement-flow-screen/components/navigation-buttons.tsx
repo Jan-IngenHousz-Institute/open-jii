@@ -33,7 +33,8 @@ export function NavigationButtons() {
   }));
   // Get current node to check type
   const currentNode = flowNodes[currentFlowStep];
-  const compact = useQuestionLayout().compact && currentNode?.type === "question";
+  const { compact: shortWindow, typing } = useQuestionLayout();
+  const compact = shortWindow && currentNode?.type === "question";
   const currentAnswer = useFlowAnswersStore((s) =>
     currentNode?.type === "question" ? s.getAnswer(iterationCount, currentNode.id) : undefined,
   );
@@ -52,6 +53,10 @@ export function NavigationButtons() {
 
   if (!shouldShowNavigationButtons) {
     return null;
+  }
+
+  if (compact && typing && currentNode.content.kind === "multi_choice") {
+    return <Animated.View style={navStyle} />;
   }
 
   // yes_no and multi_choice auto-advance on tap, no Next button needed, unless the question is optional

@@ -29,7 +29,7 @@ export function MultipleChoiceQuestion({
 }: MultipleChoiceQuestionProps) {
   const { t } = useTranslation("measurementFlow");
   const colors = useThemeColors();
-  const { width: windowWidth, compact } = useQuestionLayout();
+  const { width: windowWidth, compact, typing } = useQuestionLayout();
   const content = node.content;
 
   const filteredOptions = useMemo(() => {
@@ -73,8 +73,6 @@ export function MultipleChoiceQuestion({
           }
           textStyle={{ fontSize }}
           multiline
-          numberOfLines={isList || compact ? undefined : 2}
-          ellipsizeMode="tail"
           onPress={() => handleOptionSelect(option)}
           isDisabled={isDisabled}
           icon={isSelected ? <Check size={16} color={colors.primary} strokeWidth={3} /> : undefined}
@@ -97,7 +95,7 @@ export function MultipleChoiceQuestion({
 
   return (
     <View className="flex-1 gap-2">
-      {content.required && !selectedValue && (
+      {!typing && content.required && !selectedValue && (
         <Text className="text-destructive text-center text-sm">
           {t("measurementFlow:questionTypes.multipleChoice.selectionRequired")}
         </Text>

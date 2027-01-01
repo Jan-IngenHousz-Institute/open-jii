@@ -33,7 +33,8 @@ export function FlowHero({ title, onExitPress }: FlowHeroProps) {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation("measurementFlow");
   const { currentStep, totalSteps, stepTypeKey, progress } = useFlowStepInfo();
-  const compact = useQuestionLayout().compact && stepTypeKey === "question";
+  const { compact: shortWindow, typing } = useQuestionLayout();
+  const compact = shortWindow && stepTypeKey === "question";
   const lastMatchedPath = useMeasurementFlowStore((s) => s.lastMatchedPath);
 
   const step = t("hero.stepOfTotal", { step: currentStep, total: totalSteps });
@@ -49,6 +50,8 @@ export function FlowHero({ title, onExitPress }: FlowHeroProps) {
   const progressStyle = useAnimatedStyle(() => ({
     width: `${progressValue.value * 100}%`,
   }));
+
+  if (compact && typing) return <View style={{ height: insets.top }} />;
 
   return (
     <View style={{ paddingTop: insets.top, position: "relative" }}>

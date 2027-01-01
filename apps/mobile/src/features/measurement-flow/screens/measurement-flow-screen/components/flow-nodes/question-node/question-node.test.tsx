@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import React from "react";
-import { ScrollView, useWindowDimensions, View } from "react-native";
+import { Keyboard, ScrollView, useWindowDimensions, View } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FlowHero } from "~/features/measurement-flow/components/flow-hero";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import type { FlowNode } from "~/shared/measurements/flow-node";
@@ -64,6 +65,7 @@ const type = (keys: string) => {
 
 beforeEach(() => {
   vi.mocked(useWindowDimensions).mockReset();
+  vi.mocked(Keyboard.metrics).mockReset();
   useFlowAnswersStore.getState().clearHistory();
   useMeasurementFlowStore.setState({
     experimentId: "exp-1",
@@ -98,6 +100,51 @@ describe("QuestionNode", () => {
     expect(controls().getByText("B2")).toBeTruthy();
     expect(controls().getByPlaceholderText(search).props.value).toBe("B");
     expect(controls().getAllByRole("checkbox")[1].props.accessibilityState.checked).toBe(true);
+  });
+
+  it("makes room for search results above a docked landscape keyboard without losing the filter", () => {
+    vi.mocked(useWindowDimensions).mockReturnValue({
+      width: 640,
+      height: 320,
+      scale: 2,
+      fontScale: 1,
+    });
+    useMeasurementFlowStore.setState({
+      flowNodes: [listQuestion("plot", ["A1", "B2"]), listQuestion("crop", ["Corn", "Rice"])],
+    });
+    const form = () => (
+      <>
+        <FlowHero title="Trial" onExitPress={vi.fn()} />
+        <Flow />
+      </>
+    );
+    const { rerender } = render(form());
+    const search = "measurementFlow:questionNode.searchPlaceholder";
+    const field = screen.getByPlaceholderText(search);
+    expect(field.props.disableFullscreenUI).toBe(true);
+    fireEvent.press(screen.getAllByRole("checkbox")[0]);
+    vi.mocked(Keyboard.metrics).mockReturnValue({
+      height: 205,
+      width: 640,
+      screenX: 0,
+      screenY: 115,
+    });
+    rerender(form());
+    expect(screen.queryByText("Trial")).toBeNull();
+    expect(screen.queryByText("common:back")).toBeNull();
+    expect(screen.queryByText("plot")).toBeNull();
+    expect(screen.getByPlaceholderText(search)).toBe(field);
+    fireEvent.changeText(field, "B");
+    expect(screen.getByText("B2")).toBeTruthy();
+    expect(screen.queryByText("A1")).toBeNull();
+
+    vi.mocked(Keyboard.metrics).mockReturnValue(undefined);
+    rerender(form());
+    expect(screen.getByText("Trial")).toBeTruthy();
+    expect(screen.getByText("common:back")).toBeTruthy();
+    expect(screen.getByText("plot")).toBeTruthy();
+    expect(screen.getAllByRole("checkbox")[0].props.accessibilityState.checked).toBe(true);
+    expect(screen.getByPlaceholderText(search).props.value).toBe("B");
   });
 
   it("does not filter the next question by the previous answer search", () => {

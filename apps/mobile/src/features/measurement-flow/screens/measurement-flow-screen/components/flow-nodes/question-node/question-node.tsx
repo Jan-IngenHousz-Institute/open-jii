@@ -46,13 +46,14 @@ function Question({ node, iterationCount }: QuestionNodeProps & { iterationCount
   } = useFlowAnswersStore();
 
   const content = node.content;
-  const { compact } = useQuestionLayout();
+  const { compact, typing } = useQuestionLayout();
   const split = compact && content.kind === "multi_choice";
   const [searchTerm, setSearchTerm] = useState("");
   const [qrScannerVisible, setQrScannerVisible] = useState(false);
   const [qrMismatch, setQrMismatch] = useState<string | null>(null);
 
   const openQrScanner = () => {
+    Keyboard.dismiss();
     setQrMismatch(null);
     setQrScannerVisible(true);
   };
@@ -144,19 +145,12 @@ function Question({ node, iterationCount }: QuestionNodeProps & { iterationCount
     }
   };
 
-  const controls = (
+  const prompt = (
     <>
       <AutoProceededSummary currentNodeId={node.id} iterationCount={iterationCount} />
       <Text className={`text-foreground font-bold ${split ? "text-base" : "text-lg"}`}>
         {content.text}
       </Text>
-      <QRScannerModal
-        visible={qrScannerVisible}
-        onClose={() => setQrScannerVisible(false)}
-        onScanned={handleQRScanned}
-        showMatchNote={content.kind === "multi_choice"}
-      />
-
       <View
         className={
           split
@@ -201,9 +195,22 @@ function Question({ node, iterationCount }: QuestionNodeProps & { iterationCount
           />
         )}
       </View>
+    </>
+  );
+
+  const controls = (
+    <>
+      {!(split && typing) && prompt}
+      <QRScannerModal
+        visible={qrScannerVisible}
+        onClose={() => setQrScannerVisible(false)}
+        onScanned={handleQRScanned}
+        showMatchNote={content.kind === "multi_choice"}
+      />
 
       {content.kind === "multi_choice" && (
         <Input
+          disableFullscreenUI={split}
           value={searchTerm}
           onChangeText={setSearchTerm}
           placeholder={t("measurementFlow:questionNode.searchPlaceholder")}

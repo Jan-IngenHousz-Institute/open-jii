@@ -40,7 +40,10 @@ export function QRScannerModal({
   const [permission, requestPermission] = useCameraPermission();
   const colors = useThemeColors();
   const { t } = useTranslation("common");
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Reserve space above and below the square for the prompt and match note
+  // even when a phone is sideways. The mask and corners must shrink together.
+  const frameSize = Math.max(80, Math.min(288, width - 32, height - 192));
 
   // scanned is a guard for double-fires during a single visibility cycle, not
   // a value that drives render. Reset synchronously when visible transitions
@@ -80,9 +83,9 @@ export function QRScannerModal({
         {/* Scrim — dims everything outside the scan window */}
         <View className="absolute inset-0" pointerEvents="none">
           <View className="bg-brand-chrome/50 flex-1" />
-          <View className="h-72 flex-row">
+          <View className="flex-row" style={{ height: frameSize }}>
             <View className="bg-brand-chrome/50 flex-1" />
-            <View className="w-72" />
+            <View style={{ width: frameSize }} />
             <View className="bg-brand-chrome/50 flex-1" />
           </View>
           <View className="bg-brand-chrome/50 flex-1" />
@@ -90,7 +93,7 @@ export function QRScannerModal({
 
         {/* Viewfinder corners */}
         <View className="absolute inset-0 items-center justify-center" pointerEvents="none">
-          <View className="h-72 w-72">
+          <View style={{ width: frameSize, height: frameSize }}>
             <View
               className="absolute left-0 top-0 h-10 w-10 border-l-4 border-t-4"
               style={{ borderColor: colors.brandChromeForeground }}
@@ -113,7 +116,7 @@ export function QRScannerModal({
         <View
           pointerEvents="none"
           className="absolute self-center"
-          style={{ top: height / 2 - 144 - 50 }} // center - half of frame - offset
+          style={{ top: Math.max(0, (height - frameSize) / 2 - 50) }}
         >
           <View className="border-brand-chrome-foreground/20 bg-brand-chrome/70 rounded-full border px-5 py-2.5">
             <Text className="text-brand-chrome-foreground text-sm font-medium">

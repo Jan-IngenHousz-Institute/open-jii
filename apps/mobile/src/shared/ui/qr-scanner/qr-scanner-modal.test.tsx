@@ -118,5 +118,10 @@ describe("QRScannerModal", () => {
     resizeWindow(800, 1280);
     rerender(<QRScannerModal visible onClose={onClose} onScanned={onScanned} />);
     expect(promptTop()).toBe(446);
+
+    // In a short landscape window the old fixed frame placed the prompt at -34.
+    resizeWindow(640, 320);
+    rerender(<QRScannerModal visible showMatchNote onClose={onClose} onScanned={onScanned} />);
+    expect(promptTop()).toBe(46);
   });
 });

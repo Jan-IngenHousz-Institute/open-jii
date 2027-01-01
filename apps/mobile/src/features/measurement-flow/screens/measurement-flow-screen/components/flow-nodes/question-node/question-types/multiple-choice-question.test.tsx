@@ -129,4 +129,28 @@ describe("MultipleChoiceQuestion", () => {
     expect(screen.getByText("B2")).toBeTruthy();
     expect(screen.UNSAFE_getByType(TouchableOpacity).props.style).toEqual(initial);
   });
+  it("wraps filtered IDs all the way to their distinct suffixes in a narrow grid", () => {
+    vi.mocked(useWindowDimensions).mockReturnValue({
+      width: 320,
+      height: 640,
+      scale: 2,
+      fontScale: 1,
+    });
+    const ids = ["MEADOW2026ROW001", "MEADOW2026ROW002"];
+    const onSelect = vi.fn();
+    render(
+      <MultipleChoiceQuestion
+        node={makeNode([...ids, "C", "D", "E", "F"])}
+        selectedValue=""
+        searchTerm="MEADOW"
+        onSelect={onSelect}
+      />,
+    );
+    for (const id of ids) {
+      const label = screen.getByText(id);
+      expect(label.props.numberOfLines).toBeUndefined();
+      fireEvent.press(label);
+      expect(onSelect).toHaveBeenLastCalledWith(id);
+    }
+  });
 });
