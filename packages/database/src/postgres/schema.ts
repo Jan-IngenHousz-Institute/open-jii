@@ -65,8 +65,9 @@ export const users = pgTable("users", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   registered: boolean("registered").notNull().default(false),
-  // Accounts registered before we recorded acceptance have no known date.
+  // Both are unknown for registrations before we recorded acceptance.
   termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
+  termsVersion: text("terms_version"),
   ...timestamps,
 });
 

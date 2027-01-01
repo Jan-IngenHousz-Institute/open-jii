@@ -39148,6 +39148,19 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "termsVersion": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[\\w-]{1,64}:[\\w-]{1,64}:[a-z]{2}-[A-Z]{2}:\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+                      },
+                      {
+                        "type": "string",
+                        "const": "local-unpublished"
+                      }
+                    ],
+                    "description": "Required with acceptedTerms on registration. The client reports the Contentful environment, entry ID, locale and publication time (UTC), separated by colons. Omit on profile edits."
+                  },
                   "acceptedTerms": {
                     "type": "boolean",
                     "const": true,

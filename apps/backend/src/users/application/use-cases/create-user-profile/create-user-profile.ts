@@ -1,5 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 
+import { isLocalTermsOrigin, LOCAL_TERMS_VERSION } from "@repo/api/domains/user/terms-version";
 import type { CreateUserProfileBody } from "@repo/api/domains/user/user.schema";
 
 import { ErrorCodes } from "../../../../common/utils/error-codes";
@@ -15,9 +17,10 @@ export class CreateUserProfileUseCase {
   constructor(
     private readonly userRepository: UserRepository,
     private readonly saveUserProfile: SaveUserProfileService,
+    private readonly config: ConfigService,
   ) {}
 
-  async execute({ acceptedTerms, ...data }: CreateUserProfileBody, userId: string) {
+  async execute({ acceptedTerms, termsVersion, ...data }: CreateUserProfileBody, userId: string) {
     this.logger.log({
       msg: "Creating user profile",
       operation: "createUserProfile",
@@ -52,12 +55,20 @@ export class CreateUserProfileUseCase {
         return failure(AppError.badRequest("There is nothing to save in this request"));
       }
 
-      const registering = !user.registered || !existingProfileResult.value;
-      if (registering && acceptedTerms !== true) {
+      if (user.registered && existingProfileResult.value) {
+        return this.saveUserProfile.save(userId, data);
+      }
+      if (acceptedTerms !== true || !termsVersion) {
         return failure(AppError.badRequest("Accept the terms and conditions to register"));
       }
+      if (
+        termsVersion === LOCAL_TERMS_VERSION &&
+        !isLocalTermsOrigin(this.config.getOrThrow<string>("api.url"))
+      ) {
+        return failure(AppError.badRequest("A published version of the terms is required"));
+      }
 
-      return this.saveUserProfile.save(userId, data, registering ? "registration" : undefined);
+      return this.saveUserProfile.save(userId, data, { termsVersion });
     });
   }
 }

@@ -1,3 +1,5 @@
+import { ConfigService } from "@nestjs/config";
+
 import { eq, experimentDataOutbox, profiles, users } from "@repo/database";
 
 import { assertFailure, assertSuccess, failure, AppError } from "../../../../common/utils/fp-utils";
@@ -92,12 +94,39 @@ describe("CreateUserProfileUseCase", () => {
     expect(result.error.code).toBe("INTERNAL_ERROR");
   });
 
+  it("refuses the local test marker outside a loopback deployment", async () => {
+    const id = await testApp.createTestUser({ createProfile: false, registered: false });
+    const config = testApp.module.get(ConfigService);
+    const original = config.getOrThrow<string>("api.url");
+    config.set("api.url", "https://api.example.org");
+    try {
+      const result = await useCase.execute(
+        {
+          firstName: "Ada",
+          lastName: "Lovelace",
+          acceptedTerms: true,
+          termsVersion: "local-unpublished",
+        },
+        id,
+      );
+      assertFailure(result);
+      expect(result.error.message).toMatch(/published version/);
+    } finally {
+      config.set("api.url", original);
+    }
+  });
+
   it("leaves the account unregistered if recording acceptance fails", async () => {
     const id = await testApp.createTestUser({ createProfile: false, registered: false });
     vi.spyOn(userRepository, "register").mockRejectedValue(AppError.internal("DB Update Error"));
 
     const result = await useCase.execute(
-      { firstName: "Ada", lastName: "Lovelace", acceptedTerms: true },
+      {
+        firstName: "Ada",
+        lastName: "Lovelace",
+        acceptedTerms: true,
+        termsVersion: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
+      },
       id,
     );
     assertFailure(result);
@@ -126,7 +155,13 @@ describe("CreateUserProfileUseCase", () => {
 
       assertSuccess(
         await useCase.execute(
-          { firstName: "Ada", lastName: "Lovelace", activated: false, acceptedTerms: true },
+          {
+            firstName: "Ada",
+            lastName: "Lovelace",
+            activated: false,
+            acceptedTerms: true,
+            termsVersion: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
+          },
           userId,
         ),
       );
@@ -183,14 +218,23 @@ describe("CreateUserProfileUseCase", () => {
 
       assertFailure(
         await useCase.execute(
-          { firstName: "Ada", lastName: "Lovelace", acceptedTerms: true },
+          {
+            firstName: "Ada",
+            lastName: "Lovelace",
+            acceptedTerms: true,
+            termsVersion: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
+          },
           userId,
         ),
       );
 
       expect(await profileOf(userId)).toBeUndefined();
       const [account] = await testApp.database.select().from(users).where(eq(users.id, userId));
-      expect(account).toMatchObject({ registered: false, termsAcceptedAt: null });
+      expect(account).toMatchObject({
+        registered: false,
+        termsAcceptedAt: null,
+        termsVersion: null,
+      });
     });
   });
 });

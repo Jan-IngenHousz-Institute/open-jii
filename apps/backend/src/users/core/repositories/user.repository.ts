@@ -514,12 +514,13 @@ export class UserRepository {
     });
   }
 
-  /** A concurrent retry must preserve the first acceptance time. */
-  async register(tx: Transaction, id: string): Promise<void> {
+  /** A concurrent retry must preserve the first acceptance time and publication together. */
+  async register(tx: Transaction, id: string, termsVersion: string): Promise<void> {
     const updated = await tx
       .update(users)
       .set({
         termsAcceptedAt: sql`coalesce(${users.termsAcceptedAt}, now())`,
+        termsVersion: sql`case when ${users.termsAcceptedAt} is null then ${termsVersion} else ${users.termsVersion} end`,
         registered: true,
       })
       .where(eq(users.id, id))
@@ -739,6 +740,7 @@ export class UserRepository {
         image: null,
         emailVerified: false,
         termsAcceptedAt: null,
+        termsVersion: null,
       })
       .where(eq(users.id, id));
 

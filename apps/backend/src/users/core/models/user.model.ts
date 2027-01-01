@@ -13,13 +13,18 @@ export const createUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
   termsAcceptedAt: true,
+  termsVersion: true,
 });
 export const updateUserSchema = createInsertSchema(users).partial().omit({
   id: true,
   createdAt: true,
   termsAcceptedAt: true,
+  termsVersion: true,
 });
-export const selectUserSchema = createSelectSchema(users).omit({ termsAcceptedAt: true });
+export const selectUserSchema = createSelectSchema(users).omit({
+  termsAcceptedAt: true,
+  termsVersion: true,
+});
 export const createUserProfileSchema = createInsertSchema(profiles)
   .omit({
     id: true,

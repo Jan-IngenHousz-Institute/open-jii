@@ -1564,7 +1564,10 @@ describe("UserRepository", () => {
 
       await testApp.database
         .update(users)
-        .set({ termsAcceptedAt: new Date() })
+        .set({
+          termsAcceptedAt: new Date(),
+          termsVersion: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
+        })
         .where(eq(users.id, userToDeleteId));
 
       // Act
@@ -1584,6 +1587,7 @@ describe("UserRepository", () => {
       expect(userRow.email).toMatch(/^deleted-/); // Starts with deleted- prefix
       expect(userRow.image).toBeNull();
       expect(userRow.termsAcceptedAt).toBeNull();
+      expect(userRow.termsVersion).toBeNull();
       expect(userRow.emailVerified).toBe(false); // NOT NULL constraint, defaults to false
       expect(userRow.name).toBe("Deleted User");
 
@@ -1939,9 +1943,38 @@ describe("UserRepository", () => {
     });
   });
 
+  it("keeps the first publication and timestamp when a second registration reaches the account lock", async () => {
+    const id = await testApp.createTestUser({ registered: false, createProfile: false });
+    const read = async () => {
+      const [row] = await testApp.database
+        .select({
+          termsVersion: users.termsVersion,
+          termsAcceptedAt: users.termsAcceptedAt,
+        })
+        .from(users)
+        .where(eq(users.id, id));
+      return row;
+    };
+    const first = "master:terms1:en-US:2026-03-01T09:00:00.000Z";
+    assertSuccess(await repository.transaction((tx) => repository.register(tx, id, first)));
+    const original = await read();
+    expect(original.termsVersion).toBe(first);
+    expect(original.termsAcceptedAt).toBeInstanceOf(Date);
+    assertSuccess(
+      await repository.transaction((tx) =>
+        repository.register(tx, id, "master:terms1:nl-NL:2026-04-02T09:00:00.000Z"),
+      ),
+    );
+    expect(await read()).toEqual(original);
+  });
+
   it("fails registration when the account no longer exists", async () => {
     const result = await repository.transaction((tx) =>
-      repository.register(tx, "00000000-0000-0000-0000-000000000000"),
+      repository.register(
+        tx,
+        "00000000-0000-0000-0000-000000000000",
+        "master:terms1:en-US:2026-03-01T09:00:00.000Z",
+      ),
     );
     assertFailure(result);
     expect(result.error.code).toBe("NOT_FOUND");
