@@ -18,6 +18,16 @@ export function isQuestionsOnlyFlow(flowNodes: FlowNode[]): boolean {
   );
 }
 
+/** Branches decide by themselves, so nobody sees them as a step. */
+export function countVisibleSteps(flowNodes: FlowNode[]): number {
+  return flowNodes.filter((n) => n.type !== "branch").length;
+}
+
+/** The steps a person goes through. A flow with questions only ends with a review. */
+export function countFlowSteps(flowNodes: FlowNode[]): number {
+  return countVisibleSteps(flowNodes) + (isQuestionsOnlyFlow(flowNodes) ? 1 : 0);
+}
+
 export interface FlowNode {
   id: string;
   name: string;

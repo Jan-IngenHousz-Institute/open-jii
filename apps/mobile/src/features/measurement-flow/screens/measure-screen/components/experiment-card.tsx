@@ -15,7 +15,7 @@ export interface ExperimentCardProps {
   offline: OfflineState | "no-workbook";
   requiresDevice: boolean;
   questionsOnly: boolean;
-  nodeCount: number;
+  stepCount: number;
   durationMin: number;
   recentCount?: number;
   isLast?: boolean;
@@ -34,7 +34,7 @@ export function ExperimentCard({
   offline,
   requiresDevice,
   questionsOnly,
-  nodeCount,
+  stepCount,
   durationMin,
   recentCount = 0,
   isLast,
@@ -43,8 +43,8 @@ export function ExperimentCard({
   const needKey = deviceNeedKey(requiresDevice, questionsOnly);
   const facts = [
     needKey ? t(`experimentSelection.tag.${needKey}`) : null,
-    nodeCount > 0
-      ? t("experimentSelection.meta.stepsAndDuration", { count: nodeCount, minutes: durationMin })
+    stepCount > 0
+      ? t("experimentSelection.meta.stepsAndDuration", { count: stepCount, minutes: durationMin })
       : null,
     recentCount > 0 ? t("experimentSelection.recentThisWeek", { count: recentCount }) : null,
   ].filter(Boolean);

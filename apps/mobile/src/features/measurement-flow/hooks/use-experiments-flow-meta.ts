@@ -4,7 +4,7 @@ import { hydrateFlowNodes } from "~/features/measurement-flow/utils/hydrate-flow
 import { orderFlowNodes } from "~/features/measurement-flow/utils/order-flow-nodes";
 import { orpc } from "~/shared/api/orpc";
 import type { FlowNode } from "~/shared/measurements/flow-node";
-import { isQuestionsOnlyFlow } from "~/shared/measurements/flow-node";
+import { countFlowSteps, isQuestionsOnlyFlow } from "~/shared/measurements/flow-node";
 
 import type { ExperimentListItem } from "@repo/api/domains/experiment/experiment.schema";
 import type { WorkbookVersion } from "@repo/api/domains/workbook/workbook-version.schema";
@@ -13,7 +13,7 @@ import { cellsToFlowGraph } from "@repo/api/transforms/cells-to-flow";
 export interface ExperimentFlowMeta {
   requiresDevice: boolean;
   questionsOnly: boolean;
-  nodeCount: number;
+  stepCount: number;
   durationMin: number;
 }
 
@@ -27,7 +27,7 @@ function metadata(nodes: FlowNode[]): ExperimentFlowMeta {
   return {
     requiresDevice: nodes.some((n) => n.type === "measurement"),
     questionsOnly: isQuestionsOnlyFlow(nodes),
-    nodeCount: nodes.length,
+    stepCount: countFlowSteps(nodes),
     durationMin: estimateFlowDuration(nodes),
   };
 }

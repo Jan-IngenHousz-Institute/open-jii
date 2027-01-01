@@ -152,7 +152,7 @@ export function ExperimentList({ header }: { header?: React.ReactElement }) {
             offline={offline[item.value] ?? "no-workbook"}
             requiresDevice={!!meta?.requiresDevice}
             questionsOnly={!!meta?.questionsOnly}
-            nodeCount={meta?.nodeCount ?? 0}
+            stepCount={meta?.stepCount ?? 0}
             durationMin={meta?.durationMin ?? 0}
             recentCount={recentActivity[item.label] ?? 0}
           />

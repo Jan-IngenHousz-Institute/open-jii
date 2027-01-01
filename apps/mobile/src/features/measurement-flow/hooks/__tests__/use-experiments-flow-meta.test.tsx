@@ -72,7 +72,7 @@ describe("useExperimentsFlowMeta", () => {
     expect(result.current.meta.exp).toEqual({
       requiresDevice: true,
       questionsOnly: false,
-      nodeCount: 1,
+      stepCount: 1,
       durationMin: 3,
     });
     rerender("v2");
@@ -104,6 +104,24 @@ describe("useExperimentsFlowMeta", () => {
     await waitFor(() => expect(result.current.meta.exp?.durationMin).toBe(2));
     expect(getFlow).toHaveBeenCalledWith({ id: "exp" });
     expect(surfacedErrors).toEqual([]);
+  });
+
+  it.each([
+    ["leaves out branches", "measurement", 2],
+    ["adds the review of a flow with questions only", "question", 3],
+  ])("counts the steps that the flow shows: %s", async (_, type, steps) => {
+    const ids = ["plot", "route", "last"];
+    getFlow.mockResolvedValue({
+      graph: {
+        nodes: ["question", "branch", type].map((t, i) => ({ id: ids[i], type: t, content: {} })),
+        edges: [
+          { id: "a", source: "plot", target: "route" },
+          { id: "b", source: "route", target: "last" },
+        ],
+      },
+    });
+    const { result } = renderHook(() => useExperimentsFlowMeta([ref]), { wrapper });
+    await waitFor(() => expect(result.current.meta.exp?.stepCount).toBe(steps));
   });
 
   it("does not surface errors from optional picker-card metadata requests", async () => {

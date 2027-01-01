@@ -34,7 +34,14 @@ function renderNode(currentNode: FlowNode, isDispatchTarget: boolean) {
       // except as a dispatch target, where the multi-device MeasurementNode
       // runs each device's own payload.
       if (currentNode.content?.command && !isDispatchTarget) {
-        return <CommandNode content={currentNode.content.command} nodeId={currentNode.id} />;
+        // One instance per command: the reply of one does not belong to the next.
+        return (
+          <CommandNode
+            key={currentNode.id}
+            content={currentNode.content.command}
+            nodeId={currentNode.id}
+          />
+        );
       }
       return <MeasurementNode content={currentNode.content} nodeId={currentNode.id} />;
     default:
