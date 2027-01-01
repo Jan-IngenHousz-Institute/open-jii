@@ -7,7 +7,7 @@ import { MeasurementsModals } from "./measurements-modals";
 
 const phone = vi.hoisted(() => ({
   stored: new Map<string, unknown>(),
-  exported: vi.fn<(data: unknown) => Promise<void>>(),
+  exported: vi.fn<(data: unknown, title: string) => Promise<void>>(),
   save: undefined as ((text: string) => Promise<void>) | undefined,
 }));
 
@@ -22,9 +22,9 @@ vi.mock("~/features/recent-measurements/hooks/use-measurements", () => ({
 }));
 vi.mock("~/features/recent-measurements/services/export-measurements", () => ({
   createUnsavedMeasurementsExport:
-    ([data]: unknown[]) =>
+    ([data]: unknown[], title: string) =>
     () =>
-      phone.exported(data),
+      phone.exported(data, title),
 }));
 vi.mock("~/features/recent-measurements/components/measurement-macro-preview", () => ({
   MeasurementMacroPreview: () => null,
@@ -74,6 +74,6 @@ describe("the sheet of a reading that was not uploaded", () => {
     fireEvent.press(screen.getByText("recentMeasurements:failedPanel.export"));
 
     await vi.waitFor(() => expect(phone.exported).toHaveBeenCalledOnce());
-    expect(phone.exported).toHaveBeenCalledWith(withNote("new").data);
+    expect(phone.exported).toHaveBeenCalledWith(withNote("new").data, expect.any(String));
   });
 });

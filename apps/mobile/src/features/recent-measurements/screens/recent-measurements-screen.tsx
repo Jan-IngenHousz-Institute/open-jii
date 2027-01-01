@@ -8,7 +8,6 @@ import { MeasurementsDayHeader } from "~/features/recent-measurements/components
 import { MeasurementsGroupHeader } from "~/features/recent-measurements/components/measurements-group-header";
 import { MeasurementsHeaderActions } from "~/features/recent-measurements/components/measurements-header-actions";
 import { MeasurementsListEmpty } from "~/features/recent-measurements/components/measurements-list-empty";
-import { MeasurementsModals } from "~/features/recent-measurements/components/measurements-modals";
 import { MeasurementsRow } from "~/features/recent-measurements/components/measurements-row";
 import { MeasurementsRunRow } from "~/features/recent-measurements/components/measurements-run-row";
 import { MeasurementsToolbar } from "~/features/recent-measurements/components/measurements-toolbar";
@@ -28,6 +27,7 @@ import { groupMeasurementsByDay } from "~/features/recent-measurements/utils/gro
 import type { MeasurementRunEntry } from "~/features/recent-measurements/utils/group-measurements-by-run";
 import { groupMeasurementsByRun } from "~/features/recent-measurements/utils/group-measurements-by-run";
 import { groupMeasurementsByStatus } from "~/features/recent-measurements/utils/group-measurements-by-status";
+import { MeasurementsModals } from "~/shared/composition/measurements-modals";
 import { ReadingsError } from "~/shared/composition/readings-error";
 import type { MeasurementStatus } from "~/shared/db/measurement-status";
 import { useTranslation } from "~/shared/i18n";

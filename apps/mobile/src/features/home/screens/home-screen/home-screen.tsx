@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import type { ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useActiveAlerts } from "~/features/alerts/hooks/use-active-alerts";
 import { DayField } from "~/features/home/components/day-field";
 import { HomeDiscoverCard } from "~/features/home/components/home-discover-card";
 import { HomeGuideLink } from "~/features/home/components/home-guide-link";
@@ -18,6 +19,7 @@ import { useMeasurementDetail } from "~/features/recent-measurements/hooks/use-m
 import { useReadingsToday } from "~/features/recent-measurements/hooks/use-readings-today";
 import { useSaveMeasurementComment } from "~/features/recent-measurements/hooks/use-save-measurement-comment";
 import { HeaderDeviceChip } from "~/shared/composition/header-device-chip";
+import { MeasurementsModals } from "~/shared/composition/measurements-modals";
 import { readingName } from "~/shared/composition/reading-row";
 import { ReadingsError } from "~/shared/composition/readings-error";
 import { useTranslation } from "~/shared/i18n";
@@ -25,7 +27,6 @@ import { useLastSavedStore } from "~/shared/stores/last-saved-store";
 import { Button } from "~/shared/ui/Button";
 import { useNarrowHeader } from "~/shared/ui/hooks/use-narrow-header";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
-import { MeasurementQuestionsModal } from "~/shared/ui/measurement/measurement-questions-modal";
 import { PageFooter } from "~/shared/ui/page-footer";
 import { Text } from "~/shared/ui/text";
 import { OpenJiiLogo } from "~/shared/ui/widgets/openjii-logo";
@@ -54,7 +55,7 @@ function HomeFooter() {
         style={{ minHeight: 54 }}
         title={paused ? t("measurementFlow:pausedFlow.action") : t("tabs.measure")}
         icon={<Icon color={colors.primaryForeground} size={22} />}
-        onPress={() => (paused ? router.push("/measurement-flow") : router.navigate("/measure"))}
+        onPress={() => (paused ? router.push("/measurement-flow") : router.dismissTo("/measure"))}
       />
     </PageFooter>
   );
@@ -64,6 +65,7 @@ export function HomeScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
   const focused = useIsFocused();
+  const alerts = useActiveAlerts();
   const narrow = useNarrowHeader();
   const paused = useMeasurementFlowStore((s) => Boolean(s.experimentId));
   const { top } = useSafeAreaInsets();
@@ -83,7 +85,6 @@ export function HomeScreen() {
   const { count, uploaded, notUploaded, last } = summaryAt(rows, selected);
   const detail = useMeasurementDetail();
   const saveComment = useSaveMeasurementComment();
-  const measurement = detail.state.kind === "questions" ? detail.state.measurement : null;
   const { ids, savedAt, clear } = useLastSavedStore();
   const [arrival, setArrival] = useState<{ id: string; at: number }>();
   useEffect(() => {
@@ -108,11 +109,12 @@ export function HomeScreen() {
   const filled = t("day.uploaded", { count: uploaded });
   const hollow = t("recent.notUploaded", { count: notUploaded });
   const earlier = selected === null ? unsyncedCount - notUploaded : 0;
-  const recent = () => router.navigate("/recent-measurements");
+  const recent = () => router.dismissTo("/recent-measurements");
   const answer = last && readingName(last.reading.questions);
   return (
     <View className="bg-background flex-1">
-      {focused && <StatusBar style="light" />}
+      {/* An alert puts a bar in the theme's own colors behind the clock. */}
+      {focused && alerts.length === 0 && <StatusBar style="light" />}
       <View
         className="bg-brand-chrome flex-row items-center justify-between pl-[22px] pr-2.5"
         style={{ paddingTop: top + 4, paddingBottom: 4 }}
@@ -227,14 +229,7 @@ export function HomeScreen() {
         </View>
       </ScrollView>
       <HomeFooter />
-      {measurement && (
-        <MeasurementQuestionsModal
-          visible
-          measurement={measurement}
-          onClose={detail.close}
-          onSaveComment={(text) => saveComment(measurement, text)}
-        />
-      )}
+      <MeasurementsModals state={detail.state} onClose={detail.close} onSaveComment={saveComment} />
     </View>
   );
 }

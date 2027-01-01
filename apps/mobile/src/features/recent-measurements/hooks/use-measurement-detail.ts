@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import type { ModalState } from "~/features/recent-measurements/components/measurements-modals";
 import type { MeasurementItem } from "~/features/recent-measurements/hooks/use-all-measurements";
+import type { ModalState } from "~/shared/composition/measurements-modals";
 import { getMeasurement } from "~/shared/db/measurements-storage";
 
 const CLOSED: ModalState = { kind: "none" };

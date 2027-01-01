@@ -14,16 +14,26 @@ const phone = vi.hoisted(() => ({
     isError: false,
   },
   alert: vi.fn(),
+  alerts: [] as object[],
+  detail: { kind: "none" },
+  modals: vi.fn<(props: { state: object }) => void>(),
+  dismissTo: vi.fn<(href: string) => void>(),
 }));
 
 vi.mock("@tanstack/react-query", () => ({ useIsFetching: () => 0 }));
 vi.mock("expo-router", () => ({
   useIsFocused: () => true,
-  useRouter: () => ({ navigate: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ dismissTo: phone.dismissTo, push: vi.fn() }),
   useScrollToTop: vi.fn(),
 }));
-vi.mock("expo-status-bar", () => ({ StatusBar: () => null }));
+vi.mock("expo-status-bar", async () => {
+  const { View } = await import("react-native");
+  return { StatusBar: ({ style }: { style: string }) => <View testID={`status-bar-${style}`} /> };
+});
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
+vi.mock("~/features/alerts/hooks/use-active-alerts", () => ({
+  useActiveAlerts: () => phone.alerts,
+}));
 vi.mock("~/features/home/components/day-field", () => ({ DayField: () => null }));
 vi.mock("~/features/home/components/home-discover-card", () => ({ HomeDiscoverCard: () => null }));
 vi.mock("~/features/home/hooks/use-sun-place", () => ({
@@ -42,7 +52,7 @@ vi.mock("~/features/recent-measurements/hooks/use-readings-today", () => ({
   useReadingsToday: () => phone.today,
 }));
 vi.mock("~/features/recent-measurements/hooks/use-measurement-detail", () => ({
-  useMeasurementDetail: () => ({ state: { kind: "none" }, open: vi.fn(), close: vi.fn() }),
+  useMeasurementDetail: () => ({ state: phone.detail, open: vi.fn(), close: vi.fn() }),
 }));
 vi.mock("~/features/recent-measurements/hooks/use-save-measurement-comment", () => ({
   useSaveMeasurementComment: () => vi.fn(),
@@ -55,8 +65,11 @@ vi.mock("~/shared/stores/last-saved-store", () => ({
 vi.mock("~/shared/ui/AlertDialog", () => ({
   showAlert: (...args: unknown[]) => phone.alert(...args) as unknown,
 }));
-vi.mock("~/shared/ui/measurement/measurement-questions-modal", () => ({
-  MeasurementQuestionsModal: () => null,
+vi.mock("~/shared/composition/measurements-modals", () => ({
+  MeasurementsModals: (props: { state: object }) => {
+    phone.modals(props);
+    return null;
+  },
 }));
 vi.mock("~/shared/ui/widgets/openjii-logo", () => ({ OpenJiiLogo: () => null }));
 vi.mock("~/shared/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -67,7 +80,10 @@ const NONE = { pending: 0, failed: 0, successful: 0 };
 beforeEach(() => {
   phone.today = { readings: [], isLoading: false, isError: false, retry: vi.fn() };
   phone.counts = { counts: NONE, unsyncedCount: 0, totalCount: 0, isError: false };
+  phone.alerts = [];
+  phone.detail = { kind: "none" };
   phone.alert.mockReset();
+  phone.dismissTo.mockReset();
 });
 
 describe("HomeScreen", () => {
@@ -111,5 +127,36 @@ describe("HomeScreen", () => {
 
     fireEvent.press(screen.getByText(GUIDE));
     await vi.waitFor(() => expect(phone.alert).toHaveBeenCalledOnce());
+  });
+
+  it("opens a reading with all that Recent shows for it", () => {
+    phone.detail = { kind: "questions" };
+    render(<HomeScreen />);
+
+    expect(phone.modals).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        state: phone.detail,
+        onClose: expect.any(Function) as unknown,
+        onSaveComment: expect.any(Function) as unknown,
+      }),
+    );
+  });
+
+  it("goes back to the page a tab already has, instead of opening it again", () => {
+    render(<HomeScreen />);
+
+    fireEvent.press(screen.getByText("tabs.measure"));
+    fireEvent.press(screen.getByA11yHint("day.recent"));
+
+    expect(phone.dismissTo.mock.calls).toEqual([["/measure"], ["/recent-measurements"]]);
+  });
+
+  it("leaves the status bar to the theme while an alert covers it", () => {
+    const { rerender } = render(<HomeScreen />);
+    expect(screen.getByTestId("status-bar-light")).toBeTruthy();
+
+    phone.alerts = [{ title: "Maintenance" }];
+    rerender(<HomeScreen />);
+    expect(screen.queryByTestId("status-bar-light")).toBeNull();
   });
 });

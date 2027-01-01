@@ -5,7 +5,6 @@ import { ActivityIndicator, View } from "react-native";
 import { BarleyEdge } from "~/features/recent-measurements/components/barley-edge";
 import { MeasurementItem as Reading } from "~/features/recent-measurements/components/measurement-item";
 import { MeasurementsDayHeader } from "~/features/recent-measurements/components/measurements-day-header";
-import { MeasurementsModals } from "~/features/recent-measurements/components/measurements-modals";
 import {
   ReadingArrival,
   useReadingArrival,
@@ -18,6 +17,7 @@ import { useMeasurementDetail } from "~/features/recent-measurements/hooks/use-m
 import { useSaveMeasurementComment } from "~/features/recent-measurements/hooks/use-save-measurement-comment";
 import type { MeasurementDaySection } from "~/features/recent-measurements/utils/group-measurements-by-day";
 import { groupMeasurementsByDay } from "~/features/recent-measurements/utils/group-measurements-by-day";
+import { MeasurementsModals } from "~/shared/composition/measurements-modals";
 import { ReadingsError } from "~/shared/composition/readings-error";
 import { useTranslation } from "~/shared/i18n";
 import { luxonLocale } from "~/shared/i18n/luxon-locale";

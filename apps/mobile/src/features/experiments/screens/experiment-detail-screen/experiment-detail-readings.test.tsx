@@ -47,7 +47,7 @@ vi.mock("~/features/recent-measurements/components/barley-edge", () => ({
 vi.mock("~/features/recent-measurements/components/measurement-item", () => ({
   MeasurementItem: () => null,
 }));
-vi.mock("~/features/recent-measurements/components/measurements-modals", () => ({
+vi.mock("~/shared/composition/measurements-modals", () => ({
   MeasurementsModals: () => null,
 }));
 vi.mock("~/features/recent-measurements/hooks/use-save-measurement-comment", () => ({
