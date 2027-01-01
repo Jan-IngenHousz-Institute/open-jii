@@ -89,7 +89,8 @@ const MEASUREMENT_FIXTURE = `{
     "lastMatchedPath": { "label": "High N", "color": "#22c55e" },
     "branchVisitCounts": { "node-b1": 2 },
     "branchReturnStack": [{ "landing": 3, "step": 1 }],
-    "measuredNodeIds": ["node-m1"]
+    "passedNodeIds": ["node-q1", "node-b1", "node-m1"],
+    "dispatches": { "node-m1": { "branchId": "node-b1", "consumedNodeIds": ["node-m2"] } }
   },
   "version": 3
 }`;
@@ -170,6 +171,7 @@ describe("measurement-flow-storage v3 wire format", () => {
       "cells",
       "currentFlowStep",
       "currentStep",
+      "dispatches",
       "edges",
       "experimentId",
       "experimentLabel",
@@ -179,8 +181,8 @@ describe("measurement-flow-storage v3 wire format", () => {
       "isQuestionsSubmitPending",
       "iterationCount",
       "lastMatchedPath",
-      "measuredNodeIds",
       "overviewReturnStep",
+      "passedNodeIds",
       "producerCellId",
       "scanResult",
       "scanResults",
@@ -435,24 +437,101 @@ describe("flow stores discard pre-fix v0 payloads on upgrade", () => {
   });
 });
 
-describe("a flow paused before measuredNodeIds was saved", () => {
-  const resume = async (saved: Record<string, unknown>) => {
-    const { measuredNodeIds: _, ...older } = MEASUREMENT_STATE;
-    const state = { ...older, ...saved };
-    await AsyncStorage.setItem(MEASUREMENT_KEY, JSON.stringify({ state, version: 3 }));
-    await useMeasurementFlowStore.persist.rehydrate();
-    return useMeasurementFlowStore.getState().measuredNodeIds;
-  };
+describe("a flow that the version before passedNodeIds paused", () => {
+  // Exactly what that version saved for: measure at a, answer q, macro m, branch b, pause at z.
+  const PAUSED_AT_Z = `{
+    "state": {
+      "experimentId": "exp-1",
+      "experimentLabel": "Trial",
+      "workbookVersionId": "v1",
+      "workbookId": "w1",
+      "workbookRunId": "run-1",
+      "currentStep": 0,
+      "flowNodes": [
+        { "id": "a", "name": "a", "type": "measurement", "content": { "params": {}, "protocolId": "p1", "protocol": { "name": "Short" } }, "isStart": true },
+        { "id": "q", "name": "q", "type": "question", "content": { "kind": "text", "text": "Plot?", "required": true }, "isStart": false },
+        { "id": "m", "name": "m", "type": "analysis", "content": { "params": {}, "macroId": "k1", "macro": { "id": "k1", "name": "k", "filename": "k.py", "language": "python" } }, "isStart": false },
+        { "id": "b", "name": "b", "type": "branch", "content": {}, "isStart": false },
+        { "id": "z", "name": "z", "type": "measurement", "content": { "params": {}, "protocolId": "p2" }, "isStart": false }
+      ],
+      "currentFlowStep": 4,
+      "iterationCount": 0,
+      "isFlowFinished": false,
+      "isQuestionsSubmitPending": false,
+      "scanResult": { "phi2": 0.7 },
+      "scanResults": [{ "device": { "id": "d0", "name": "MultispeQ" }, "result": { "phi2": 0.7 } }],
+      "producerCellId": "a",
+      "cellOutputs": { "m": { "ratio": 1.2 } },
+      "isFromOverview": false,
+      "cells": [],
+      "edges": [],
+      "branchVisitCounts": { "b": 1 },
+      "branchReturnStack": [{ "landing": 4, "step": 2 }]
+    },
+    "version": 3
+  }`;
 
-  it("starts the list with the step that gave the saved result", async () => {
-    expect(await resume({})).toEqual(["node-m1"]);
+  const store = () => useMeasurementFlowStore.getState();
+  const resume = async (changes: Record<string, unknown> = {}) => {
+    const { state } = JSON.parse(PAUSED_AT_Z) as { state: Record<string, unknown> };
+    const saved = JSON.stringify({ state: { ...state, ...changes }, version: 3 });
+    await AsyncStorage.setItem(MEASUREMENT_KEY, saved);
+    await useMeasurementFlowStore.persist.rehydrate();
+  };
+  // The step that changing the answer to q leads back to.
+  const changeAnswer = () => {
+    store().navigateToQuestionFromOverview(store().flowNodes.findIndex((n) => n.id === "q"));
+    store().returnToOverview();
+    return store().flowNodes[store().currentFlowStep].id;
+  };
+  const TYPES: Record<string, string> = { q: "question", m: "analysis", b: "branch" };
+  const nodes = (...ids: string[]) =>
+    ids.map((id) => ({ id, name: id, type: TYPES[id[0]] ?? "measurement", content: {} }));
+
+  it("goes back to the measurement that fed the macro, without the old results", async () => {
+    await resume();
+    expect(changeAnswer()).toBe("a");
+    expect(store()).toMatchObject({ cellOutputs: {}, branchVisitCounts: {}, passedNodeIds: [] });
+    expect(store().scanResult).toBeUndefined();
   });
 
-  it("starts with an empty list without a result", async () => {
-    expect(await resume({ scanResult: undefined, scanResults: undefined })).toEqual([]);
+  it("goes back to the branch when it skipped the macro", async () => {
+    await resume({
+      flowNodes: nodes("a", "q", "b", "m", "z"),
+      cellOutputs: {},
+      branchReturnStack: [{ landing: 4, step: 1 }],
+    });
+    expect(changeAnswer()).toBe("b");
+    expect(store().scanResult).toEqual({ phi2: 0.7 });
+  });
+
+  it("goes back to the first measurement that used the answer", async () => {
+    await resume({
+      flowNodes: nodes("q", "a", "a2", "z"),
+      currentFlowStep: 3,
+      producerCellId: "a2",
+      branchVisitCounts: {},
+      branchReturnStack: [],
+    });
+    expect(changeAnswer()).toBe("a");
+  });
+
+  // b led to y. Returning to y itself, or to x, could run a protocol that is not meant here.
+  it.each([
+    ["with the jump of the branch", [{ landing: 2, step: -1 }]],
+    ["without it", []],
+  ])("lets the branch choose the protocol again, %s", async (_, branchReturnStack) => {
+    await resume({
+      flowNodes: nodes("b", "x", "y", "q", "m", "a", "z"),
+      currentFlowStep: 6,
+      branchReturnStack,
+    });
+    expect(changeAnswer()).toBe("b");
   });
 
   it("keeps a list that was saved, also an empty one", async () => {
-    expect(await resume({ measuredNodeIds: [] })).toEqual([]);
+    await resume({ passedNodeIds: [] });
+    expect(store().passedNodeIds).toEqual([]);
+    expect(changeAnswer()).toBe("z");
   });
 });

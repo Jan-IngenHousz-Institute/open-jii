@@ -67,7 +67,8 @@ describe("edge transitions", () => {
       branchReturnStack: [],
       devicePlan: undefined,
       consumedNodeIds: [],
-      measuredNodeIds: [],
+      dispatches: {},
+      passedNodeIds: [],
     });
   });
 
@@ -131,6 +132,7 @@ describe("the way back from an answer that was opened from the overview", () => 
       flowNodes,
       currentFlowStep: step(from),
       branchVisitCounts: Object.fromEntries(visited.map((id) => [id, 1])),
+      passedNodeIds: visited,
       devicePlan: [{ deviceId: "a", targetCellId: from }],
     });
     return { ...state, ...navigateToQuestionFromOverviewState(state, step(question)) };
@@ -202,8 +204,8 @@ describe("the way back from an answer that was opened from the overview", () => 
         ),
       };
     };
-    const scan = (id: string): Partial<FlowState> => ({
-      measuredNodeIds: [id],
+    const scan = (id: string, ...after: string[]): Partial<FlowState> => ({
+      passedNodeIds: [id, ...after],
       producerCellId: id,
       scanResult: { value: 1 },
       scanResults: [{ result: { value: 1 } }],
@@ -218,7 +220,7 @@ describe("the way back from an answer that was opened from the overview", () => 
       ["previousStep", previousStepState],
     ])("%s goes to the measurement and drops its result", (_, back) => {
       const state = opened([plot, mA, branch("b1"), mB], {
-        ...scan("mA"),
+        ...scan("mA", "b1"),
         branchVisitCounts: { b1: 1 },
         lastMatchedPath: { label: "Long", color: "#000" },
         cellOutputs: { mA: { value: 1 } },
@@ -227,7 +229,7 @@ describe("the way back from an answer that was opened from the overview", () => 
         currentFlowStep: 1,
         isFromOverview: false,
         ...NO_SCAN,
-        measuredNodeIds: [],
+        passedNodeIds: [],
         branchVisitCounts: {},
         lastMatchedPath: undefined,
         cellOutputs: {},
@@ -237,7 +239,7 @@ describe("the way back from an answer that was opened from the overview", () => 
     });
 
     it("goes to the branch when the measurement after it was not taken", () => {
-      const state = opened([plot, branch("b1"), mA, mB], { branchVisitCounts: { b1: 1 } });
+      const state = opened([plot, branch("b1"), mA, mB], { passedNodeIds: ["b1"] });
       expect(returnToOverviewState(state)).toMatchObject({
         currentFlowStep: 1,
         devicePlan: undefined,
@@ -254,14 +256,18 @@ describe("the way back from an answer that was opened from the overview", () => 
     describe("when that step is a macro", () => {
       const before = { ...scan("mA"), cellOutputs: { mA: { value: 1 }, macro: { spad: 40 } } };
       const nodes = [mA, plot, makeMacro("macro"), branch("b1"), mB];
-      const accepted = { ...before, measuredNodeIds: ["mA", "macro"] };
+      const accepted = { ...before, passedNodeIds: ["mA", "plot", "macro"] };
 
       it("goes to the measurement that feeds it, so the branch decides on a new output", () => {
-        const state = opened(nodes, { ...accepted, branchVisitCounts: { b1: 1 } });
+        const state = opened(nodes, {
+          ...before,
+          passedNodeIds: ["mA", "plot", "macro", "b1"],
+          branchVisitCounts: { b1: 1 },
+        });
         expect(returnToOverviewState(state)).toMatchObject({
           currentFlowStep: 0,
           ...NO_SCAN,
-          measuredNodeIds: [],
+          passedNodeIds: [],
           branchVisitCounts: {},
           cellOutputs: {},
         });
@@ -269,39 +275,43 @@ describe("the way back from an answer that was opened from the overview", () => 
 
       it("does not offer the same reading again when a branch comes before it", () => {
         const order = [mA, plot, branch("b1"), makeMacro("macro"), mB];
-        const state = opened(order, { ...accepted, branchVisitCounts: { b1: 1 } });
+        const state = opened(order, { ...before, passedNodeIds: ["mA", "plot", "b1", "macro"] });
         expect(returnToOverviewState(state)).toMatchObject({ currentFlowStep: 0, ...NO_SCAN });
       });
 
       it("goes to the last of the measurements before it", () => {
         const order = [makeMeasurement("m0"), mA, plot, makeMacro("macro"), mB];
-        const state = opened(order, { ...accepted, measuredNodeIds: ["m0", "mA", "macro"] });
+        const state = opened(order, { ...before, passedNodeIds: ["m0", "mA", "plot", "macro"] });
         expect(returnToOverviewState(state)).toMatchObject({
           currentFlowStep: 1,
-          measuredNodeIds: ["m0"],
+          passedNodeIds: ["m0"],
         });
       });
 
       it("leaves out a macro on a path that was not taken", () => {
         const order = [mA, plot, branch("b1"), makeMacro("macro"), mB];
-        const state = opened(order, { ...before, branchVisitCounts: { b1: 1 } });
+        const state = opened(order, { ...before, passedNodeIds: ["mA", "plot", "b1"] });
         expect(returnToOverviewState(state)).toMatchObject({ currentFlowStep: 2 });
       });
 
       it("counts a macro from the moment its result is accepted", () => {
-        const state = inFlow({ flowNodes: nodes, currentFlowStep: 2, ...before });
+        const state = inFlow({
+          flowNodes: nodes,
+          currentFlowStep: 2,
+          ...scan("mA", "plot"),
+        });
         expect(nextStepState(state)).toEqual({
           currentFlowStep: 3,
-          measuredNodeIds: ["mA", "macro"],
+          passedNodeIds: accepted.passedNodeIds,
         });
       });
     });
 
     it("keeps what was there before the question", () => {
-      const before = { ...scan("mA"), cellOutputs: { mA: { value: 1 } } };
+      const before = { ...scan("mA", "plot"), cellOutputs: { mA: { value: 1 } } };
       const state = opened([mA, plot, branch("b1"), mB], {
         ...before,
-        branchVisitCounts: { b1: 1 },
+        passedNodeIds: ["mA", "plot", "b1"],
       });
       expect({ ...state, ...returnToOverviewState(state) }).toMatchObject({
         currentFlowStep: 2,

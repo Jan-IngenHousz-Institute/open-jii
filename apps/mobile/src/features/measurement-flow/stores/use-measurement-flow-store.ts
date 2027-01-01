@@ -13,15 +13,20 @@ import type {
 import {
   dismissQuestionsSubmitState,
   finishFlowState,
+  goToStepState,
   initialFlowState,
   navigateToQuestionFromOverviewState,
   nextStepState,
   previousStepState,
   recordBranchJumpState,
+  recordBranchVisitState,
+  recordDevicePlanState,
   recordScanState,
   resetFlowState,
   retryIterationState,
   returnToOverviewState,
+  stepsOfOlderFlow,
+  withoutPlans,
 } from "~/features/measurement-flow/domain/flow-transitions";
 import type { FlowEdge, FlowNode } from "~/shared/measurements/flow-node";
 
@@ -98,7 +103,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
         }),
 
       setCurrentStep: (step) => set({ currentStep: step }),
-      setCurrentFlowStep: (step) => set({ currentFlowStep: step }),
+      setCurrentFlowStep: (step) => set((state) => goToStepState(state, step)),
 
       nextStep: () =>
         set((state) => {
@@ -121,7 +126,8 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
           branchVisitCounts: {},
           lastMatchedPath: undefined,
           branchReturnStack: [],
-          measuredNodeIds: [],
+          dispatches: {},
+          passedNodeIds: [],
         }),
 
       rehydrateFlowNodes: (nodes) => set({ flowNodes: nodes }),
@@ -137,18 +143,13 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
           branchVisitCounts: {},
           lastMatchedPath: undefined,
           branchReturnStack: [],
-          measuredNodeIds: [],
+          dispatches: {},
+          passedNodeIds: [],
         }),
 
       setLastMatchedPath: (path) => set({ lastMatchedPath: path }),
 
-      incrementBranchVisit: (nodeId) =>
-        set((state) => ({
-          branchVisitCounts: {
-            ...state.branchVisitCounts,
-            [nodeId]: (state.branchVisitCounts[nodeId] ?? 0) + 1,
-          },
-        })),
+      incrementBranchVisit: (nodeId) => set((state) => recordBranchVisitState(state, nodeId)),
 
       recordBranchJump: (landing) => set((state) => recordBranchJumpState(state, landing)),
 
@@ -170,11 +171,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
         set((state) => ({ cellOutputs: { ...state.cellOutputs, [cellId]: data } })),
 
       setDevicePlan: (plan, consumedNodeIds) =>
-        set((state) => ({
-          devicePlan: plan,
-          consumedNodeIds,
-          dispatch: plan && { step: state.currentFlowStep, plan, consumedNodeIds },
-        })),
+        set((state) => recordDevicePlanState(state, plan, consumedNodeIds)),
 
       completeDevicePlan: () => set({ devicePlan: undefined }),
 
@@ -199,13 +196,11 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
       version: 3,
       migrate: (persisted, version) =>
         (version < 3 ? initialFlowState : persisted) as MeasurementFlowStore,
-      // Flows paused before measuredNodeIds was saved know only their last scan.
       merge: (persisted, current) => {
         const saved = persisted as Partial<FlowState> | undefined;
-        const { scanResult, producerCellId } = saved ?? {};
-        const measuredNodeIds =
-          saved?.measuredNodeIds ?? (scanResult && producerCellId ? [producerCellId] : []);
-        return { ...current, ...saved, measuredNodeIds };
+        return saved?.passedNodeIds
+          ? { ...current, ...saved }
+          : { ...current, ...saved, ...stepsOfOlderFlow({ ...initialFlowState, ...saved }) };
       },
       // protocolId was dropped from the persisted slice; uploads resolve it
       // from the exact producer measurement node. Legacy payloads carrying it
@@ -238,7 +233,9 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
         branchVisitCounts: state.branchVisitCounts,
         lastMatchedPath: state.lastMatchedPath,
         branchReturnStack: state.branchReturnStack,
-        measuredNodeIds: state.measuredNodeIds,
+        passedNodeIds: state.passedNodeIds,
+        // Which device ran what stays out: the connection ids can change.
+        dispatches: withoutPlans(state.dispatches),
       }),
     },
   ),
