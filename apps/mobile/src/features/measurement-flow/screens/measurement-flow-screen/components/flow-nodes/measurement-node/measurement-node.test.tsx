@@ -95,13 +95,6 @@ vi.mock("~/features/measurement-flow/utils/play-sound", () => ({
   },
 }));
 
-vi.mock("~/shared/ui/hooks/use-theme", () => ({
-  useTheme: () => ({
-    classes: { text: "", textMuted: "" },
-    colors: { brand: "#000", onPrimary: "#fff", primary: { dark: "#000" } },
-  }),
-}));
-
 // i18n: echo the key so assertions are unambiguous about which toast fired.
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({ t: (key: string) => key }),

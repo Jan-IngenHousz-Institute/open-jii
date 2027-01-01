@@ -1,7 +1,6 @@
-import { clsx } from "clsx";
 import { Terminal } from "lucide-react-native";
 import React, { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { toast } from "sonner-native";
 import { useConnectedDevice } from "~/features/connection/hooks/use-device-connection";
 import { useScanner } from "~/features/connection/hooks/use-scan-manager";
@@ -11,7 +10,8 @@ import { useTranslation } from "~/shared/i18n";
 import type { InlineCommandContent } from "~/shared/measurements/flow-node";
 import { createLogger } from "~/shared/observability/logger";
 import { Button } from "~/shared/ui/Button";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import { resolveInlineCommand } from "@repo/api/transforms/command-payload";
 
@@ -33,8 +33,8 @@ function formatResponse(result: unknown): string {
 }
 
 export function CommandNode({ content, nodeId }: CommandNodeProps) {
-  const { classes } = useTheme();
   const { t } = useTranslation("measurementFlow");
+  const colors = useThemeColors();
   const { executeCommand } = useScanner();
   const { data: device } = useConnectedDevice();
   const { nextStep, setScanResult } = useMeasurementFlowStore();
@@ -69,25 +69,25 @@ export function CommandNode({ content, nodeId }: CommandNodeProps) {
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
       <View className="flex-1 gap-4 p-4">
         <View className="flex-row items-center gap-2">
-          <Terminal size={18} color="#119DA4" />
-          <Text className={clsx("text-base font-semibold", classes.text)}>
+          <Terminal size={18} color={colors.nodeCommand} />
+          <Text className="text-foreground text-base font-semibold">
             {t("measurementFlow:commandNode.heading")}
           </Text>
         </View>
 
         <View className="bg-muted rounded-lg p-3">
-          <Text className={clsx("font-mono text-sm", classes.text)}>{content.content}</Text>
+          <Text className="text-foreground font-mono text-sm">{content.content}</Text>
         </View>
 
-        {error ? <Text className="text-sm text-red-500">{error}</Text> : null}
+        {error ? <Text className="text-destructive text-sm">{error}</Text> : null}
 
         {response !== undefined ? (
           <View className="gap-1">
-            <Text className={clsx("text-xs uppercase", classes.textMuted)}>
+            <Text className="text-muted-foreground text-xs uppercase">
               {t("measurementFlow:commandNode.responseLabel")}
             </Text>
             <View className="bg-muted rounded-lg p-3">
-              <Text className={clsx("font-mono text-sm", classes.text)}>{response}</Text>
+              <Text className="text-foreground font-mono text-sm">{response}</Text>
             </View>
           </View>
         ) : null}

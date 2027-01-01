@@ -1519,7 +1519,7 @@ resource "aws_iam_role_policy" "oidc_role_ci_access_guard" {
       },
       {
         # The state object only: the deploy role plans the foundation root with its lock, so it
-        # writes and deletes foundation/terraform.tfstate.tflock once that root locks with a file.
+        # writes and deletes foundation/terraform.tfstate.tflock.
         Sid    = "NoChangesToFoundationState"
         Effect = "Deny"
         Action = [

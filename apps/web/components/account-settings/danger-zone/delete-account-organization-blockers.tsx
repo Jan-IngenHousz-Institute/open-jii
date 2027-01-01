@@ -37,7 +37,7 @@ export function DeleteAccountOrganizationBlockers({
           <Building2 className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="text-destructive font-medium">
+          <p className="text-foreground font-medium">
             {t("dangerZone.delete.organizationBlockers.title")}
           </p>
           <p className="text-muted-foreground text-xs leading-relaxed">

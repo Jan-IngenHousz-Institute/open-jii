@@ -286,6 +286,13 @@ export function setDataSourceAggregate(
     });
   }
 
+  syncDataSourceAggregation(form, axisColumnList);
+}
+
+export function syncDataSourceAggregation(
+  form: UseFormReturn<ChartFormValues>,
+  axisColumnList: readonly string[],
+): void {
   // Compute the post-update `groupBy` first; axis columns live there only when
   // at least one row aggregate is active. Window-only aggregations don't need
   // GROUP BY (the SQL builder emits `SELECT *, <window>` to keep raw rows).

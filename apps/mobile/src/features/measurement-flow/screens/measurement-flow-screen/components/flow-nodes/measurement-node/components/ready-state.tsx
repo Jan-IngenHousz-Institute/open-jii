@@ -2,12 +2,13 @@ import { cva } from "class-variance-authority";
 import { clsx } from "clsx";
 import { Bookmark, HelpCircle, Repeat2 } from "lucide-react-native";
 import React from "react";
-import { View, Text, ScrollView, TouchableOpacity } from "react-native";
+import { View, ScrollView, TouchableOpacity } from "react-native";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import { useTranslation } from "~/shared/i18n";
 import type { FlowNode } from "~/shared/measurements/flow-node";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 const answerText = cva("shrink text-base", {
   variants: {
@@ -37,8 +38,8 @@ export function ReadyState({ onCardPress }: ReadyStateProps) {
   if (!hasQuestions) {
     return (
       <View className="flex-1 items-center justify-center gap-4 px-4">
-        <View className="bg-surface h-14 w-14 items-center justify-center rounded-full">
-          <HelpCircle size={26} color={themeColors.onSurface} />
+        <View className="bg-muted h-14 w-14 items-center justify-center rounded-full">
+          <HelpCircle size={26} color={themeColors.foreground} />
         </View>
         <Text className="text-muted-foreground text-center text-base font-medium">
           {t("measurementFlow:measurementNode.readyState.noQuestions")}
@@ -75,7 +76,7 @@ export function ReadyState({ onCardPress }: ReadyStateProps) {
               key={node.id}
               onPress={() => onCardPress(index)}
               activeOpacity={0.7}
-              className="bg-gray-background mb-2 flex-row items-stretch gap-4 rounded-xl p-4"
+              className="bg-muted mb-2 flex-row items-stretch gap-4 rounded-xl p-4"
             >
               <View className="flex-1 gap-1">
                 <Text className="text-muted-foreground text-xs font-medium" numberOfLines={1}>
@@ -94,9 +95,9 @@ export function ReadyState({ onCardPress }: ReadyStateProps) {
 
                   {(isAutoincrement || isRemember) &&
                     (isAutoincrement ? (
-                      <Repeat2 size={16} color={themeColors.onSurface} />
+                      <Repeat2 size={16} color={themeColors.foreground} />
                     ) : (
-                      <Bookmark size={16} color={themeColors.onSurface} />
+                      <Bookmark size={16} color={themeColors.foreground} />
                     ))}
                 </View>
               </View>

@@ -8,7 +8,8 @@
     "./nextjs": "./nextjs.js",
     "./react": "./react.js",
     "./nest": "./nest.js",
-    "./theme-tokens": "./theme-tokens.js"
+    "./theme-tokens": "./theme-tokens.js",
+    "./theme-tokens-native": "./theme-tokens-native.js"
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo node_modules",

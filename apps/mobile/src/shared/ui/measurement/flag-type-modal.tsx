@@ -2,12 +2,13 @@ import { BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
 import { clsx } from "clsx";
 import { Check, X } from "lucide-react-native";
 import React from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "~/shared/i18n";
 import { FLAG_TYPE_LABELS } from "~/shared/measurements/measurement-annotations";
 import { useBottomSheetController } from "~/shared/ui/hooks/use-bottom-sheet-controller";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import type { ExperimentAnnotationFlagType } from "@repo/api/domains/experiment/data-annotations/experiment-data-annotations.schema";
 
@@ -32,17 +33,17 @@ export function FlagTypeModal({ visible, selected, onSelect, onCancel }: FlagTyp
       enableDynamicSizing
       backdropComponent={renderBackdrop}
       onDismiss={onCancel}
-      handleIndicatorStyle={{ backgroundColor: colors.inactive }}
+      handleIndicatorStyle={{ backgroundColor: colors.mutedForeground }}
       backgroundStyle={{ backgroundColor: colors.card }}
       stackBehavior="push"
     >
       <BottomSheetView className="gap-2 px-4" style={{ paddingBottom: insets.bottom + 16 }}>
         <View className="flex-row items-center justify-between pb-2">
-          <Text className="text-on-surface text-lg font-bold">
+          <Text className="text-foreground text-lg font-bold">
             {t("recentMeasurements:flagModal.title")}
           </Text>
           <TouchableOpacity onPress={onCancel} className="p-1">
-            <X size={24} color={colors.onSurface} />
+            <X size={24} color={colors.foreground} />
           </TouchableOpacity>
         </View>
 
@@ -56,10 +57,10 @@ export function FlagTypeModal({ visible, selected, onSelect, onCancel }: FlagTyp
             )}
             activeOpacity={0.7}
           >
-            <Text className="text-on-surface text-base">
+            <Text className="text-foreground text-base">
               {t(`recentMeasurements:flagType.${value}`)}
             </Text>
-            {selected === value && <Check size={18} color={colors.onSurface} />}
+            {selected === value && <Check size={18} color={colors.foreground} />}
           </TouchableOpacity>
         ))}
 

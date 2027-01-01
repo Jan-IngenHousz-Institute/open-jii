@@ -34,6 +34,14 @@ export default defineConfig({
   ],
   webServer: process.env.CI
     ? [
+        ...(process.env.E2E_STORE_URL && process.env.POSTHOG_HOST
+          ? [
+              {
+                command: "pnpm exec tsx scripts/serve-store-flag.ts",
+                url: process.env.POSTHOG_HOST,
+              },
+            ]
+          : []),
         {
           command:
             "NODE_ENV=production pnpm --filter backend start:prod > /tmp/openjii-backend.log 2>&1",

@@ -1,13 +1,13 @@
 import { FlashList } from "@shopify/flash-list";
-import { clsx } from "clsx";
 import { Check } from "lucide-react-native";
 import React, { useCallback, useMemo } from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
 import { calculateGridLayout } from "~/features/measurement-flow/screens/measurement-flow-screen/components/flow-nodes/question-node/question-types/utils/grid-layout";
 import { useTranslation } from "~/shared/i18n";
 import { FlowNode } from "~/shared/measurements/flow-node";
 import { Button } from "~/shared/ui/Button";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface MultipleChoiceQuestionProps {
   node: FlowNode;
@@ -26,8 +26,8 @@ export function MultipleChoiceQuestion({
   disabledOptions = [],
   searchTerm = "",
 }: MultipleChoiceQuestionProps) {
-  const { classes } = useTheme();
   const { t } = useTranslation("measurementFlow");
+  const colors = useThemeColors();
   const content = node.content;
 
   const filteredOptions = useMemo(() => {
@@ -69,7 +69,7 @@ export function MultipleChoiceQuestion({
           ellipsizeMode="tail"
           onPress={() => handleOptionSelect(option)}
           isDisabled={isDisabled}
-          icon={isSelected ? <Check size={16} color="#005E5E" strokeWidth={3} /> : undefined}
+          icon={isSelected ? <Check size={16} color={colors.primary} strokeWidth={3} /> : undefined}
           iconPosition="right"
         />
       );
@@ -77,6 +77,7 @@ export function MultipleChoiceQuestion({
     [
       buttonHeight,
       buttonWidth,
+      colors.primary,
       disabledOptions,
       fontSize,
       handleOptionSelect,
@@ -105,7 +106,7 @@ export function MultipleChoiceQuestion({
       </View>
 
       {disabledOptions.length > 0 && (
-        <Text className={clsx("mt-3 text-center text-xs", classes.textMuted)}>
+        <Text className="text-muted-foreground mt-3 text-center text-xs">
           {t("measurementFlow:questionTypes.multipleChoice.disabledHint")}
         </Text>
       )}

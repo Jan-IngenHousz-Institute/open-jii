@@ -88,7 +88,7 @@ export function OrganizationDangerZone({
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <TriangleAlert className="text-destructive h-3.5 w-3.5 shrink-0" aria-hidden />
-          <h3 className="text-destructive text-sm font-semibold">
+          <h3 className="text-foreground text-sm font-semibold">
             {t("organizations.delete.action")}
           </h3>
         </div>
@@ -134,7 +134,7 @@ export function OrganizationDangerZone({
         ) : null}
         {isCountError ? (
           <div className="flex flex-col items-start gap-1.5">
-            <p className="text-destructive text-xs">
+            <p className="text-foreground text-xs">
               {t("organizations.delete.blockersLoadFailed")}
             </p>
             <Button variant="outline" onClick={() => void refetchBlockers()}>

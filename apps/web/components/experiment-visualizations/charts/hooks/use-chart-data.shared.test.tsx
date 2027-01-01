@@ -100,6 +100,34 @@ function mountRows() {
 }
 
 describe("useChartData on a dashboard", () => {
+  it("keeps list expansion out of the dashboard shared scalar read", async () => {
+    const list = viz("list", [["y", "burst"]]);
+    list.dataConfig.dataSources[0].timedList = true;
+    const scalar = viz("scalar", [
+      ["x", "timestamp"],
+      ["y", "f0"],
+    ]);
+    const wrapper = dashboardWrapper([list, scalar]);
+    const spy = mountRows();
+    const { result } = renderHook(
+      () => ({
+        list: useChartData(list, EXPERIMENT_ID, undefined),
+        scalar: useChartData(scalar, EXPERIMENT_ID, undefined),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.list.rows).toHaveLength(3));
+    await waitFor(() => expect(result.current.scalar.rows).toHaveLength(3));
+    expect(spy.callCount).toBe(2);
+    expect(
+      spy.calls
+        .map(readOf)
+        .filter((read) => read.timedLists)
+        .map((read) => read.timedLists),
+    ).toEqual([{ columns: ["burst"], includeRows: false }]);
+    expect(spy.calls.map(readOf).find((read) => !read.timedLists)?.columns).toBe("timestamp,f0");
+  });
+
   it("keeps a joined chart out of an otherwise compatible shared read", async () => {
     const join = {
       tableName: "weather",

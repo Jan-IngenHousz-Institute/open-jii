@@ -399,3 +399,73 @@ describe("Y-axis persistence", () => {
     expect(zExperimentSeriesAxis.safeParse("y7").success).toBe(false);
   });
 });
+
+describe("timed list save compatibility", () => {
+  const legacy = { tableName: "t", dataSources: [{ tableName: "t", columnName: "v", role: "y" }] };
+  it("leaves legacy configs unchanged", () => {
+    expect(zExperimentChartDataConfig.parse(legacy)).toEqual(legacy);
+  });
+  it("round trips the optional list setting", () => {
+    const config = { ...legacy, dataSources: [{ ...legacy.dataSources[0], timedList: true }] };
+    expect(zExperimentChartDataConfig.parse(config)).toEqual(config);
+  });
+  it("rejects a timed series on a bar chart for both create and update", () => {
+    const body = {
+      name: "Readings",
+      chartType: "bar",
+      chartFamily: "basic",
+      config: {},
+      dataConfig: { ...legacy, dataSources: [{ ...legacy.dataSources[0], timedList: true }] },
+    };
+    for (const schema of [zCreateExperimentVisualizationBody, zUpdateExperimentVisualizationBody]) {
+      const result = schema.safeParse(body);
+      expect(result.error?.issues).toContainEqual(
+        expect.objectContaining({
+          path: ["dataConfig", "dataSources"],
+          message: "Timed list series require a line or scatter chart.",
+        }),
+      );
+    }
+  });
+
+  it("limits both writes to 20 distinct configured timed columns", () => {
+    const timed = (index: number) => ({
+      ...legacy.dataSources[0],
+      columnName: `burst_${index}`,
+      timedList: true,
+    });
+    const dataSources = Array.from({ length: 20 }, (_, i) => timed(i));
+    const input = {
+      name: "Readings",
+      chartType: "line",
+      chartFamily: "basic",
+      config: {},
+      dataConfig: { ...legacy, dataSources },
+    };
+    for (const schema of [zCreateExperimentVisualizationBody, zUpdateExperimentVisualizationBody]) {
+      expect(schema.safeParse(input).success).toBe(true);
+      const withExtra = (extra: object) => ({
+        ...input,
+        dataConfig: { ...legacy, dataSources: [...dataSources, extra] },
+      });
+      expect(schema.safeParse(withExtra(timed(0))).success).toBe(true);
+      expect(schema.safeParse(withExtra(legacy.dataSources[0])).success).toBe(true);
+      expect(schema.safeParse(withExtra({ ...timed(20), columnName: "" })).success).toBe(true);
+      expect(schema.safeParse(withExtra(timed(20))).success).toBe(false);
+    }
+  });
+  it("rejects grouped list points and non-Y lists", () => {
+    const timed = { ...legacy.dataSources[0], timedList: true };
+    expect(
+      zExperimentChartDataConfig.safeParse({
+        ...legacy,
+        dataSources: [timed],
+        aggregation: { functions: [{ column: "v", function: "avg" }] },
+      }).success,
+    ).toBe(false);
+    expect(
+      zExperimentChartDataConfig.safeParse({ ...legacy, dataSources: [{ ...timed, role: "x" }] })
+        .success,
+    ).toBe(false);
+  });
+});

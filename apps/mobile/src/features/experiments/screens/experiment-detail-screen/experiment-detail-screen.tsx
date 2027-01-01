@@ -2,14 +2,13 @@ import { useLocalSearchParams, useNavigation } from "expo-router";
 import { Archive, FlaskConical } from "lucide-react-native";
 import { DateTime } from "luxon";
 import React, { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { ExperimentJoinCta } from "~/features/experiments/components/experiment-join-cta";
 import { ExperimentMembershipTag } from "~/features/experiments/components/experiment-membership-tag";
 import { ExperimentOpenOnWebButton } from "~/features/experiments/components/experiment-open-on-web-button";
 import { ExperimentUnavailable } from "~/features/experiments/components/experiment-unavailable";
 import { DETAIL_ROW_CLASS } from "~/features/experiments/components/join-code-preview-card";
 import { useExperimentAccess } from "~/features/experiments/hooks/use-experiment-access";
-import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
 import { luxonLocale } from "~/shared/i18n/luxon-locale";
 import { Avatar } from "~/shared/ui/Avatar";
@@ -19,6 +18,7 @@ import { Card } from "~/shared/ui/Card";
 import { Tag } from "~/shared/ui/Tag";
 import { experimentStatusLabelKey } from "~/shared/ui/experiment-status-label";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 import { ellipsize } from "~/shared/utils/ellipsize";
 import { extractTextFromHTML } from "~/shared/utils/extract-text-from-html";
 
@@ -41,13 +41,13 @@ export function ExperimentDetailScreen() {
           ? () => (
               <ExperimentOpenOnWebButton
                 experimentId={experiment.id}
-                color={themeColors.onSurface}
+                color={themeColors.foreground}
                 size={20}
               />
             )
           : undefined,
     });
-  }, [navigation, experiment, isUnavailable, themeColors.onSurface, t]);
+  }, [navigation, experiment, isUnavailable, themeColors.foreground, t]);
 
   // A definitive refusal is a dead end. It outranks cached data; every other
   // failure keeps it, so the experiment stays readable offline.
@@ -60,7 +60,7 @@ export function ExperimentDetailScreen() {
   if (!experiment && (error || isPaused)) {
     return (
       <View className="flex-1 items-center gap-3 px-6 py-16">
-        <Text className="text-error text-center">
+        <Text className="text-destructive text-center">
           {t(isPaused && !error ? "experiments:detail.offline" : "experiments:detail.loadFailed")}
         </Text>
         <Button title={t("common:retry")} onPress={() => void refetch()} variant="light" />
@@ -71,7 +71,7 @@ export function ExperimentDetailScreen() {
   if (isLoading || !experiment || !membershipStatus) {
     return (
       <View className="flex-1 items-center py-16">
-        <ActivityIndicator size="large" color={themeColors.brand} />
+        <ActivityIndicator size="large" color={themeColors.primary} />
       </View>
     );
   }
@@ -105,11 +105,14 @@ export function ExperimentDetailScreen() {
     <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
       <Card padded>
         <View className="flex-row items-center gap-3">
-          <Avatar size={56} icon={<FlaskConical size={24} color={colors.jii.darkGreen} />} />
+          <Avatar
+            size={56}
+            icon={<FlaskConical size={24} color={themeColors.secondaryForeground} />}
+          />
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center gap-2">
               <Text
-                className="text-on-surface font-poppins-bold min-w-0 shrink text-[17px] leading-[22px]"
+                className="text-foreground min-w-0 shrink text-[17px] font-bold leading-[22px]"
                 numberOfLines={2}
               >
                 {experiment.name}
@@ -120,12 +123,12 @@ export function ExperimentDetailScreen() {
               </View>
             </View>
             {subtitle ? (
-              <Text className="text-muted-body mt-0.5 text-[12.5px]">{subtitle}</Text>
+              <Text className="text-muted-foreground mt-0.5 text-[12.5px]">{subtitle}</Text>
             ) : null}
           </View>
         </View>
 
-        <Text className="text-on-surface mt-3 text-[13px] leading-5">
+        <Text className="text-foreground mt-3 text-[13px] leading-5">
           {description.length > 0
             ? isDescriptionExpanded
               ? description
@@ -150,17 +153,19 @@ export function ExperimentDetailScreen() {
 
         {hasCollaborators ? (
           <View className={DETAIL_ROW_CLASS}>
-            <Text className="text-muted-body text-[13px]">
+            <Text className="text-muted-foreground text-[13px]">
               {t("experiments:detail.collaboratorsLabel")}
             </Text>
-            <Text className="text-on-surface text-[13px]">{experiment.membersCount}</Text>
+            <Text className="text-foreground text-[13px]">{experiment.membersCount}</Text>
           </View>
         ) : null}
 
         {since ? (
           <View className={DETAIL_ROW_CLASS}>
-            <Text className="text-muted-body text-[13px]">{t("experiments:detail.since")}</Text>
-            <Text className="text-on-surface text-[13px]">{since}</Text>
+            <Text className="text-muted-foreground text-[13px]">
+              {t("experiments:detail.since")}
+            </Text>
+            <Text className="text-foreground text-[13px]">{since}</Text>
           </View>
         ) : null}
 
@@ -169,7 +174,7 @@ export function ExperimentDetailScreen() {
             <Banner
               variant="yellow"
               title={t("experiments:detail.archived")}
-              icon={<Archive size={18} color={themeColors.warningFg} />}
+              icon={<Archive size={18} color={themeColors.statusStaleForeground} />}
             />
           </View>
         ) : (

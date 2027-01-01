@@ -431,29 +431,27 @@ export class ServingStoreAdapter
    * warehouse; any other read past it is refused.
    */
   private withinQuerySize(params: StoreQueryParams, query: StoreQuery): Result<StoreQuery> {
-    if (this.client.fitsQuerySize(this.countQuery(query).sql)) {
-      return success(query);
+    const readKind =
+      params.flagged !== undefined ? "flagged" : params.isChartRead ? "chart" : undefined;
+    if (!this.client.fitsQuerySize(this.countQuery(query).sql)) {
+      return failure(this.statementTooLarge(readKind));
     }
-    if (params.flagged !== undefined) {
-      return failure(
-        AppError.badRequest(
-          "Too many of the table's rows are flagged to filter a read by flags",
-          "FLAGGED_READ_TOO_LARGE",
-        ),
-      );
-    }
-    if (params.isChartRead === true) {
-      return failure(
-        AppError.internal(
-          "The chart's statement passes the store's limit on a query's size",
-          STORE_QUERY_TOO_LARGE,
-        ),
-      );
-    }
-    return failure(this.statementTooLarge());
+    return success({ ...query, readKind });
   }
 
-  private statementTooLarge(): AppError {
+  private statementTooLarge(readKind: StoreQuery["readKind"]): AppError {
+    if (readKind === "flagged") {
+      return AppError.badRequest(
+        "Too many of the table's rows are flagged to filter a read by flags",
+        "FLAGGED_READ_TOO_LARGE",
+      );
+    }
+    if (readKind === "chart") {
+      return AppError.internal(
+        "The chart's statement passes the store's limit on a query's size",
+        STORE_QUERY_TOO_LARGE,
+      );
+    }
     return AppError.badRequest(
       "The read's statement passes the store's limit on a query's size",
       "INVALID_QUERY_INPUT",
@@ -510,6 +508,7 @@ export class ServingStoreAdapter
       sql: `SELECT toString(count()) AS total FROM (${query.sql}) AS sub`,
       columns: [{ name: "total", type: "BIGINT" }],
       experiment: query.experiment,
+      readKind: query.readKind,
     };
   }
 
@@ -539,10 +538,9 @@ export class ServingStoreAdapter
    * or not.
    */
   async executeQuery(query: StoreQuery): Promise<Result<SchemaData>> {
-    // A built read was measured by its count; a statement wrapping it, such as its device labels,
-    // may be longer.
+    // Timed list expansion, its count and device label queries wrap an already checked read.
     if (!this.client.fitsQuerySize(query.sql)) {
-      return failure(this.statementTooLarge());
+      return failure(this.statementTooLarge(query.readKind));
     }
 
     const rows: (string | null)[][] = [];

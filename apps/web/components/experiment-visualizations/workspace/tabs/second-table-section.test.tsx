@@ -290,3 +290,27 @@ it("clears secondary Per and Ordered by references while retaining a primary row
   expect(form.getValues("dataConfig.aggregation.functions.0.orderColumn")).toBeUndefined();
   expect(form.getValues("dataConfig.aggregation.functions.0.partitionColumn")).toBeUndefined();
 });
+
+it.each([
+  ["second__observed_at", "date", "", "linear"],
+  ["Elapsed", "log", "Elapsed", "log"],
+] as const)(
+  "updates the X axis titled %s when its secondary column is removed",
+  async (title, type, expectedTitle, expectedType) => {
+    const user = userEvent.setup();
+    const { form } = setup({
+      dataSources: [
+        { tableName: "leaf", columnName: "second__observed_at", role: "x" },
+        { tableName: "leaf", columnName: "burst", role: "y", timedList: true },
+      ],
+      aggregation: undefined,
+    });
+    form.setValue("config.xAxisTitle", title);
+    form.setValue("config.xAxisType", type);
+    await user.click(screen.getByRole("combobox", { name: "workspace.secondTable.table" }));
+    await user.click(screen.getByRole("option", { name: "workspace.secondTable.none" }));
+    expect(form.getValues("dataConfig.dataSources.0.columnName")).toBe("");
+    expect(form.getValues("config.xAxisTitle")).toBe(expectedTitle);
+    expect(form.getValues("config.xAxisType")).toBe(expectedType);
+  },
+);

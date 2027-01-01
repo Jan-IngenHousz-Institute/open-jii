@@ -93,7 +93,7 @@ export function JoinCodeScreen() {
     if (isLoading || !preview) {
       return (
         <View className="items-center py-16">
-          <ActivityIndicator size="large" color={themeColors.brand} />
+          <ActivityIndicator size="large" color={themeColors.primary} />
         </View>
       );
     }

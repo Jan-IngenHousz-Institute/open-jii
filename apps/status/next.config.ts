@@ -8,7 +8,7 @@ const config: NextConfig = {
   images: {
     unoptimized: true,
   },
-  transpilePackages: ["@repo/i18n", "@repo/monitoring", "@repo/ui"],
+  transpilePackages: ["@repo/i18n", "@repo/monitoring", "@repo/theme", "@repo/ui"],
 };
 
 // A static export cannot rewrite, so only the dev server proxies the publisher's data file, and

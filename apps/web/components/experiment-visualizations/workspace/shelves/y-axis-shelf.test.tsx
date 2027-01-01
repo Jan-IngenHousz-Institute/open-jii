@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { ExperimentDataColumn } from "@repo/api/domains/experiment/data/experiment-data.schema";
 
 import { lineChartType } from "../../charts/basic/line";
+import { LineDataPanel } from "../../charts/basic/line/panels/data-panel";
+import { ScatterDataPanel } from "../../charts/basic/scatter/panels/data-panel";
 import type { ChartFormValues } from "../../charts/chart-config";
 import { DataSourcesFieldArrayProvider } from "../context/data-sources-field-array-context";
 import { YAxisShelf } from "./y-axis-shelf";
@@ -853,4 +855,165 @@ it("keeps conflict explanations out of the selected label", async () => {
   expect(
     screen.getByRole("option", { name: "workspace.shelves.windowFunctions.previous" }),
   ).toHaveAccessibleDescription("workspace.shelves.rowWindowNeedsRawRows");
+});
+
+it.each(["line", "scatter"] as const)(
+  "selects a timed list in the %s panel and restores an ordinary series",
+  async (chartType) => {
+    const user = userEvent.setup();
+    const pairedColumns: ExperimentDataColumn[] = [
+      ...columns,
+      { name: "burst", type_name: "ARRAY", type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>" },
+      { name: "plain", type_name: "ARRAY", type_text: "ARRAY<DOUBLE>" },
+    ];
+    const DataPanel = chartType === "line" ? LineDataPanel : ScatterDataPanel;
+    const { form } = renderShelf((form) => <DataPanel form={form} columns={pairedColumns} />, {
+      useFormProps: { defaultValues: defaults() },
+    });
+    const picker = screen.getAllByRole("combobox", { name: "workspace.shelves.column" }).at(-1);
+    if (!picker) throw new Error("Missing Y picker");
+    await user.click(picker);
+    expect(screen.queryByRole("option", { name: /plain/ })).toBeNull();
+    await user.click(screen.getByRole("option", { name: /burst/ }));
+    expect(form.getValues("dataConfig.dataSources.1.timedList")).toBe(true);
+    expect(screen.getByText("workspace.shelves.timedListHint")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "workspace.shelves.aggregate" })).toBeNull();
+    await user.click(picker);
+    await user.click(screen.getByRole("option", { name: /humidity/ }));
+    expect(form.getValues("dataConfig.dataSources.1.timedList")).toBeUndefined();
+    expect(
+      screen.getByRole("combobox", { name: "workspace.shelves.aggregate" }),
+    ).toBeInTheDocument();
+  },
+);
+
+describe("timed Y column choices", () => {
+  const burst = (index: number) => ({
+    name: `burst_${index}`,
+    type_name: "ARRAY",
+    type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>",
+  });
+
+  it.each(["line", "scatter"] as const)(
+    "keeps aggregation disabled for a blank %s series",
+    (chartType) => {
+      const DataPanel = chartType === "line" ? LineDataPanel : ScatterDataPanel;
+      renderShelf((form) => <DataPanel form={form} columns={columns} />, {
+        useFormProps: {
+          defaultValues: defaults({
+            chartType,
+            dataConfig: lineChartType.defaultDataConfig("readings"),
+          }),
+        },
+      });
+      expect(screen.getByRole("combobox", { name: "workspace.shelves.aggregate" })).toBeDisabled();
+    },
+  );
+
+  it.each(["line", "scatter"] as const)(
+    "lets an incompatible %s window be cleared before choosing a timed list",
+    async (chartType) => {
+      const user = userEvent.setup();
+      const values = defaults({ chartType });
+      values.dataConfig.dataSources[1].columnName = "label";
+      const { form } = renderShelf(
+        (form) => <YAxisShelf form={form} columns={[columns[3], burst(0)]} chartType={chartType} />,
+        { useFormProps: { defaultValues: values } },
+      );
+      const aggregate = screen.getByRole("combobox", { name: "workspace.shelves.aggregate" });
+      await user.click(aggregate);
+      await user.click(
+        screen.getByRole("option", {
+          name: "workspace.shelves.windowFunctions.change_from_previous",
+        }),
+      );
+      expect(form.getValues("dataConfig.dataSources.1.columnName")).toBe("");
+      expect(aggregate).toBeEnabled();
+      await user.click(aggregate);
+      expect(screen.getByRole("option", { name: "Count" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await user.click(screen.getByRole("option", { name: "workspace.shelves.aggregateNone" }));
+      expect(aggregate).toBeDisabled();
+      expect(form.getValues("dataConfig.aggregation")).toBeUndefined();
+      await user.click(screen.getByRole("combobox", { name: "workspace.shelves.column" }));
+      await user.click(screen.getByRole("option", { name: /burst_0/ }));
+      expect(form.getValues("dataConfig.dataSources.1")).toMatchObject({
+        columnName: "burst_0",
+        timedList: true,
+      });
+    },
+  );
+
+  it.each(["previous", "cumsum", "sum"] as const)(
+    "excludes timed columns when a sibling uses %s",
+    async (aggregate) => {
+      const user = userEvent.setup();
+      const values = defaults();
+      values.dataConfig.dataSources[1].aggregate = aggregate;
+      values.dataConfig.dataSources.push({ role: "y", tableName: "readings", columnName: "" });
+      renderShelf(
+        (form) => <YAxisShelf form={form} columns={[...columns, burst(0)]} chartType="line" />,
+        {
+          useFormProps: { defaultValues: values },
+        },
+      );
+      await user.click(screen.getAllByRole("combobox", { name: "workspace.shelves.column" })[1]);
+      expect(screen.getByRole("option", { name: /humidity/ })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: /burst/ })).toBeNull();
+    },
+  );
+
+  it("offers timed columns again after removing the last aggregate", async () => {
+    const user = userEvent.setup();
+    const values = defaults();
+    values.dataConfig.dataSources.push({ role: "y", tableName: "readings", columnName: "" });
+    const { form } = renderShelf(
+      (form) => <YAxisShelf form={form} columns={[...columns, burst(0)]} chartType="line" />,
+      { useFormProps: { defaultValues: values } },
+    );
+    await user.click(screen.getAllByRole("combobox", { name: "workspace.shelves.aggregate" })[0]);
+    await user.click(screen.getByRole("option", { name: "Cumulative sum" }));
+    expect(form.getValues("dataConfig.aggregation.functions.0.function")).toBe("cumsum");
+    await user.click(screen.getAllByRole("button", { name: "workspace.shelves.removeSeries" })[0]);
+    await user.click(screen.getByRole("combobox", { name: "workspace.shelves.column" }));
+    expect(screen.getByRole("option", { name: /burst/ })).toBeInTheDocument();
+    expect(form.getValues("dataConfig.aggregation")).toBeUndefined();
+  });
+
+  it("counts distinct timed columns across sibling series, allowing duplicates and replacement", async () => {
+    const user = userEvent.setup();
+    const paired = Array.from({ length: 21 }, (_, index) => burst(index));
+    const values = defaults();
+    values.dataConfig.dataSources = paired.slice(0, 20).map(({ name }) => ({
+      role: "y",
+      tableName: "readings",
+      columnName: name,
+      timedList: true,
+    }));
+    values.dataConfig.dataSources.push({ role: "y", tableName: "readings", columnName: "" });
+    const { form } = renderShelf(
+      (form) => (
+        <YAxisShelf
+          form={form}
+          columns={[...columns, ...paired]}
+          chartType="scatter"
+          showSeriesColor={false}
+        />
+      ),
+      {
+        useFormProps: { defaultValues: values },
+      },
+    );
+    const pickers = screen.getAllByRole("combobox", { name: "workspace.shelves.column" });
+    await user.click(pickers[20]);
+    expect(screen.getByRole("option", { name: /humidity/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /burst_20/ })).toBeNull();
+    await user.click(screen.getByRole("option", { name: /burst_0/ }));
+    expect(form.getValues("dataConfig.dataSources.20.timedList")).toBe(true);
+    await user.click(pickers[1]);
+    await user.click(screen.getByRole("option", { name: /burst_20/ }));
+    expect(form.getValues("dataConfig.dataSources.1.columnName")).toBe("burst_20");
+  });
 });
