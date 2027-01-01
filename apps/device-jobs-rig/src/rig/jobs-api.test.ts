@@ -32,6 +32,7 @@ describe("the job calls of the AWS SDK against the rig", () => {
 
   beforeAll(async () => {
     bench = await RigBench.start();
+    bench.addThings(...things(101), "ambyte_28:37:2F:FF:E7:04");
   });
 
   afterAll(() => bench.stop());
@@ -234,6 +235,43 @@ describe("the job calls of the AWS SDK against the rig", () => {
     );
   });
 
+  it("creates no job for anybody when one of its targets is no thing", async () => {
+    const refusal = await bench
+      .createJob("missing", ["unit-1", "never-made"])
+      .catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ResourceNotFoundException);
+    expect(refusal).toMatchObject({
+      message: "Thing never-made cannot be found.",
+      $metadata: { httpStatusCode: 404 },
+    });
+    await expect(bench.describeJob("missing")).rejects.toBeInstanceOf(ResourceNotFoundException);
+  });
+
+  it("keeps the queued execution of a deleted thing, which can still be canceled", async () => {
+    const thing = new URL("/rig/things/ambyte_28%3A37%3A2F%3AFF%3AE7%3A05", bench.rig.httpUrl);
+    bench.addThings("ambyte_28:37:2F:FF:E7:05");
+    await createOffered("deleted", ["ambyte_28:37:2F:FF:E7:05"]);
+
+    expect((await fetch(thing, { method: "GET" })).status).toBe(405);
+    expect((await fetch(thing, { method: "DELETE" })).status).toBe(200);
+    expect((await fetch(thing, { method: "DELETE" })).status).toBe(404);
+
+    expect(await bench.describeJob("deleted")).toMatchObject({ status: "IN_PROGRESS" });
+    expect(await bench.describeExecution("deleted", "ambyte_28:37:2F:FF:E7:05")).toMatchObject({
+      status: "QUEUED",
+    });
+    await expect(
+      bench.createJob("after-delete", ["unit-1", "ambyte_28:37:2F:FF:E7:05"]),
+    ).rejects.toBeInstanceOf(ResourceNotFoundException);
+
+    await bench.cancelExecution("deleted", "ambyte_28:37:2F:FF:E7:05");
+    expect(await bench.describeExecution("deleted", "ambyte_28:37:2F:FF:E7:05")).toMatchObject({
+      status: "CANCELED",
+    });
+    expect(await bench.describeJob("deleted")).toMatchObject({ status: "COMPLETED" });
+  });
+
   it("lists executions in pages and by status", async () => {
     await createOffered("pages", things(5));
     await bench.cancelExecution("pages", "unit-2");
@@ -263,8 +301,14 @@ describe("the job calls of the AWS SDK against the rig", () => {
       status: "CANCELED",
       reasonCode: "USER_INITIATED",
       comment: "Stopped",
-      jobProcessDetails: { numberOfCanceledThings: 2, numberOfQueuedThings: 0 },
+      isConcurrent: true,
     });
+    await vi.waitFor(async () =>
+      expect(await bench.describeJob("cancel")).toMatchObject({
+        jobProcessDetails: { numberOfCanceledThings: 2, numberOfQueuedThings: 0 },
+      }),
+    );
+    expect(await bench.describeJob("cancel")).not.toHaveProperty("completedAt");
 
     await expect(bench.cancelJob("cancel")).rejects.toBeInstanceOf(InvalidRequestException);
   });

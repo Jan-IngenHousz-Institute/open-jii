@@ -46,7 +46,8 @@ export class JobExecution {
     this.versionNumber += 1;
     this.lastUpdatedAt = Date.now();
 
-    if (status === "IN_PROGRESS") {
+    const isStart = status === "IN_PROGRESS" || status === "SUCCEEDED" || status === "FAILED";
+    if (isStart) {
       this.startedAt ??= this.lastUpdatedAt;
     }
   }

@@ -17,7 +17,7 @@ describe("a virtual Ambyte that is offered a firmware job", () => {
   let downloads: string[];
 
   beforeEach(async () => {
-    bench = await RigBench.start(MINUTE_MS);
+    bench = await RigBench.start({ minuteMs: MINUTE_MS });
     downloads = [];
     bench.rig.downloads.on("download", (path) => downloads.push(path));
   });
@@ -91,6 +91,7 @@ describe("a virtual Ambyte that is offered a firmware job", () => {
   });
 
   it("takes a job that was queued before it came online", async () => {
+    bench.addThings("late");
     await bench.createJob("early", ["late"], await bench.publish(image, "v1.3.0"));
     await vi.waitFor(() => bench.describeExecution("early", "late"));
 
@@ -238,6 +239,7 @@ describe("a virtual Ambyte that is offered a firmware job", () => {
 
   it("starts the job that waited behind a failed one at once, and not on its retry", async () => {
     const document = await bench.publish(image, "v1.3.0");
+    bench.addThings("unit");
     await bench.createJob("first", ["unit"], { ...document, sha256: "0".repeat(64) });
     await vi.waitFor(() => bench.describeExecution("first", "unit"));
     await bench.createJob("second", ["unit"], document);

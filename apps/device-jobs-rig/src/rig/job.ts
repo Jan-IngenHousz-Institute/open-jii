@@ -12,6 +12,16 @@ import type {
 
 export type JobStatus = "IN_PROGRESS" | "CANCELED" | "COMPLETED";
 
+/** How long AWS takes over a job, which the rig can shorten. */
+export interface JobPace {
+  /** How long a minute lasts, for the pacing and the in-progress timeout. */
+  readonly minuteMs: number;
+  /** From the create to the first offer, and from that one to the rest of the first minute's. */
+  readonly offerDelayMs: number;
+  /** From the end of a canceled job to the end of its queued executions. */
+  readonly cancelDelayMs: number;
+}
+
 export interface JobListener {
   onExecution(execution: JobExecution): void;
   onJob(job: Job): void;
@@ -35,21 +45,23 @@ export class Job {
   private readonly executions = new Map<string, JobExecution>();
   private readonly timeouts = new Map<JobExecution, { at: number; timer: NodeJS.Timeout }>();
   private notOffered: string[];
-  private offering: NodeJS.Timeout;
+  private lastOffered: string[] = [];
+  private offers: NodeJS.Timeout[];
+  private canceling: NodeJS.Timeout | undefined;
   private lastUpdatedAt = this.createdAt;
   private completedAt: number | undefined;
   private cancellation: CancelJobRequest | undefined;
 
   constructor(
     readonly request: CreateJobRequest,
-    private readonly minuteMs: number,
+    private readonly pace: JobPace,
     private readonly listener: JobListener,
   ) {
     const [firstTarget = ""] = request.targets;
 
     this.arn = `${firstTarget.slice(0, firstTarget.indexOf(":thing/"))}:job/${request.jobId}`;
     this.notOffered = [...new Set(request.targets)];
-    this.offering = setTimeout(() => this.offer(), 0);
+    this.offers = [setTimeout(() => this.startOffering(), pace.offerDelayMs)];
   }
 
   get id(): string {
@@ -96,10 +108,7 @@ export class Job {
       throw new AwsError("InvalidRequestException", `Job ${this.id} is already ${this.status}.`);
     }
 
-    this.cancellation = request;
-    this.end("CANCELED");
-    this.cancelExecutions(request.force);
-    this.listener.onJob(this);
+    this.stop(request);
   }
 
   cancelExecution(execution: JobExecution, request: CancelJobExecutionRequest): void {
@@ -146,7 +155,7 @@ export class Job {
       createdAt: this.createdAt / 1000,
       lastUpdatedAt: this.lastUpdatedAt / 1000,
       completedAt: this.completedAt === undefined ? undefined : this.completedAt / 1000,
-      isConcurrent: this.notOffered.length > 0,
+      isConcurrent: this.isConcurrent,
       jobProcessDetails: this.processDetails(),
     };
   }
@@ -157,21 +166,47 @@ export class Job {
 
   /** Drops every timer. The job is of no further use. */
   dispose(): void {
-    clearTimeout(this.offering);
+    this.stopOffering();
+    clearTimeout(this.canceling);
     for (const { timer } of this.timeouts.values()) {
       clearTimeout(timer);
     }
     this.timeouts.clear();
   }
 
-  private offer(): void {
+  /** True while AWS still offers a running job, true for a canceled one, absent once completed. */
+  private get isConcurrent(): boolean | undefined {
+    if (this.status === "COMPLETED") {
+      return undefined;
+    }
+    return this.status === "CANCELED" || this.notOffered.length > 0;
+  }
+
+  /** AWS offers the first thing on its own, and the minutes count from then. */
+  private startOffering(): void {
     const { maximumPerMinute = this.notOffered.length } =
       this.request.jobExecutionsRolloutConfig ?? {};
-    const offered = this.notOffered.slice(0, maximumPerMinute);
-    this.notOffered = this.notOffered.slice(maximumPerMinute);
 
-    if (this.notOffered.length > 0) {
-      this.offering = setTimeout(() => this.offer(), this.minuteMs);
+    this.offers = [
+      setTimeout(() => this.offer(maximumPerMinute - 1), this.pace.offerDelayMs),
+      setInterval(() => this.offer(maximumPerMinute), this.pace.minuteMs),
+    ];
+    this.offer(1);
+  }
+
+  private stopOffering(): void {
+    for (const timer of this.offers) {
+      clearTimeout(timer);
+    }
+  }
+
+  private offer(count: number): void {
+    const offered = this.notOffered.slice(0, count);
+    this.notOffered = this.notOffered.slice(count);
+    this.lastOffered = [...this.lastOffered, ...offered].slice(-1);
+
+    if (this.notOffered.length === 0) {
+      this.stopOffering();
     }
 
     const executions = offered.map((thingArn) => new JobExecution(this, thingArn));
@@ -209,7 +244,7 @@ export class Job {
       return;
     }
 
-    const timeoutMs = minutes * this.minuteMs;
+    const timeoutMs = minutes * this.pace.minuteMs;
     this.timeouts.set(execution, {
       at: Date.now() + timeoutMs,
       timer: setTimeout(() => this.change(execution, "TIMED_OUT"), timeoutMs),
@@ -220,46 +255,58 @@ export class Job {
     if (this.status !== "IN_PROGRESS") {
       return;
     }
-    if (this.mustAbort()) {
+
+    const abortComment = this.findAbort();
+    if (abortComment !== undefined) {
       this.isAborted = true;
-      this.end("CANCELED");
-      this.cancelExecutions(false);
-      this.listener.onJob(this);
+      this.stop({ reasonCode: "ABORT_CANCEL", comment: abortComment, force: false });
       return;
     }
 
     const isEverybodyDone =
       this.notOffered.length === 0 && this.all.every((execution) => !execution.isPending);
     if (isEverybodyDone) {
-      this.end("COMPLETED");
+      this.status = "COMPLETED";
+      this.completedAt = Date.now();
+      this.lastUpdatedAt = this.completedAt;
       this.listener.onJob(this);
     }
   }
 
-  /** Counts every thing the job was offered to, which is how the API model words the minimum. */
-  private mustAbort(): boolean {
-    const offered = this.executions.size;
+  /** AWS's comment on the first abort rule that is met. It counts every execution that ended. */
+  private findAbort(): string | undefined {
+    const completed = this.all.filter((execution) => !execution.isPending).length;
 
-    return (this.request.abortConfig?.criteriaList ?? []).some((criteria) => {
-      const failed = FAILURES[criteria.failureType].reduce(
-        (sum, status) => sum + this.count(status),
-        0,
-      );
-
-      return (
+    for (const criteria of this.request.abortConfig?.criteriaList ?? []) {
+      const { failureType, minNumberOfExecutedThings, thresholdPercentage } = criteria;
+      const failed = FAILURES[failureType].reduce((sum, status) => sum + this.count(status), 0);
+      const isMet =
         failed > 0 &&
-        offered >= criteria.minNumberOfExecutedThings &&
-        (failed / offered) * 100 >= criteria.thresholdPercentage
-      );
-    });
+        completed >= minNumberOfExecutedThings &&
+        (failed / completed) * 100 >= thresholdPercentage;
+
+      if (isMet) {
+        return (
+          `Abort criteria for failure type ${failureType} with threshold ` +
+          `${thresholdPercentage.toFixed(2)}% met. Total completed executions: ${completed}, ` +
+          `total ${failureType} executions: ${failed}`
+        );
+      }
+    }
+    return undefined;
   }
 
-  private end(status: "CANCELED" | "COMPLETED"): void {
-    clearTimeout(this.offering);
-    this.notOffered = [];
-    this.status = status;
-    this.completedAt = Date.now();
-    this.lastUpdatedAt = this.completedAt;
+  /** A queued execution outlives its job for a while, and its unit can still start and report. */
+  private stop(cancellation: CancelJobRequest): void {
+    this.stopOffering();
+    this.cancellation = cancellation;
+    this.status = "CANCELED";
+    this.lastUpdatedAt = Date.now();
+    this.canceling = setTimeout(
+      () => this.cancelExecutions(cancellation.force),
+      this.pace.cancelDelayMs,
+    );
+    this.listener.onJob(this);
   }
 
   private cancelExecutions(force: boolean): void {
@@ -273,9 +320,12 @@ export class Job {
     }
   }
 
+  /** `processingTargets` is the thing AWS offered last, and not the ones that still wait. */
   private processDetails() {
+    const isOffering = this.lastOffered.length > 0 && this.notOffered.length > 0;
+
     return {
-      processingTargets: this.notOffered.length > 0 ? this.notOffered : undefined,
+      processingTargets: isOffering ? this.lastOffered : undefined,
       numberOfQueuedThings: this.count("QUEUED"),
       numberOfInProgressThings: this.count("IN_PROGRESS"),
       numberOfSucceededThings: this.count("SUCCEEDED"),

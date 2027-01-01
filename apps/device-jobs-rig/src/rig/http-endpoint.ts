@@ -3,6 +3,8 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 
 import type { JobsApi } from "./jobs-api.ts";
 import type { ObjectsApi } from "./objects-api.ts";
+import { THINGS_PATH } from "./things-api.ts";
+import type { ThingsApi } from "./things-api.ts";
 import { THROTTLE_PATH } from "./throttle-api.ts";
 import type { ThrottleApi } from "./throttle-api.ts";
 
@@ -17,6 +19,7 @@ export class HttpEndpoint {
     private readonly jobs: JobsApi,
     private readonly objects: ObjectsApi,
     private readonly throttle: ThrottleApi,
+    private readonly things: ThingsApi,
   ) {
     this.server = createServer((request, response) => {
       this.route(request, response).catch((error: unknown) => {
@@ -30,6 +33,10 @@ export class HttpEndpoint {
     const url = new URL(request.url ?? "/", "http://localhost");
     if (url.pathname === THROTTLE_PATH) {
       this.throttle.handle(request, url, response);
+      return;
+    }
+    if (url.pathname.startsWith(THINGS_PATH)) {
+      this.things.handle(request, url, response);
       return;
     }
 

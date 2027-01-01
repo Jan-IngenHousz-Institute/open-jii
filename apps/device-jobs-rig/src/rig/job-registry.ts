@@ -2,10 +2,12 @@ import { EventEmitter } from "node:events";
 import { z } from "zod";
 
 import { AwsError } from "./aws-error.ts";
-import type { JobExecution } from "./job-execution.ts";
+import { JobExecution } from "./job-execution.ts";
 import { MAX_TARGETS_PER_JOB, zCreateJobRequest } from "./job.schema.ts";
 import { Job } from "./job.ts";
+import type { JobPace } from "./job.ts";
 import { PRESIGNED_URL_PLACEHOLDER } from "./object-store.ts";
+import type { ThingRegistry } from "./thing-registry.ts";
 
 interface JobRegistryEvents {
   execution: [JobExecution];
@@ -16,7 +18,10 @@ interface JobRegistryEvents {
 export class JobRegistry extends EventEmitter<JobRegistryEvents> {
   private readonly jobs = new Map<string, Job>();
 
-  constructor(private readonly minuteMs: number) {
+  constructor(
+    private readonly things: ThingRegistry,
+    private readonly pace: JobPace,
+  ) {
     super();
   }
 
@@ -54,7 +59,14 @@ export class JobRegistry extends EventEmitter<JobRegistryEvents> {
       );
     }
 
-    const job = new Job(request, this.minuteMs, {
+    const missing = request.targets
+      .map((thingArn) => JobExecution.thingNameOf(thingArn))
+      .find((thingName) => !this.things.has(thingName));
+    if (missing !== undefined) {
+      throw new AwsError("ResourceNotFoundException", `Thing ${missing} cannot be found.`);
+    }
+
+    const job = new Job(request, this.pace, {
       onExecution: (execution) => this.emit("execution", execution),
       onJob: (ended) => this.emit("job", ended),
     });

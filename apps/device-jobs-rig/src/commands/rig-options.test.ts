@@ -12,6 +12,8 @@ describe("RigOptions", () => {
       mqttPort: 8931,
       downloadPort: 8932,
       minuteMs: 60_000,
+      offerDelayMs: 3000,
+      cancelDelayMs: 7000,
     });
     expect(fleet).toMatchObject({
       trustedKeyDigest: PRODUCTION_KEY_DIGEST,
@@ -42,6 +44,16 @@ describe("RigOptions", () => {
       { thingName: "unit-002", behaviour: "rolls-back" },
       { thingName: "unit-003", behaviour: "rolls-back" },
     ]);
+  });
+
+  it("takes the waits of AWS in seconds", () => {
+    const { rig } = RigOptions.parse([
+      "--minute-seconds=6",
+      "--offer-seconds=0.5",
+      "--cancel-seconds=50",
+    ]);
+
+    expect(rig).toMatchObject({ minuteMs: 6000, offerDelayMs: 500, cancelDelayMs: 50_000 });
   });
 
   it("takes a key id the way the firmware repository writes it", () => {

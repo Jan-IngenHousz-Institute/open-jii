@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, vi } from "vitest";
 
+import type { JobPace } from "../src/rig/job.ts";
 import { Rig } from "../src/rig/rig.ts";
 import { VirtualFleet } from "../src/virtual-ambyte/virtual-fleet.ts";
 import type { FleetSettings } from "../src/virtual-ambyte/virtual-fleet.ts";
@@ -45,13 +46,16 @@ export class RigBench {
     this.s3 = new S3Client(client);
   }
 
-  static async start(minuteMs = 60_000): Promise<RigBench> {
+  static async start(pace: Partial<JobPace> = {}): Promise<RigBench> {
     const directory = await mkdtemp(join(tmpdir(), "device-jobs-rig-"));
     const rig = await Rig.start({
       httpPort: 0,
       mqttPort: 0,
       downloadPort: 0,
-      minuteMs,
+      minuteMs: 60_000,
+      offerDelayMs: 20,
+      cancelDelayMs: 50,
+      ...pace,
       certificateDirectory: join(directory, "certificates"),
     });
 
@@ -64,6 +68,13 @@ export class RigBench {
     this.iot.destroy();
     this.s3.destroy();
     await rm(this.directory, { recursive: true });
+  }
+
+  /** Makes AWS IoT know things that no unit answers for. */
+  addThings(...thingNames: string[]): void {
+    for (const thingName of thingNames) {
+      this.rig.things.add(thingName);
+    }
   }
 
   /** Answers once every unit that connects has heard whether it may use its job topics. */

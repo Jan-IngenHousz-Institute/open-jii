@@ -13,7 +13,7 @@ describe("the device API over MQTT", () => {
   let clients: MqttClient[];
 
   beforeEach(async () => {
-    bench = await RigBench.start();
+    bench = await RigBench.start({ cancelDelayMs: 60_000 });
     clients = [];
   });
 
@@ -111,6 +111,48 @@ describe("the device API over MQTT", () => {
     await vi.waitFor(async () =>
       expect(await received("notify-next")).not.toHaveProperty("execution"),
     );
+  });
+
+  it("still hands out a canceled job for a while, and takes the report on it", async () => {
+    const client = await connect();
+    const received = await listen(client);
+    await bench.createJob("job", [THING], await bench.publish(Buffer.from("image"), "v1.3.0"));
+    await received("notify-next");
+    await bench.cancelJob("job");
+
+    await ask(client, "$next/get");
+    expect(await received("$next/get/accepted")).toMatchObject({
+      execution: { jobId: "job", status: "QUEUED" },
+    });
+    expect(await received("$next/get/accepted")).toHaveProperty(
+      "execution.jobDocument.url",
+      expect.stringMatching(`^${bench.rig.downloadUrl}/`),
+    );
+
+    await ask(client, "job/update", { status: "IN_PROGRESS" });
+    await received("job/update/accepted");
+    await ask(client, "job/update", { status: "SUCCEEDED" });
+    expect(await bench.outcome("job", THING, "SUCCEEDED")).toEqual({});
+    expect(await bench.describeJob("job")).toMatchObject({ status: "CANCELED" });
+  });
+
+  it("tells a unit that has not started that its canceled job is gone", async () => {
+    await bench.stop();
+    bench = await RigBench.start({ cancelDelayMs: 50 });
+    const client = await connect();
+    const received = await listen(client);
+    await bench.createJob("job", [THING]);
+    expect(await received("notify-next")).toHaveProperty("execution");
+
+    await bench.cancelJob("job");
+
+    await vi.waitFor(async () =>
+      expect(await received("notify-next")).not.toHaveProperty("execution"),
+    );
+    await ask(client, "job/update", { status: "IN_PROGRESS" });
+    expect(await received("job/update/rejected")).toMatchObject({
+      code: "InvalidStateTransition",
+    });
   });
 
   it.each([

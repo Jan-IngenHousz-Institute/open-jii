@@ -60,7 +60,13 @@ The backend targets devices by the thing names in its database. Give units those
 pnpm --filter device-jobs-rig start --thing seed-ambyte-gw-01=healthy --thing seed-ambyte-gw-02=busy
 ```
 
-A target that no unit answers for stays queued, like a unit that never connects.
+CreateJob refuses a whole job when one of its targets is no unit of this rig, as AWS does for a
+thing it does not know. Start a device that should stay silent as `never-connects`. To delete a
+thing while the rig runs, with the jobs it was offered staying as they are:
+
+```bash
+curl -X DELETE http://127.0.0.1:8930/rig/things/seed-ambyte-gw-02
+```
 
 ## Versions and signatures
 
@@ -79,6 +85,8 @@ The real waits are too long to sit through, so these are short by default.
 | `--reboot-seconds`      | 2       | Not measured. It includes the boot and joining the network again          |
 | `--health-gate-seconds` | 5       | 5 minutes for a new image to get online before the unit rolls back        |
 | `--minute-seconds`      | 60      | A minute, for `maximumPerMinute` and `inProgressTimeoutInMinutes` in jobs |
+| `--offer-seconds`       | 3       | About 3 seconds to the first offer, and 5 more to the next ones           |
+| `--cancel-seconds`      | 7       | 6 to 10 seconds until a canceled job's queued units lose it, once 53      |
 
 ## Point AWS clients at it
 
@@ -103,9 +111,10 @@ The download is more lenient than S3 in ways that can hide a mistake:
 - The rig signs a link for any bucket and any object, whatever role the job names. On AWS the link
   has the rights of that role, which may read the firmware bucket only. With a mistyped role or
   another bucket the unit gets no image, and the job fails.
-- The rig's links are short. A real one carries a session token of more than 1 KB, and an Ambyte
-  rejects a link of 2,048 bytes or more with `job document exceeds device limits`. A long object key
-  can pass here and fail in the field.
+- The rig's links are short. A real one carries a session token of 720 characters and was 1,202 to
+  1,220 bytes long for an object key of 92 characters. An Ambyte rejects a link of 2,048 bytes or
+  more with `job document exceeds device limits`. A long object key can pass here and fail in the
+  field.
 - A virtual Ambyte downloads from the rig only. It trusts no public certificate and follows no
   redirect, so a job that links to a GitHub release fails here and installs on a real Ambyte.
 
@@ -126,24 +135,45 @@ curl -X DELETE http://127.0.0.1:8930/rig/throttle
 Jobs and images live in memory. Restart the rig and they are gone, and a job the backend still
 follows answers `ResourceNotFoundException`.
 
-Some answers are a reading of the AWS documentation that nobody has compared with AWS yet:
+These answers are AWS's own, tried on dev on 1 January 2027:
 
-- The abort rule divides the failures by the number of things the job was offered to. AWS may divide
-  by the number that ran it, and would then abort earlier.
-- More than 100 targets answers `LimitExceededException`.
-- Canceling a job that already ended answers `InvalidRequestException`, and so does a presigned link
-  in a job without a presign role.
-- The first things get their job in the instant after CreateJob, and the next ones exactly a minute
-  later. AWS spreads them in its own way.
-- An execution can go from `QUEUED` straight to `SUCCEEDED` or `FAILED`, and an Ambyte that already
-  runs the version does that. AWS's description of the lifecycle does not name that step.
-- A target that is no registered thing stays queued. AWS may refuse the whole job with
-  `ResourceNotFoundException` instead.
-- A target that was not offered the job yet has no execution, so DescribeJobExecution answers
+- CreateJob with a target that is no thing answers `ResourceNotFoundException`, and nobody gets a job.
+- CreateJob with a job id that is taken answers `ResourceAlreadyExistsException`, also with the
+  same document and targets.
+- A new job has no execution. The first thing gets its own after about 3 seconds, the rest of the
+  first minute's share about 5 seconds later, and the next share a minute after the first offer.
+- A thing that was not offered the job yet has no execution, so DescribeJobExecution answers
   `ResourceNotFoundException` and the list leaves it out.
-- `processingTargets` holds full thing ARNs. AWS says only that they are strings.
+- `processingTargets` holds the ARN of the thing that was offered last. It never says who still waits.
+- `isConcurrent` is true until every target has an execution, true again on a canceled job and absent
+  on a completed one.
+- An execution can go from `QUEUED` straight to `SUCCEEDED`, `FAILED` or `REJECTED`. The first two
+  then carry the time of the report as `startedAt`.
+- The abort rule divides the failures by the executions that ended, and waits until the smallest
+  number has ended. Succeeded, rejected and canceled ones count as ended, so a success can set it off.
+- An aborted job carries `ABORT_CANCEL` and a comment with the counts. A canceled job has no
+  `completedAt`.
+- After a cancel or an abort, queued executions stay queued for some seconds. A unit that asks in that
+  time still gets the job with a fresh link, and may start and report. One that started may finish.
+- Canceling a job that already ended answers `InvalidRequestException`.
+- A deleted thing keeps its queued execution for at least 5 minutes, and canceling that still works.
 
-One difference is known. A timeout comes exactly on time here, and up to 60 seconds later on AWS.
+These differences are known:
+
+- A timeout comes exactly on time here, and up to 60 seconds later on AWS.
+- A job completes here with its last execution. AWS took 12 to 13 seconds.
+- An abort comes here with the report that causes it. AWS took up to 5 seconds.
+- The counts in `jobProcessDetails` are exact here. On AWS they run up to 3 seconds behind.
+
+These are a reading of the AWS documentation, or a guess, that nobody has compared with AWS yet:
+
+- A `TIMED_OUT` execution counts as ended for the abort rule.
+- A forced cancel takes as long to reach the units that started as the ones that did not.
+- An abort rule on another failure type than `FAILED` words its comment in the same way.
+- More than 100 targets answers `LimitExceededException`.
+- A presigned link in a job without a presign role answers `InvalidRequestException`.
+- A deleted thing keeps its execution for good. AWS may turn it into `REMOVED` later.
+- A unit whose thing was deleted can still take the job it was offered.
 
 ## Keys
 

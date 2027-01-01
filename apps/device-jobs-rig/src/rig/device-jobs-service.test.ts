@@ -5,6 +5,7 @@ import { DeviceError } from "./device-error.ts";
 import { DeviceJobsService } from "./device-jobs-service.ts";
 import { JobRegistry } from "./job-registry.ts";
 import { ObjectStore } from "./object-store.ts";
+import { ThingRegistry } from "./thing-registry.ts";
 
 const THING = "unit-1";
 
@@ -13,7 +14,9 @@ describe("DeviceJobsService", () => {
   let service: DeviceJobsService;
 
   beforeEach(async () => {
-    jobs = new JobRegistry(60_000);
+    const things = new ThingRegistry();
+    things.add(THING);
+    jobs = new JobRegistry(things, { minuteMs: 60_000, offerDelayMs: 0, cancelDelayMs: 0 });
     service = new DeviceJobsService(jobs, new ObjectStore(() => "https://127.0.0.1"));
 
     const isOffered = new Promise((resolve) => jobs.once("execution", resolve));

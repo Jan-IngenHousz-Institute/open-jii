@@ -45,6 +45,8 @@ const zOptions = z.object({
   "health-gate-seconds": zSeconds.default(5),
   "recovers-after": z.coerce.number().int().min(1).optional(),
   "minute-seconds": zSeconds.default(60),
+  "offer-seconds": zSeconds.default(3),
+  "cancel-seconds": zSeconds.default(7),
   "http-port": zPort.default(8930),
   "mqtt-port": zPort.default(8931),
   "download-port": zPort.default(8932),
@@ -94,6 +96,8 @@ export class RigOptions {
       mqttPort: this.options["mqtt-port"],
       downloadPort: this.options["download-port"],
       minuteMs: this.options["minute-seconds"] * 1000,
+      offerDelayMs: this.options["offer-seconds"] * 1000,
+      cancelDelayMs: this.options["cancel-seconds"] * 1000,
       certificateDirectory: join(import.meta.dirname, "../../.certificates"),
     };
   }
