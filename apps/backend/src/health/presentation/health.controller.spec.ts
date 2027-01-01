@@ -1,6 +1,8 @@
 import type { TestingModule } from "@nestjs/testing";
 import { Test } from "@nestjs/testing";
 
+import { contract } from "@repo/api/contract";
+
 import { TestHarness } from "../../test/test-harness";
 import { HealthController } from "./health.controller";
 
@@ -94,6 +96,10 @@ describe("GET /health/time", () => {
   });
 
   it("tells clients not to store the answer", async () => {
-    await testApp.get("/health/time").withoutAuth().expect(200).expect("Cache-Control", "no-store");
+    await testApp
+      .get(testApp.resolveOrpcPath(contract.health.getTime))
+      .withoutAuth()
+      .expect(200)
+      .expect("Cache-Control", "no-store");
   });
 });
