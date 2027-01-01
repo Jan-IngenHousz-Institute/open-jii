@@ -238,7 +238,10 @@ export class AwsIotService {
     );
   }
 
-  /** Fails with AWS_IOT_JOB_ALREADY_EXISTS when the id is taken, whoever created that job. */
+  /**
+   * Fails with AWS_IOT_JOB_ALREADY_EXISTS when the id is taken, whoever created that job, and with
+   * AWS_IOT_THING_NOT_FOUND when AWS has no thing for one of the targets. Nobody gets a job then.
+   */
   async createJob(input: CreateDeviceJobInput): Promise<Result<void>> {
     return tryCatch(
       async () => {
@@ -268,7 +271,7 @@ export class AwsIotService {
           }),
         );
       },
-      (error) => this.mapJobError(error, ErrorCodes.AWS_IOT_CREATE_JOB_FAILED),
+      (error) => this.mapCreateJobError(error),
     );
   }
 
@@ -289,7 +292,6 @@ export class AwsIotService {
           status: job.status,
           description: job.description ?? null,
           targets: job.targets ?? [],
-          processingTargets: job.jobProcessDetails?.processingTargets ?? [],
           reasonCode: job.reasonCode ?? null,
           comment: job.comment ?? null,
           createdAt: job.createdAt ?? null,
@@ -366,7 +368,10 @@ export class AwsIotService {
     );
   }
 
-  /** Cancels what is still queued. A device that already started is left to finish. */
+  /**
+   * Cancels what is still queued. A device that already started is left to finish, and a queued one
+   * can still start for a short while, because AWS cancels its execution some seconds later.
+   */
   async cancelJob(jobId: string, comment: string): Promise<Result<void>> {
     return tryCatch(
       async () => {
@@ -575,8 +580,16 @@ export class AwsIotService {
     );
   }
 
-  // For calls that name an existing job. Creating one can get the same not-found answer, which is
-  // then about something else, such as a target.
+  // Creating a job names no existing one, so what AWS did not find is a target.
+  private mapCreateJobError(error: unknown): AppError {
+    if (error instanceof ResourceNotFoundException) {
+      return AppError.notFound(error.message, ErrorCodes.AWS_IOT_THING_NOT_FOUND);
+    }
+
+    return this.mapJobError(error, ErrorCodes.AWS_IOT_CREATE_JOB_FAILED);
+  }
+
+  // For calls that name an existing job.
   private mapNamedJobError(error: unknown, code: ErrorCodes): AppError {
     if (error instanceof ResourceNotFoundException) {
       return AppError.notFound(error.message, ErrorCodes.AWS_IOT_JOB_NOT_FOUND);

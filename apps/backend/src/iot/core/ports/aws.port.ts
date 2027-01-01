@@ -60,7 +60,10 @@ export interface AwsPort {
   getCognitoIdentityId(userId: string): Promise<Result<string>>;
   searchThingsConnectivity(thingNames: string[]): Promise<Result<Map<string, ThingConnectivity>>>;
 
-  /** Fails with AWS_IOT_JOB_ALREADY_EXISTS when the job id is taken, whoever created that job. */
+  /**
+   * Fails with AWS_IOT_JOB_ALREADY_EXISTS when the job id is taken, whoever created that job, and with
+   * AWS_IOT_THING_NOT_FOUND when AWS has no thing for one of the targets. Nobody gets a job then.
+   */
   createJob(input: CreateDeviceJobInput): Promise<Result<void>>;
   // Reading or cancelling a job or an execution AWS does not have fails with AWS_IOT_JOB_NOT_FOUND.
   describeJob(jobId: string): Promise<Result<DeviceJob>>;
@@ -68,7 +71,10 @@ export interface AwsPort {
   getJobDocument(jobId: string): Promise<Result<string>>;
   listJobExecutions(jobId: string): Promise<Result<DeviceJobExecution[]>>;
   describeJobExecution(jobId: string, thingName: string): Promise<Result<DeviceJobExecutionReport>>;
-  /** Cancels what is still queued. A device that already started is left to finish. */
+  /**
+   * Cancels what is still queued. A device that already started is left to finish, and a queued one
+   * can still start for a short while, because AWS cancels its execution some seconds later.
+   */
   cancelJob(jobId: string, comment: string): Promise<Result<void>>;
   /**
    * Fails with AWS_IOT_JOB_STATE_CONFLICT for an execution that already started, which is left to

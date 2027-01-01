@@ -378,7 +378,7 @@ describe("AwsIotService", () => {
       expect(result.error.statusCode).toBe(409);
     });
 
-    it("reads a job with the targets it has yet to reach", async () => {
+    it("reads a job, without the targets AWS names as in processing", async () => {
       const createdAt = new Date("2026-12-24T10:00:00Z");
       iotMock.on(DescribeJobCommand).resolves({
         job: {
@@ -399,7 +399,6 @@ describe("AwsIotService", () => {
         status: "IN_PROGRESS",
         description: input.description,
         targets: [thingArn, "arn:thing/B"],
-        processingTargets: ["arn:thing/B"],
         reasonCode: null,
         comment: null,
         createdAt,
@@ -531,15 +530,19 @@ describe("AwsIotService", () => {
       });
     });
 
-    it("reports a missing target of a new job as a failure to create it", async () => {
+    it("tells a target that AWS does not know apart from any other failure to create a job", async () => {
       iotMock
         .on(CreateJobCommand)
-        .rejects(new ResourceNotFoundException({ message: "no such thing", $metadata }));
+        .rejects(
+          new ResourceNotFoundException({ message: "Thing AMBYTE_A cannot be found.", $metadata }),
+        );
 
       const result = await service.createJob(input);
 
       assertFailure(result);
-      expect(result.error.code).toBe(ErrorCodes.AWS_IOT_CREATE_JOB_FAILED);
+      expect(result.error.code).toBe(ErrorCodes.AWS_IOT_THING_NOT_FOUND);
+      expect(result.error.statusCode).toBe(404);
+      expect(result.error.message).toContain("Thing AMBYTE_A cannot be found.");
     });
 
     describe("every call", () => {

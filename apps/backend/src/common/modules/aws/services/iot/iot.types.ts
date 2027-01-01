@@ -54,7 +54,7 @@ export interface CreateDeviceJobInput {
   document: Record<string, string>;
   description: string;
   maximumPerMinute: number;
-  /** AWS cancels the job once this share of its executions failed, with at least `minimumExecuted` run. */
+  /** AWS cancels the job once this share of its ended executions failed, with at least `minimumExecuted` ended. */
   abort: { failedPercentage: number; minimumExecuted: number };
   inProgressTimeoutMinutes: number;
 }
@@ -64,12 +64,11 @@ export interface DeviceJob {
   status: DeviceJobStatus;
   description: string | null;
   targets: string[];
-  /** Empty once every target has been offered the job. */
-  processingTargets: string[];
   /** Why the job was cancelled, in the words of AWS's abort rule or of whoever cancelled it. */
   reasonCode: string | null;
   comment: string | null;
   createdAt: Date | null;
+  /** Null on a cancelled job. */
   completedAt: Date | null;
 }
 
