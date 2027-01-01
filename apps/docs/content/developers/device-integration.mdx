@@ -309,7 +309,7 @@ A job execution has one of these statuses:
 | `CANCELED`    | AWS        | Somebody cancelled the rollout, or it stopped because too many devices failed.                                                                                 |
 | `REMOVED`     | AWS        | The device is no longer a valid target of the job.                                                                                                             |
 
-Rollouts are paced and will stop automatically if too many devices report `FAILED`, so an honest failure report protects the rest of the fleet. `REJECTED` does not count toward that. Use it when the document is the problem, and `FAILED` when the image or its installation is.
+Rollouts are paced and will stop automatically if too many devices report `FAILED`, so an honest failure report protects the rest of the fleet. A `REJECTED` device counts as finished, but not as a failure. Use `REJECTED` when the document is the problem, and `FAILED` when the image or its installation is.
 
 ### Reasons for a failure
 
