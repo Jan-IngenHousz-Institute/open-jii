@@ -1,5 +1,5 @@
+import { goldButtonClass } from "@/components/gold-button";
 import { PlatformLink } from "@/components/platform-link";
-import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 interface PlatformCtaProps {
@@ -13,12 +13,8 @@ interface PlatformCtaProps {
 // Use at most one primary CTA per page. Registered globally in mdx-components.tsx.
 export function PlatformCta({ path, children }: PlatformCtaProps) {
   return (
-    <PlatformLink
-      path={path}
-      className="bg-fd-primary text-fd-primary-foreground my-6 inline-flex items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold no-underline transition-opacity hover:opacity-90"
-    >
+    <PlatformLink path={path} className={`${goldButtonClass} my-6`}>
       {children}
-      <ArrowUpRight className="size-4" aria-hidden />
       <span className="sr-only"> (opens in a new tab)</span>
     </PlatformLink>
   );

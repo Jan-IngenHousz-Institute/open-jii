@@ -1,7 +1,7 @@
-import { DOCS_CONTENT_ROOT, GITHUB_BRANCH, GITHUB_OWNER, GITHUB_REPO } from "@/lib/layout.shared";
+import { DOCS_CONTENT_ROOT, GITHUB_BRANCH, GITHUB_OWNER, GITHUB_REPO } from "@/lib/github";
 import { source } from "@/lib/source";
 import { getMDXComponents } from "@/mdx-components";
-import { ViewOptionsPopover } from "fumadocs-ui/layouts/docs/page";
+import { ViewOptionsPopover } from "fumadocs-ui/layouts/notebook/page";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/page";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -27,9 +27,9 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
         path: githubPath,
       }}
     >
-      <DocsTitle>{page.data.title}</DocsTitle>
+      <DocsTitle className="text-4xl leading-[1.08]">{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
-      <div className="flex flex-row items-center gap-2 border-b pb-4">
+      <div data-needs-scripts className="flex flex-row items-center gap-2 border-b pb-4">
         <ViewOptionsPopover
           githubUrl={`https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/blob/${GITHUB_BRANCH}/${githubPath}`}
         />

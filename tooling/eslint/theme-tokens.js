@@ -1,10 +1,14 @@
+import css from "@eslint/css";
 import reactHooks from "eslint-plugin-react-hooks";
+import { readFileSync } from "node:fs";
 import * as tseslint from "typescript-eslint";
 
 /**
  * Guard for the token-only theme contract: colour lives in the `:root`/`.dark`
  * blocks of `packages/theme/src/theme.css`, and a class string that names one
- * directly escapes it.
+ * directly escapes it. It does not read colour values elsewhere: a literal
+ * colour in a CSS declaration, in `style={{…}}` or in a class string of a
+ * `.ts` or `.js` file passes.
  *
  * Matched against string literals and template chunks rather than parsed class
  * lists, so the patterns are permissive about what precedes the utility.
@@ -29,6 +33,14 @@ const AFTER = "(?:\\x2f\\d{1,3})?(?![\\w-])";
 const PALETTE_HUES =
   "(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)";
 
+// Include Tailwind aliases as well as the variables in :root and .dark.
+const theme = readFileSync(new URL("../../packages/theme/src/theme.css", import.meta.url), "utf8");
+const tokens = new Set(Array.from(theme.matchAll(/^\s*--([\w-]+):/gm), ([, name]) => name));
+const contract = `--(?:${[...tokens].join("|")}|font-[\\w-]+)`;
+const contractMessage = "Define theme variables only in packages/theme/src/theme.css.";
+const fontMessage =
+  "Use font-sans or font-mono and load the shared fonts from @repo/theme/fonts/*.";
+
 /**
  * @typedef {object} ThemeClassPattern
  * @property {string} id
@@ -38,6 +50,16 @@ const PALETTE_HUES =
 
 /** @type {ThemeClassPattern[]} */
 export const themeClassPatterns = [
+  {
+    id: "font-family",
+    source: `${BEFORE}(?:font-\\[(?![0-9])|\\[font-family:)`,
+    message: fontMessage,
+  },
+  {
+    id: "token-override",
+    source: `${contract}\\s*:`,
+    message: contractMessage,
+  },
   {
     id: "arbitrary-color",
     source: `${BEFORE}${UTILITY}\\[(?:#[0-9a-fA-F]{3,8}|(?:ok)?lch\\(|(?:ok)?lab\\(|hsla?\\(|rgba?\\(|color-mix\\()`,
@@ -81,27 +103,82 @@ export const reactHooksDirectives = [
   },
 ];
 
-/**
- * Spread into a package's eslint.config.js after the base config. An error, not
- * a warning: the sweep is done, so a new occurrence is a regression. The
- * survivors are fixed scrims and their paired foregrounds, each carrying an
- * inline disable that says why.
- *
- * @type {Awaited<import('typescript-eslint').Config>}
- */
+/** @param {ThemeClassPattern[]} patterns */
+function classSelectors(patterns) {
+  return patterns.flatMap(({ source, message }) => [
+    { selector: `Literal[value=${selectorRegex(source)}]`, message },
+    { selector: `TemplateElement[value.cooked=${selectorRegex(source)}]`, message },
+  ]);
+}
+
+// packages/theme owns the font loaders and token declarations. The UI components
+// use the same class guard as the apps.
+const classes = classSelectors(themeClassPatterns);
+/** @type {Awaited<import('typescript-eslint').Config>} */
+export const themeClassGuard = [
+  {
+    files: ["**/*.{jsx,tsx}"],
+    languageOptions: { parser: tseslint.parser },
+    rules: { "no-restricted-syntax": ["error", ...classes] },
+  },
+];
+
+const declarations = [
+  {
+    selector: `ObjectExpression > Property[key.value=/^${contract}$/], CallExpression[callee.property.name=setProperty][arguments.0.value=/^${contract}$/]`,
+    message: contractMessage,
+  },
+  {
+    selector: "ImportDeclaration[source.value=/^next\\x2ffont\\x2f/]",
+    message: fontMessage,
+  },
+  {
+    selector:
+      "ObjectExpression > Property:matches([key.name=fontFamily], [key.value=/^font(Family|-family)$/]):not([value.value=/^(inherit|var\\(--font-(sans|mono|serif)\\))$/])",
+    message: fontMessage,
+  },
+  {
+    selector: "AssignmentExpression[left.property.name=fontFamily]",
+    message: fontMessage,
+  },
+];
+
+/** @type {Awaited<import('typescript-eslint').Config>} */
 export const themeTokenGuard = [
   {
-    files: ["**/*.tsx"],
-    // Its own parser, so the guard can be dropped into a package alone —
-    // `packages/ui` does that, where the full config is not yet viable.
+    files: ["**/*.{jsx,tsx}"],
     languageOptions: { parser: tseslint.parser },
+    rules: { "no-restricted-syntax": ["error", ...classes, ...declarations] },
+  },
+  {
+    files: ["**/*.{js,ts,mjs,cjs,mts,cts}"],
     rules: {
       "no-restricted-syntax": [
         "error",
-        ...themeClassPatterns.flatMap(({ source, message }) => [
-          { selector: `Literal[value=${selectorRegex(source)}]`, message },
-          { selector: `TemplateElement[value.cooked=${selectorRegex(source)}]`, message },
-        ]),
+        ...declarations,
+        ...classSelectors(
+          themeClassPatterns.filter(({ id }) => id === "font-family" || id === "token-override"),
+        ),
+      ],
+    },
+  },
+  {
+    files: ["**/*.{ts,mts,cts}"],
+    languageOptions: { parser: tseslint.parser },
+  },
+  {
+    files: ["**/*.css"],
+    plugins: { css },
+    language: "css/css",
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: `Declaration[property=/^${contract}$/]`, message: contractMessage },
+        {
+          selector:
+            "Declaration[property=/^font(-family)?$/i]:not(:has(Function[name=var] Identifier[name=/^--font-(sans|mono|serif)$/])):not(:has(Identifier[name=inherit]))",
+          message: fontMessage,
+        },
       ],
     },
   },

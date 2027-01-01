@@ -14,10 +14,12 @@
   "scripts": {
     "clean": "git clean -xdf .cache .turbo node_modules",
     "format": "prettier --check . --ignore-path ../../.gitignore",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "node --test"
   },
   "dependencies": {
     "@eslint/compat": "^1.4.1",
+    "@eslint/css": "^0.14.1",
     "@eslint/js": "^9.39.4",
     "@next/eslint-plugin-next": "^15.5.14",
     "eslint": "catalog:",
