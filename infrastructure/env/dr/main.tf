@@ -220,7 +220,8 @@ module "vpc" {
   source      = "../../modules/vpc"
   environment = var.environment
 
-  # DR has no serving store until the app reads from it; one is then loaded from the lakehouse.
+  # DR has no serving store. With none configured, the backend reads the warehouse whatever the
+  # store flag says.
   create_serving_store_resources = false
 }
 

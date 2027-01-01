@@ -95,7 +95,7 @@
     "filters": { "groups": [{ "rollout_percentage": 0 }] }
   },
   "store-experiment-reads": {
-    "name": "Every read the serving store answers comes from it, so a page never mixes the store's columns with the warehouse's cells. On dev for every user and the platform metrics, through the condition on environment. On production for one organisation's members while the store is rolled out, off for everyone else.",
+    "name": "Every read the serving store answers comes from it, so a page never mixes the store's columns with the warehouse's cells. On dev and on production for every user and the platform metrics, through one condition on environment each. Without its group, an environment reads the warehouse.",
     "active": true,
     "continuity": false,
     "tags": ["backend", "serving-store"],
@@ -104,10 +104,10 @@
         {
           "properties": [
             {
-              "key": "organization_ids",
+              "key": "environment",
               "type": "person",
-              "value": "1beb5413-3b39-4d16-81b9-87ea686dfb45",
-              "operator": "icontains"
+              "value": "prod",
+              "operator": "exact"
             }
           ],
           "rollout_percentage": 100
