@@ -18,33 +18,37 @@
   },
   "experimentSelection": {
     "heading": "Select experiment",
-    "heroTitle": "Choose an experiment",
+    "heroTitle": "My experiments",
     "heroSubtitle": "Choose an experiment to begin.",
     "searchPlaceholder": "Search experiments…",
-    "recentThisWeek": "{{n}} measurements in the last week",
     "assignedToYou": "Assigned to you",
     "loadingExperiments": "Loading experiments...",
     "loadFailed": "Failed to load experiments. Please try again.",
     "chooseExperimentPlaceholder": "Choose an experiment",
     "description": "Description",
     "noDescription": "No description available",
-    "startFlow": "Start measurement",
-    "startNamedFlow": "Measure {{label}}",
     "deviceBannerTitle": "This measurement needs a device",
     "deviceBannerBody": "Connect a measurement device to capture readings.",
     "deviceBannerAction": "Connect",
     "tag": {
       "deviceRequired": "Device required",
-      "questionsOnly": "Questions only",
-      "deviceAndQuestions": "Device + questions"
+      "questionsOnly": "Questions only"
     },
     "meta": {
-      "nodesAndDuration": "{{nodes}} nodes · ≈ {{minutes}} min"
-    }
+      "stepsAndDuration_one": "{{count}} step, about {{minutes}} min",
+      "stepsAndDuration_other": "{{count}} steps, about {{minutes}} min"
+    },
+    "recentThisWeek_one": "{{count}} measurement in the last week",
+    "recentThisWeek_other": "{{count}} measurements in the last week",
+    "clearSearch": "Clear search"
   },
   "picker": {
     "emptyTitle": "You're not in any experiment yet",
-    "emptyAction": "Find experiments"
+    "join": "Join with a code or QR",
+    "joinSub": "From the organizer of an experiment",
+    "discover": "Find an experiment",
+    "discoverSub": "Public experiments and organizations",
+    "emptyHint": "Join one with a code, or find a public one."
   },
   "hero": {
     "activeFlow": "IN PROGRESS",
@@ -70,14 +74,15 @@
     "continue": "Continue"
   },
   "offlineIndicator": {
-    "ready": "Offline ready"
+    "ready": "Offline ready",
+    "missing": "Needs a connection first",
+    "noWorkbook": "Nothing to measure yet"
   },
   "navigation": {
     "next": "Next",
     "backToOverview": "Back to overview"
   },
   "instructionNode": {
-    "heading": "Instruction Details",
     "empty": "No instructions available"
   },
   "questionsSubmit": {
@@ -91,6 +96,7 @@
   },
   "analysis": {
     "actionBar": {
+      "scrollToTop": "Back to the top",
       "discardRetry": "Discard & retry",
       "uploading": "Uploading...",
       "acceptData": "Accept data"
@@ -147,8 +153,7 @@
       "notSet": "Not set"
     },
     "scanning": {
-      "title": "Measuring",
-      "receiving": "Receiving results…",
+      "receiving": "Receiving the reading",
       "takingLonger": "Taking longer than expected…",
       "measuring": "Measuring…",
       "elapsed": "{{elapsed}} elapsed",
@@ -173,7 +178,7 @@
       "scanError": "Scan error"
     },
     "privacyNote": "Your (gps)location and full name will be stored amongst other measurements data. Note that these are publicly available.",
-    "cancelMeasurement": "Cancel Measurement",
+    "cancelMeasurement": "Cancel measurement",
     "startMeasurement": "Start measurement",
     "retryMeasurement": "Retry measurement",
     "connectToDevice": "Connect to device",
@@ -193,13 +198,13 @@
     "rememberAnswer": "Remember answer",
     "autoProceed": "Auto proceed",
     "searchPlaceholder": "Search options...",
+    "scanCode": "Scan a code",
     "unsupportedKind": "Unsupported question kind: {{kind}}",
     "qrNotMatch": "\"{{data}}\" does not exist.",
     "qrDismissLabel": "Dismiss"
   },
   "questionTypes": {
     "multipleChoice": {
-      "selectionRequired": "Selecting an option is required",
       "disabledHint": "Previously used options are disabled"
     },
     "number": {
@@ -214,17 +219,13 @@
       "clear": "Clear text",
       "required": "This field is required"
     },
-    "singleChoice": {
-      "required": "Please select an option"
-    },
     "text": {
       "placeholder": "Enter your answer...",
       "required": "This field is required"
     },
     "yesNo": {
       "yes": "Yes",
-      "no": "No",
-      "required": "Please select an option"
+      "no": "No"
     }
   },
   "flowStates": {
@@ -260,7 +261,6 @@
   },
   "result": {
     "comment": "Comment",
-    "tabResults": "Results",
     "tabRaw": "Raw data",
     "processingError": "Processing Error: {{message}}",
     "pythonRuntimeUnavailable": "This macro needs an internet connection to run on the phone. Its results will appear on the website once the measurement uploads.",
@@ -281,5 +281,17 @@
     "header": {
       "title": "Measurement Results"
     }
+  },
+  "pausedFlow": {
+    "inProgress": "In progress",
+    "stepOfTotal": "Step {{step}} of {{total}}",
+    "action": "Continue measurement",
+    "untitled": "Measurement in progress"
+  },
+  "replacePaused": {
+    "title": "You have a paused measurement",
+    "body": "\"{{label}}\" is paused at step {{step}} of {{total}}. Continue it, or discard it and start a new one. Discarding deletes its answers.",
+    "continue": "Continue paused measurement",
+    "discard": "Discard and start new"
   }
 }

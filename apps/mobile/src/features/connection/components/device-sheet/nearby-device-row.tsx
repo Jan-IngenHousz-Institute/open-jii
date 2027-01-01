@@ -10,7 +10,8 @@ import { useTranslation } from "~/shared/i18n";
 import type { Device } from "~/shared/types/device";
 import { Button } from "~/shared/ui/Button";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
-import { Text } from "~/shared/ui/text";
+
+import { DeviceRow } from "./device-row";
 
 function pickIcon(device: Device, size: number, color: string) {
   if (device.type === "usb") return <Usb size={size} color={color} />;
@@ -52,34 +53,24 @@ export function NearbyDeviceRow({ device, isConnecting, onConnect, isLast }: Nea
   const subtitle = subParts.join("  ·  ");
 
   return (
-    <View
-      className={["flex-row items-center gap-3 py-3", !isLast ? "border-border border-b" : ""].join(
-        " ",
-      )}
-    >
-      <View className="bg-secondary h-9 w-9 items-center justify-center rounded-xl">
-        {pickIcon(device, 18, colors.secondaryForeground)}
-      </View>
-      <View className="min-w-0 flex-1">
-        <Text className="text-foreground text-[15px] font-semibold" numberOfLines={1}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text className="text-muted-foreground mt-0.5 text-[12px]" numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {isConnecting ? (
-        <ActivityIndicator color={colors.secondaryForeground} />
-      ) : (
-        <Button
-          title={t("deviceSheet.connect")}
-          variant="outline"
-          size="sm"
-          onPress={() => onConnect(device)}
-        />
-      )}
+    <View className={isLast ? "py-3" : "border-border border-b py-3"}>
+      <DeviceRow
+        icon={<View className="w-6 items-center">{pickIcon(device, 22, colors.primary)}</View>}
+        title={title}
+        subtitle={subtitle}
+        action={
+          isConnecting ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <Button
+              title={t("deviceSheet.connect")}
+              variant="secondary"
+              size="sm"
+              onPress={() => onConnect(device)}
+            />
+          )
+        }
+      />
     </View>
   );
 }

@@ -15,16 +15,16 @@ const state = vi.hoisted<EntryTestState>(() => ({ pushed: [], scan: undefined })
 vi.mock("expo-router", () => ({
   router: { push: (target: unknown) => state.pushed.push(target) },
 }));
-vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
+  useThemeColors: () => ({ mutedForeground: "#777777", card: "#FFFFFF", foreground: "#121212" }),
+}));
 vi.mock("@gorhom/bottom-sheet", async () => {
   const { TextInput: RNTextInput } = await import("react-native");
-  return {
-    BottomSheetModal: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    BottomSheetView: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    BottomSheetBackdrop: () => null,
-    BottomSheetTextInput: RNTextInput,
-  };
+  return { BottomSheetTextInput: RNTextInput };
 });
+vi.mock("~/shared/ui/sheet", () => ({
+  Sheet: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
 vi.mock("~/shared/ui/qr-scanner/qr-scanner-modal", () => ({
   QRScannerModal: ({ onScanned }: { onScanned: (data: string) => void }) => {
     state.scan = onScanned;
@@ -58,8 +58,16 @@ beforeEach(() => {
 });
 
 describe("JoinCodeEntrySheet", () => {
-  it("groups the code as the student types, whatever case or spacing they use", () => {
-    render(<JoinCodeEntrySheet />);
+  it("leaves an unfinished code as typed, so quick typing loses no letter", () => {
+    render(<JoinCodeEntrySheet visible onClose={vi.fn()} />);
+
+    fireEvent.changeText(codeField(), "KP7Q4");
+
+    expect((codeField().props as { value: string }).value).toBe("KP7Q4");
+  });
+
+  it("groups the code once it is complete, whatever case or spacing they use", () => {
+    render(<JoinCodeEntrySheet visible onClose={() => undefined} />);
 
     fireEvent.changeText(codeField(), "kp7q 4wmx");
 
@@ -67,7 +75,7 @@ describe("JoinCodeEntrySheet", () => {
   });
 
   it("collapses a pasted landing URL to the code it carries", () => {
-    render(<JoinCodeEntrySheet />);
+    render(<JoinCodeEntrySheet visible onClose={() => undefined} />);
 
     fireEvent.changeText(codeField(), "https://openjii.org/en-US/join/KP7Q-4WMX");
 
@@ -75,7 +83,7 @@ describe("JoinCodeEntrySheet", () => {
   });
 
   it("opens the join screen with the normalized code", () => {
-    render(<JoinCodeEntrySheet />);
+    render(<JoinCodeEntrySheet visible onClose={() => undefined} />);
 
     fireEvent.changeText(codeField(), "kp7q-4wmx");
     fireEvent.press(screen.getByText("Continue"));
@@ -84,7 +92,7 @@ describe("JoinCodeEntrySheet", () => {
   });
 
   it("shows an inline error and navigates nowhere for an incomplete code", () => {
-    render(<JoinCodeEntrySheet />);
+    render(<JoinCodeEntrySheet visible onClose={() => undefined} />);
 
     fireEvent.changeText(codeField(), "kp7q4wm");
     fireEvent.press(screen.getByText("Continue"));
@@ -94,7 +102,7 @@ describe("JoinCodeEntrySheet", () => {
   });
 
   it("clears the inline error as soon as the student edits the code again", () => {
-    render(<JoinCodeEntrySheet />);
+    render(<JoinCodeEntrySheet visible onClose={() => undefined} />);
 
     fireEvent.changeText(codeField(), "kp7q4wm");
     fireEvent.press(screen.getByText("Continue"));
@@ -104,7 +112,7 @@ describe("JoinCodeEntrySheet", () => {
   });
 
   it("opens the join screen from a scanned landing URL", () => {
-    render(<JoinCodeEntrySheet />);
+    render(<JoinCodeEntrySheet visible onClose={() => undefined} />);
 
     fireEvent.press(screen.getByText("Scan QR"));
     act(() => state.scan?.("https://openjii.org/en-US/join/KP7Q-4WMX"));
@@ -113,7 +121,7 @@ describe("JoinCodeEntrySheet", () => {
   });
 
   it("says so when the scanned QR belongs to something else entirely", () => {
-    render(<JoinCodeEntrySheet />);
+    render(<JoinCodeEntrySheet visible onClose={() => undefined} />);
 
     fireEvent.press(screen.getByText("Scan QR"));
     act(() => state.scan?.("https://example.com/some-other-qr"));

@@ -1,16 +1,13 @@
 import { ChevronDown, ChevronRight, MessageCircleMore } from "lucide-react-native";
 import React, { memo } from "react";
 import { Pressable, View } from "react-native";
-import {
-  answersTextStyle,
-  STATUS_ICON,
-} from "~/features/recent-measurements/components/measurement-row-visuals";
+import { STATUS_ICON } from "~/features/recent-measurements/components/measurement-row-visuals";
 import { UploadFailureNote } from "~/features/recent-measurements/components/upload-failure-note";
 import type { MeasurementStatus } from "~/features/recent-measurements/hooks/use-all-measurements";
 import { uploadFailureMessageKey } from "~/features/recent-measurements/utils/upload-failure-category";
+import { otherAnswers, readingName, readingTime } from "~/shared/composition/reading-row";
 import { useTranslation } from "~/shared/i18n";
 import { AnswerData } from "~/shared/measurements/convert-cycle-answers-to-array";
-import { formatTimeAgo } from "~/shared/time/format-time-ago";
 import { cn } from "~/shared/ui/cn";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Text } from "~/shared/ui/text";
@@ -44,82 +41,65 @@ export const MeasurementRunItem = memo(function MeasurementRunItem({
   timestamp,
   status,
   failureReason = null,
-  questions,
+  questions = [],
   hasComment = false,
   expanded,
   onToggle,
 }: MeasurementRunItemProps) {
   const colors = useThemeColors();
-  const { t } = useTranslation(["common", "recentMeasurements"]);
-  const hasAnswers = questions && questions.length > 0;
-  const answersText = hasAnswers ? questions.map((q) => q.question_answer).join(" | ") : null;
+  const { t } = useTranslation(["common", "recentMeasurements", "experiments"]);
+  const title = readingName(questions) || experimentName;
+  const context = title === experimentName ? "" : experimentName;
+  const answers = otherAnswers(questions);
+  const time = readingTime(timestamp);
+  const state = t(`experiments:readings.state.${status}`);
+  const size = t("recentMeasurements:list.runMeasurementCount", { count });
+  // Replaces the children for a screen reader, so it says all that they show.
+  const spoken = [
+    title,
+    context,
+    answers,
+    size,
+    time,
+    state,
+    status === "failed" && t(uploadFailureMessageKey(failureReason)),
+    hasComment && t("recentMeasurements:accessibility.comment"),
+  ]
+    .filter(Boolean)
+    .join(", ");
   const Chevron = expanded ? ChevronDown : ChevronRight;
 
   return (
     <Pressable
       className={cn(
-        "border-border flex-row items-start border-t py-3 pl-1 pr-4",
+        "border-border min-h-12 flex-row items-start border-t py-4 pl-[22px] pr-[22px]",
         // An open run is tinted so the header plus its children read as one
         // block rather than as more measurement rows.
-        expanded ? "bg-secondary" : "bg-card",
+        expanded ? "bg-secondary" : "bg-background",
       )}
       onPress={() => onToggle(id)}
       accessibilityRole="button"
       accessibilityState={{ expanded }}
-      // The label replaces the row's children for screen readers, so it must
-      // carry what they say: experiment name and how many measurements the
-      // run collapses.
-      accessibilityLabel={t(
-        expanded
-          ? "recentMeasurements:accessibility.collapseRun"
-          : "recentMeasurements:accessibility.expandRun",
-        { name: experimentName, count },
-      )}
-      // The label above replaces the children, so the failure note below is
-      // never announced. A hint carries it without nesting one sentence in
-      // another.
-      accessibilityHint={
-        status === "failed" ? t(uploadFailureMessageKey(failureReason)) : undefined
-      }
+      accessibilityLabel={spoken}
     >
       <View className="w-7 items-center pt-0.5">
         <Chevron size={18} color={colors.mutedForeground} />
       </View>
 
       <View className="flex-1">
-        {/* Top: answers, shared by every measurement in the run */}
-        <Text
-          className={cn(
-            answersTextStyle({ state: hasAnswers }),
-            hasAnswers ? "text-foreground" : "text-muted-foreground",
-          )}
-          numberOfLines={1}
-        >
-          {hasAnswers ? answersText : t("recentMeasurements:list.noQuestionsAnswered")}
-        </Text>
-
-        {/* Bottom row: experiment name + run size on the left, time + status right */}
-        <View className="flex-row items-center justify-between">
-          <View className="mr-2 flex-1 flex-row items-center gap-1">
-            <Text className="text-muted-foreground shrink text-sm font-normal" numberOfLines={1}>
-              {experimentName}
-            </Text>
-            {hasComment && <MessageCircleMore size={14} color={colors.mutedForeground} />}
-          </View>
-
-          <View className="flex-row items-center gap-1.5">
-            {/* Inverse of the row tint, so the pill stays visible collapsed or
-                expanded, in either scheme. */}
-            <View className={cn("rounded-full px-2 py-0.5", expanded ? "bg-card" : "bg-muted")}>
-              <Text className="text-muted-foreground text-[11px] font-bold">
-                {t("recentMeasurements:list.runMeasurementCount", { count })}
-              </Text>
-            </View>
-            <Text className="text-muted-foreground shrink-0 text-sm" numberOfLines={1}>
-              {formatTimeAgo(timestamp)}
-            </Text>
+        <Text className="text-foreground text-xl font-semibold">{title}</Text>
+        {context ? <Text className="text-foreground mt-1 text-sm">{context}</Text> : null}
+        {answers ? (
+          <Text className="text-primary mt-1 text-base font-medium">{answers}</Text>
+        ) : null}
+        <View className="mt-2 flex-row flex-wrap items-center gap-2">
+          <Text className="text-muted-foreground text-sm tabular-nums">{time}</Text>
+          <View className="flex-row items-center gap-1">
             {STATUS_ICON[status](colors)}
+            <Text className="text-foreground shrink text-sm">{state}</Text>
           </View>
+          {hasComment && <MessageCircleMore size={14} color={colors.mutedForeground} />}
+          <Text className="text-primary ml-auto text-sm font-medium">{size}</Text>
         </View>
 
         {status === "failed" && <UploadFailureNote reason={failureReason} />}

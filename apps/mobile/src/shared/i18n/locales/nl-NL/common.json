@@ -38,5 +38,22 @@
     "member": "Lid geworden",
     "requested": "Aangevraagd",
     "private": "Privé"
+  },
+  "tabs": {
+    "home": "Home",
+    "measure": "Meten",
+    "recent": "Recent",
+    "profile": "Profiel",
+    "recentUnsyncedA11y_one": "Recent, {{count}} meting niet geüpload",
+    "recentUnsyncedA11y_other": "Recent, {{count}} metingen niet geüpload"
+  },
+  "timeAgo": {
+    "now": "zojuist",
+    "minutes_one": "{{count}} minuut geleden",
+    "minutes_other": "{{count}} minuten geleden",
+    "hours_one": "{{count}} uur geleden",
+    "hours_other": "{{count}} uur geleden",
+    "days_one": "{{count}} dag geleden",
+    "days_other": "{{count}} dagen geleden"
   }
 }

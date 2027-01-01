@@ -2,6 +2,8 @@ import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { Eye, EyeOff } from "lucide-react-native";
 import React, { useState } from "react";
 import { View, TextInputProps, ViewStyle, TouchableOpacity } from "react-native";
+import { cn } from "~/shared/ui/cn";
+import { useInputAccent } from "~/shared/ui/hooks/use-input-accent";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { TextInput, Text } from "~/shared/ui/text";
 
@@ -20,9 +22,8 @@ interface InputProps extends TextInputProps {
   /** When true, renders BottomSheetTextInput instead of TextInput so the
    *  keyboard interacts correctly inside a bottom sheet. */
   asBottomSheet?: boolean;
-  /** Drop the gray surface fill, leaving just the border (e.g. a search field
-   *  that should sit flat on the page background). */
-  transparent?: boolean;
+  /** `line` is one big value on a line, for a page that asks a single question. */
+  look?: "filled" | "line";
 }
 
 export function Input({
@@ -35,26 +36,45 @@ export function Input({
   overlay,
   helper,
   asBottomSheet = false,
-  transparent = false,
+  look = "filled",
   ...props
 }: InputProps) {
   const themeColors = useThemeColors();
+  const accent = useInputAccent();
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const borderClass = error ? "border-destructive" : isFocused ? "border-primary" : "border-border";
+  const isLine = look === "line";
+  const borderClass = error
+    ? "border-destructive"
+    : isFocused
+      ? "border-primary"
+      : isLine
+        ? "border-input"
+        : "border-transparent";
   const TextComponent = (asBottomSheet ? BottomSheetTextInput : TextInput) as typeof TextInput;
 
   return (
     <View className="mb-4" style={containerStyle}>
       {label && <Text className="text-foreground mb-1.5 text-sm">{label}</Text>}
       <View
-        className={`flex-row items-center rounded-lg border ${borderClass} ${transparent ? "" : "bg-muted"}`}
+        className={cn(
+          "flex-row items-center",
+          isLine
+            ? "border-b-2"
+            : cn("bg-muted border", props.multiline ? "rounded-xl" : "rounded-full"),
+          borderClass,
+        )}
         style={overlay ? { position: "relative" } : undefined}
       >
-        {leftIcon && <View className="pl-3">{leftIcon}</View>}
+        {leftIcon && <View className="pl-4">{leftIcon}</View>}
         <TextComponent
-          className="text-foreground flex-1 px-3 py-2.5 text-base"
+          {...accent}
+          // Android text inputs ignore the logical paddings of `px-*` and `py-*`.
+          className={cn(
+            "text-foreground flex-1 pb-2.5 pt-2.5 font-sans text-base",
+            isLine ? "pl-0 pr-0" : leftIcon ? "pl-2.5 pr-4" : "pl-5 pr-4",
+          )}
           placeholderTextColor={themeColors.mutedForeground}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}

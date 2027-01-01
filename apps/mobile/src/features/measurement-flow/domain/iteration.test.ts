@@ -2,17 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { FlowNode } from "~/shared/measurements/flow-node";
 
 import type { AnswersSnapshot } from "./iteration";
-import {
-  findNextMandatoryStep,
-  firstManualQuestionNodeId,
-  seedNextIterationAnswer,
-} from "./iteration";
+import { carryForwardAnswers, findNextMandatoryStep, firstManualQuestionNodeId } from "./iteration";
 
 const makeQuestion = (id: string): FlowNode =>
   ({ id, type: "question", name: id, content: { kind: "text" } }) as FlowNode;
-
-const makeMultiChoice = (id: string, options: string[]): FlowNode =>
-  ({ id, type: "question", name: id, content: { kind: "multi_choice", options } }) as FlowNode;
 
 const makeInstruction = (id: string): FlowNode =>
   ({ id, type: "instruction", name: id, content: {} }) as FlowNode;
@@ -97,59 +90,50 @@ describe("findNextMandatoryStep", () => {
   });
 });
 
-describe("seedNextIterationAnswer (autoincrement)", () => {
-  const a = answers({ autoincrementSettings: { plot: true } });
-
-  it("rotates a multi_choice to the next option", () => {
-    const node = makeMultiChoice("plot", ["plot-1", "plot-2", "plot-3"]);
-    expect(
-      seedNextIterationAnswer({ node, answerValue: "plot-1", iterationCount: 0, answers: a }),
-    ).toEqual({ cycle: 1, name: "plot", value: "plot-2" });
-  });
-
-  it("wraps from the last option back to the first", () => {
-    const node = makeMultiChoice("plot", ["plot-1", "plot-2", "plot-3"]);
-    expect(
-      seedNextIterationAnswer({ node, answerValue: "plot-3", iterationCount: 0, answers: a }),
-    ).toEqual({ cycle: 1, name: "plot", value: "plot-1" });
-  });
-
-  // Regression: the "autoincrement jumps to a random plot elsewhere" bug. A
-  // stale/unrecognised prior answer must NOT wrap to options[0] (the first plot).
-  it("does not jump to the first plot when the current answer is not a known option", () => {
-    const node = makeMultiChoice("plot", ["plot-1", "plot-2", "plot-3"]);
-    const seed = seedNextIterationAnswer({
-      node,
-      answerValue: "plot-99",
-      iterationCount: 4,
-      answers: a,
+describe("Auto proceed", () => {
+  const plot = {
+    ...makeQuestion("plot"),
+    content: { kind: "multi_choice", options: ["P1", " P2", "P3", "P4 "] },
+  };
+  const next = (previous: string, options = plot.content.options) => {
+    const question = { ...plot, content: { ...plot.content, options } };
+    const a = answers({
+      answersHistory: [{ plot: previous }],
+      autoincrementSettings: { plot: true },
     });
-    expect(seed).toBeNull();
+    const carried = carryForwardAnswers({ flowNodes: [question], iterationCount: 1, answers: a });
+    const answersHistory = [...a.answersHistory, carried];
+    return {
+      answer: carried.plot,
+      step: findNextMandatoryStep({
+        fromIndex: -1,
+        flowNodes: [question, makeQuestion("q2")],
+        iterationCount: 1,
+        answers: { ...a, answersHistory },
+      }),
+    };
+  };
+
+  it.each([
+    ["P4 ", "P1"],
+    ["P1", " P2"],
+    [" P2", "P3"],
+  ])("goes on from '%s', with or without a space in the option", (previous, answer) => {
+    expect(next(previous)).toEqual({ answer, step: 1 });
   });
 
-  it("carries a remembered non-choice answer into the next iteration", () => {
-    const node = makeQuestion("note");
-    const remembered = answers({ rememberAnswerSettings: { note: true } });
-    expect(
-      seedNextIterationAnswer({
-        node,
-        answerValue: "cloudy",
-        iterationCount: 2,
-        answers: remembered,
-      }),
-    ).toEqual({ cycle: 3, name: "note", value: "cloudy" });
+  it("takes the exact option when another one differs only by a space", () => {
+    const options = ["P1 ", "P2", "P1", "P3"];
+    expect(next("P1", options)).toEqual({ answer: "P3", step: 1 });
+    expect(next("P1 ", options)).toEqual({ answer: "P2", step: 1 });
   });
 
-  it("returns null for a multi_choice without auto-increment enabled", () => {
-    const node = makeMultiChoice("plot", ["plot-1", "plot-2"]);
-    expect(
-      seedNextIterationAnswer({
-        node,
-        answerValue: "plot-1",
-        iterationCount: 0,
-        answers: answers(),
-      }),
-    ).toBeNull();
+  it("asks again when more than one option could be meant", () => {
+    expect(next("P1", ["P1 ", "P2", " P1", "P3"])).toEqual({ answer: undefined, step: 0 });
+  });
+
+  it("asks an optional question again when the last answer is no longer an option", () => {
+    expect(next("P9")).toEqual({ answer: undefined, step: 0 });
   });
 });
 

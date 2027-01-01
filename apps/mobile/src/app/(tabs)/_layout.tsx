@@ -1,125 +1,77 @@
-import { Tabs, useRouter } from "expo-router";
-import { FlaskConical, House, Workflow } from "lucide-react-native";
-import { Easing, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { NativeTabs } from "expo-router/native-tabs";
+import { View } from "react-native";
 import { DeviceSheet } from "~/features/connection/components/device-sheet";
 import { useAutoReconnect } from "~/features/connection/hooks/use-auto-reconnect";
-import { useDeviceChip } from "~/features/connection/hooks/use-device-chip";
-import { RecentTabIcon } from "~/features/recent-measurements/components/recent-tab-icon";
+import { useMeasurementCounts } from "~/features/recent-measurements/hooks/use-all-measurements";
 import { usePruneExpiredMeasurements } from "~/features/recent-measurements/hooks/use-prune-expired-measurements";
 import { WhatsNewSheet } from "~/features/release-notes/components/whats-new-sheet";
+import { useIsDevelopment } from "~/shared/device/use-is-development";
 import { useTranslation } from "~/shared/i18n";
 import { themeFonts } from "~/shared/theme/tokens.generated";
-import { AnimatedTabBar } from "~/shared/ui/animated-tab-bar";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
-import { DevIndicator } from "~/shared/ui/widgets/dev-indicator";
-import { DeviceChip } from "~/shared/ui/widgets/device-chip";
-import { OpenJiiLogo } from "~/shared/ui/widgets/openjii-logo";
+import { formatBadgeCount } from "~/shared/utils/format-badge-count";
 
-// Wired locally so the device/battery subscriptions re-render only the
-// chip, not the enclosing header/layout.
-function HeaderDeviceChip() {
-  return <DeviceChip {...useDeviceChip()} />;
-}
+import clockIcon from "../../../assets/tabs/clock.png";
+import houseIcon from "../../../assets/tabs/house.png";
+import userIcon from "../../../assets/tabs/user.png";
+import workflowIcon from "../../../assets/tabs/workflow.png";
 
 export default function TabLayout() {
-  const themeColors = useThemeColors();
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
-  const { t: tHome } = useTranslation("home");
+  const colors = useThemeColors();
+  const { t } = useTranslation("common");
+  const { unsyncedCount } = useMeasurementCounts();
+  const isDevelopment = useIsDevelopment();
 
   useAutoReconnect();
   usePruneExpiredMeasurements();
 
+  const unsyncedBadge = formatBadgeCount(unsyncedCount);
+
   return (
     <View className="flex-1">
-      <Tabs
-        tabBar={(props) => <AnimatedTabBar {...props} hidden={false} />}
-        screenOptions={{
-          animation: "fade",
-          transitionSpec: {
-            animation: "timing",
-            config: { duration: 400, easing: Easing.inOut(Easing.ease) },
-          },
-          sceneStyle: {
-            paddingBottom: 60 + insets.bottom,
-            backgroundColor: themeColors.background,
-          },
-          tabBarActiveTintColor: themeColors.primary,
-          tabBarInactiveTintColor: themeColors.mutedForeground,
-          tabBarStyle: {
-            backgroundColor: themeColors.muted,
-            borderTopColor: themeColors.border,
-            height: 60 + insets.bottom,
-            paddingBottom: insets.bottom,
-          },
-          tabBarLabelStyle: {
-            fontSize: 12,
-          },
-          headerStyle: {
-            backgroundColor: themeColors.background,
-          },
-          headerTintColor: themeColors.foreground,
-          headerTitleStyle: {
-            fontFamily: themeFonts.bold,
-            fontSize: 24,
-          },
-          headerShadowVisible: false,
-          headerRight: () => <HeaderDeviceChip />,
+      <NativeTabs
+        backBehavior="initialRoute"
+        backgroundColor={colors.background}
+        indicatorColor={colors.secondary}
+        rippleColor={colors.secondary}
+        iconColor={{ default: colors.mutedForeground, selected: colors.primary }}
+        labelVisibilityMode="labeled"
+        labelStyle={{
+          default: { fontFamily: themeFonts.medium, color: colors.mutedForeground },
+          selected: { fontFamily: themeFonts.semibold, color: colors.primary },
         }}
+        badgeBackgroundColor={colors.destructive}
+        badgeTextColor={colors.destructiveForeground}
       >
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: tHome("tab.title"),
-            tabBarLabel: "Home",
-            tabBarIcon: ({ color, size }) => <House size={size} color={color} />,
-            headerTitle: () => <OpenJiiLogo height={52} />,
-            headerTitleAlign: "left",
-          }}
-        />
-        <Tabs.Screen
-          name="measure"
-          options={{
-            title: "Measure",
-            tabBarLabel: "Measure",
-            headerShown: false,
-            tabBarIcon: ({ color, size }) => <Workflow size={size} color={color} />,
-          }}
-          listeners={{
-            // Launch the flow as a pushed screen over the tabs (native slide
-            // transition) rather than switching into a flat tab scene.
-            tabPress: (e) => {
-              e.preventDefault();
-              router.push("/measurement-flow");
-            },
-          }}
-        />
-        <Tabs.Screen
-          name="recent-measurements"
-          options={{
-            title: "Recent",
-            tabBarIcon: ({ color, size }) => <RecentTabIcon color={color} size={size} />,
-          }}
-        />
-        <Tabs.Screen
-          name="experiments"
-          options={{
-            title: "Data",
-            tabBarIcon: ({ color, size }) => <FlaskConical size={size} color={color} />,
-            href: null,
-          }}
-        />
-        <Tabs.Screen
-          name="profile"
-          options={{
-            title: "Profile",
-            tabBarIcon: ({ color, size, focused }) => (
-              <DevIndicator size={size} color={color} focused={focused} />
-            ),
-          }}
-        />
-      </Tabs>
+        <NativeTabs.Trigger name="(home)">
+          <NativeTabs.Trigger.Icon src={houseIcon} />
+          <NativeTabs.Trigger.Label>{t("tabs.home")}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="(measure)">
+          <NativeTabs.Trigger.Icon src={workflowIcon} />
+          <NativeTabs.Trigger.Label>{t("tabs.measure")}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger
+          name="(recent)"
+          accessibilityLabel={
+            unsyncedBadge ? t("tabs.recentUnsyncedA11y", { count: unsyncedCount }) : undefined
+          }
+        >
+          <NativeTabs.Trigger.Icon src={clockIcon} />
+          <NativeTabs.Trigger.Label>{t("tabs.recent")}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Badge hidden={!unsyncedBadge}>
+            {unsyncedBadge}
+          </NativeTabs.Trigger.Badge>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="(profile)">
+          <NativeTabs.Trigger.Icon src={userIcon} />
+          <NativeTabs.Trigger.Label>{t("tabs.profile")}</NativeTabs.Trigger.Label>
+          {/* `hidden` only works on a badge without text, so the text has to go as well. */}
+          <NativeTabs.Trigger.Badge hidden={!isDevelopment}>
+            {isDevelopment ? "DEV" : undefined}
+          </NativeTabs.Trigger.Badge>
+        </NativeTabs.Trigger>
+      </NativeTabs>
 
       <DeviceSheet />
       <WhatsNewSheet />

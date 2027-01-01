@@ -5,13 +5,17 @@ import { describe, expect, it } from "vitest";
 import { AlertDialog, showAlert } from "./AlertDialog";
 
 const tapBeside = () => fireEvent.press(screen.getByTestId("alert-backdrop"));
+const pressBack = () => fireEvent(screen.getByTestId("alert-backdrop"), "requestClose");
 
 describe("AlertDialog", () => {
-  it("closes on a tap beside the message", () => {
+  it.each([
+    ["a tap beside the message", tapBeside],
+    ["Back", pressBack],
+  ])("closes on %s", (_, close) => {
     render(<AlertDialog />);
     act(() => showAlert("Title", "Message"));
 
-    tapBeside();
+    close();
 
     expect(screen.queryByText("Message")).toBeNull();
   });
@@ -21,9 +25,21 @@ describe("AlertDialog", () => {
     act(() => showAlert("Title", "Message", [{ text: "Dismiss" }], { dismissible: false }));
 
     tapBeside();
+    pressBack();
     expect(screen.getByText("Message")).toBeTruthy();
 
     fireEvent.press(screen.getByText("Dismiss"));
     expect(screen.queryByText("Message")).toBeNull();
+  });
+
+  it("lets Back close the next message again", () => {
+    render(<AlertDialog />);
+    act(() => showAlert("First", "Message", [{ text: "Dismiss" }], { dismissible: false }));
+    fireEvent.press(screen.getByText("Dismiss"));
+    act(() => showAlert("Second", "Message"));
+
+    pressBack();
+
+    expect(screen.queryByText("Second")).toBeNull();
   });
 });

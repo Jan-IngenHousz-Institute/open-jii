@@ -1,6 +1,5 @@
 import React from "react";
 import { View } from "react-native";
-import { themeFonts } from "~/shared/theme/tokens.generated";
 import { Avatar } from "~/shared/ui/Avatar";
 import { Text } from "~/shared/ui/text";
 
@@ -20,24 +19,18 @@ function initialsFrom(name: string | undefined): string {
 
 export function ProfileIdentity({ name, email, imageUri }: ProfileIdentityProps) {
   return (
-    <View className="my-6 items-center">
+    <View className="mb-8 mt-3 flex-row items-center gap-4">
       <Avatar
         uri={imageUri}
         initials={initialsFrom(name)}
-        size={80}
+        size={64}
         backgroundClassName="bg-secondary"
         textClassName="text-secondary-foreground"
       />
-      <Text
-        className="text-foreground mb-1 mt-3"
-        style={{ fontFamily: themeFonts.bold, fontSize: 18 }}
-        numberOfLines={1}
-      >
-        {name}
-      </Text>
-      <Text className="text-muted-foreground text-[13px]" numberOfLines={1}>
-        {email}
-      </Text>
+      <View className="min-w-0 flex-1">
+        <Text className="text-foreground text-[22px] font-semibold leading-[28px]">{name}</Text>
+        <Text className="text-muted-foreground text-[14px]">{email}</Text>
+      </View>
     </View>
   );
 }

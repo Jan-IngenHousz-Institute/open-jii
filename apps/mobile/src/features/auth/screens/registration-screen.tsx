@@ -238,7 +238,7 @@ export default function RegistrationScreen() {
           <OfflineBanner online={online} checking={retryingConnection} onRetry={retryConnection} />
           {step === "form" ? (
             <>
-              <Text className="text-foreground mb-2 text-2xl font-bold">
+              <Text className="text-foreground mb-2 text-2xl font-semibold">
                 {t("auth:registration.title")}
               </Text>
               <Text className="text-muted-foreground mb-6 text-sm leading-5">
@@ -298,7 +298,7 @@ export default function RegistrationScreen() {
                   <Text className="text-destructive text-sm">
                     {t("auth:registration.termsUnavailable")}
                   </Text>
-                  <Button onPress={retryTerms} title={t("common:retry")} variant="outline" />
+                  <Button onPress={retryTerms} title={t("common:retry")} variant="secondary" />
                 </View>
               ) : terms?.json ? (
                 <View>
@@ -349,7 +349,7 @@ export default function RegistrationScreen() {
               >
                 <MaterialIcons name="arrow-back" size={24} color={themeColors.foreground} />
               </Pressable>
-              <Text className="text-foreground mb-4 text-2xl font-bold">
+              <Text className="text-foreground mb-4 text-2xl font-semibold">
                 {t("auth:checkEmailTitle")}
               </Text>
               <Text className="text-muted-foreground mb-5 text-sm leading-5">

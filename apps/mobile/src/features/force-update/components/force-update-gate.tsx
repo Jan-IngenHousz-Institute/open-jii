@@ -55,33 +55,24 @@ function ForceUpdateScreen({ gate }: { gate: PageForceUpdateFieldsFragment }) {
         contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero: concentric brand rings around the update icon */}
         <View className="mb-7 items-center">
-          <View className="bg-primary/5 h-28 w-28 items-center justify-center rounded-full">
-            <View className="bg-primary/10 h-20 w-20 items-center justify-center rounded-full">
-              <View className="bg-primary/20 h-14 w-14 items-center justify-center rounded-full">
-                <ArrowUpCircle size={32} color={themeColors.primary} />
-              </View>
-            </View>
-          </View>
+          <ArrowUpCircle size={48} color={themeColors.primary} />
         </View>
 
-        <Text className="text-foreground mb-2 text-center text-3xl font-bold">
+        <Text className="text-foreground mb-2 text-center text-3xl font-semibold">
           {gate.title ?? t("title")}
         </Text>
 
-        {/* Current → required version pills */}
+        {/* Current → required version */}
         {gate.minVersion ? (
           <View className="mb-6 flex-row items-center justify-center gap-2">
             {running ? (
-              <View className="bg-muted rounded-full px-3 py-1">
-                <Text className="text-muted-foreground text-xs font-medium">v{running}</Text>
-              </View>
+              <Text className="text-muted-foreground text-[15px] tabular-nums">v{running}</Text>
             ) : null}
             {running ? <ArrowRight size={14} color={themeColors.foreground} /> : null}
-            <View className="bg-primary/10 rounded-full px-3 py-1">
-              <Text className="text-primary text-xs font-semibold">v{gate.minVersion}+</Text>
-            </View>
+            <Text className="text-primary text-[15px] font-semibold tabular-nums">
+              v{gate.minVersion}+
+            </Text>
           </View>
         ) : null}
 
@@ -99,7 +90,6 @@ function ForceUpdateScreen({ gate }: { gate: PageForceUpdateFieldsFragment }) {
       <Button
         title={gate.updateCta?.label ?? t("cta")}
         variant="primary"
-        size="lg"
         isDisabled={!url}
         onPress={() => {
           if (!url) return;

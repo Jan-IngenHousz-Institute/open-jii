@@ -2,12 +2,13 @@ import React from "react";
 import { Modal, Pressable, View } from "react-native";
 import { create } from "zustand";
 import { Button } from "~/shared/ui/Button";
+import type { ButtonVariant } from "~/shared/ui/Button";
 import { Text } from "~/shared/ui/text";
 
 interface AlertButton {
   text: string;
   onPress?: () => void;
-  variant?: "primary" | "ghost" | "danger";
+  variant?: ButtonVariant;
 }
 
 interface AlertState {
@@ -19,7 +20,7 @@ interface AlertState {
 }
 
 interface AlertOptions {
-  /** Whether a tap beside the message closes it. Defaults to true. */
+  /** Whether Back or a tap beside the message closes it. Defaults to true. */
   dismissible?: boolean;
 }
 
@@ -56,6 +57,7 @@ export function showAlert(
 
 export function AlertDialog() {
   const { visible, title, message, buttons, dismissible, hide } = useAlertStore();
+  const close = dismissible ? hide : undefined;
 
   const handlePress = (button: AlertButton) => {
     hide();
@@ -63,17 +65,30 @@ export function AlertDialog() {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={close}
+    >
       <Pressable
         testID="alert-backdrop"
         className="bg-brand-chrome/50 flex-1 items-center justify-center"
-        onPress={dismissible ? hide : undefined}
+        onPress={close}
+        accessible={false}
       >
         <Pressable
-          className="bg-card w-[85%] max-w-sm rounded-xl p-4 pb-2.5"
+          className="bg-card w-[85%] max-w-sm rounded-xl p-4"
+          accessible={false}
           onPress={(e) => e.stopPropagation()}
         >
-          <Text className="text-card-foreground mb-2 text-left text-lg font-semibold">{title}</Text>
+          <Text
+            accessibilityRole="header"
+            className="text-card-foreground mb-2 text-left text-lg font-semibold"
+          >
+            {title}
+          </Text>
           <Text className="text-card-foreground mb-4 text-left text-sm font-normal">{message}</Text>
 
           <View className="gap-3.5">

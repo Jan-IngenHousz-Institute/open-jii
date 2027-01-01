@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
-import { Card } from "~/shared/ui/Card";
 import { Text } from "~/shared/ui/text";
 
 /**
@@ -59,18 +58,18 @@ interface FailureCardProps {
 
 export function FailureCard({ message, actionLabel, onAction, actionDisabled }: FailureCardProps) {
   return (
-    <Card padded>
-      <Text className="text-foreground text-center text-[14px] leading-5">{message}</Text>
+    <View className="py-6">
+      <Text className="text-foreground text-center text-base leading-6">{message}</Text>
       {actionLabel && onAction ? (
         <View className="mt-4">
           <Button
             title={actionLabel}
             onPress={onAction}
-            variant="light"
+            variant="secondary"
             isDisabled={actionDisabled}
           />
         </View>
       ) : null}
-    </Card>
+    </View>
   );
 }

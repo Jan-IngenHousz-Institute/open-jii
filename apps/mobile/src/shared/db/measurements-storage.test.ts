@@ -347,6 +347,50 @@ describe("measurements-storage", () => {
         );
     }
 
+    it("returns one day by its moments, whatever the status or the day stored with it", async () => {
+      insertListRow("late", "pending", "2026-01-02T12:00:00.000Z");
+      insertListRow("midnight", "successful", "2026-01-01T23:00:00.000Z");
+      insertListRow("just-before", "successful", "2026-01-01T22:59:59.999Z");
+      insertListRow("next-midnight", "successful", "2026-01-02T23:00:00.000Z");
+      sqlite.exec("UPDATE measurements SET day_key = '2025-12-31'");
+
+      const mod = await import("~/shared/db/measurements-storage");
+      const rows = await mod.getMeasurementsOfDay({
+        from: new Date("2026-01-01T23:00:00.000Z"),
+        to: new Date("2026-01-02T23:00:00.000Z"),
+      });
+
+      expect(rows.map((r) => [r.id, r.status])).toEqual([
+        ["midnight", "successful"],
+        ["late", "pending"],
+      ]);
+    });
+
+    it("counts a reading without a readable time on the day it was saved", async () => {
+      insertListRow("unreadable", "pending", "not a time");
+      const mod = await import("~/shared/db/measurements-storage");
+      const from = new Date(2026, 0, 2);
+      sqlite.prepare("UPDATE measurements SET day_key = ?").run("2026-01-02");
+
+      const ids = async (day: { from: Date; to: Date }) =>
+        (await mod.getMeasurementsOfDay(day)).map((r) => r.id);
+
+      expect(await ids({ from, to: new Date(2026, 0, 3) })).toEqual(["unreadable"]);
+      expect(await ids({ from: new Date(2026, 0, 3), to: new Date(2026, 0, 4) })).toEqual([]);
+    });
+
+    it("rejects when a day cannot be read, so Home does not show it as empty", async () => {
+      const mod = await import("~/shared/db/measurements-storage");
+      const logSpy = vi.spyOn(console, "error").mockImplementation(vi.fn());
+      sqlite.prepare("DROP TABLE measurements").run();
+
+      await expect(
+        mod.getMeasurementsOfDay({ from: new Date(2026, 0, 2), to: new Date(2026, 0, 3) }),
+      ).rejects.toThrow();
+      await expect(mod.getMeasurementsByStatus(["pending"], { limit: 50 })).rejects.toThrow();
+      logSpy.mockRestore();
+    });
+
     it("returns rows ordered DESC by timestamp", async () => {
       insertListRow("a", "successful", "2026-01-01T08:00:00Z");
       insertListRow("b", "successful", "2026-01-01T12:00:00Z");
@@ -370,6 +414,73 @@ describe("measurements-storage", () => {
       expect(page1).toHaveLength(2);
       expect(page2).toHaveLength(2);
       expect(page1[0].id).not.toBe(page2[0].id);
+    });
+
+    it("narrows to one experiment by its topic, both shapes the app has published", async () => {
+      const ts = "2026-01-01T10:00:00Z";
+      insertRow("current", "failed", {
+        topic: "experiment/data_ingest/v1/exp-1/mobile/1.2.0/phone",
+        timestamp: ts,
+      });
+      insertRow("legacy", "successful", {
+        topic: "experiment/data_ingest/v1/exp-1/multispeq/v1.0/client/proto",
+        timestamp: ts,
+      });
+      insertRow("longer-id", "failed", {
+        topic: "experiment/data_ingest/v1/exp-10/mobile/1.2.0/phone",
+        timestamp: ts,
+      });
+
+      const mod = await import("~/shared/db/measurements-storage");
+      const rows = await mod.getMeasurementsList(["pending", "failed", "successful"], {
+        limit: 50,
+        offset: 0,
+        experimentId: "exp-1",
+      });
+
+      expect(rows.map((r) => r.id).sort()).toEqual(["current", "legacy"]);
+    });
+
+    describe("getMeasurementsByStatus", () => {
+      const ORDER = ["failed", "pending", "successful"] as const;
+
+      it("lists one status after the other, newest first within each", async () => {
+        insertRow("s-new", "successful", { timestamp: "2026-01-05T10:00:00Z" });
+        insertRow("p-old", "pending", { timestamp: "2026-01-01T10:00:00Z" });
+        insertRow("p-new", "pending", { timestamp: "2026-01-02T10:00:00Z" });
+        insertRow("f", "failed", { timestamp: "2026-01-01T09:00:00Z" });
+
+        const mod = await import("~/shared/db/measurements-storage");
+        const rows = await mod.getMeasurementsByStatus(ORDER, { limit: 50 });
+
+        expect(rows.map((r) => r.id)).toEqual(["f", "p-new", "p-old", "s-new"]);
+      });
+
+      it("continues behind the cursor, across rows that share a timestamp", async () => {
+        for (const id of ["a", "b", "c"]) {
+          insertRow(id, "failed", { timestamp: "2026-01-01T10:00:00Z" });
+        }
+        insertRow("p", "pending", { timestamp: "2026-01-01T10:00:00Z" });
+
+        const mod = await import("~/shared/db/measurements-storage");
+        const first = await mod.getMeasurementsByStatus(ORDER, { limit: 2 });
+        const second = await mod.getMeasurementsByStatus(ORDER, { limit: 2, after: first[1] });
+
+        expect([...first, ...second].map((r) => r.id)).toEqual(["c", "b", "a", "p"]);
+      });
+
+      it("does not skip unloaded rows when loaded ones settle in between", async () => {
+        for (let i = 0; i < 4; i++) {
+          insertRow(`p${i}`, "pending", { timestamp: `2026-01-0${i + 1}T10:00:00Z` });
+        }
+
+        const mod = await import("~/shared/db/measurements-storage");
+        const first = await mod.getMeasurementsByStatus(ORDER, { limit: 2 });
+        for (const row of first) await mod.markAsSuccessful(row.id);
+        const second = await mod.getMeasurementsByStatus(ORDER, { limit: 2, after: first[1] });
+
+        expect(second.map((r) => r.id)).toEqual(["p1", "p0"]);
+      });
     });
 
     it("parses questions_text from the plain column (no Zod, no decompression)", async () => {
@@ -478,14 +589,12 @@ describe("measurements-storage", () => {
       expect(rows).toEqual([]);
     });
 
-    it("returns empty array and logs when the underlying query throws", async () => {
+    it("logs and rejects when the underlying query throws", async () => {
       const mod = await import("~/shared/db/measurements-storage");
       sqlite.prepare("DROP TABLE measurements").run();
       const consoleSpy = vi.spyOn(console, "error").mockImplementation(vi.fn());
 
-      const rows = await mod.getMeasurementsList(["failed"], { limit: 50, offset: 0 });
-
-      expect(rows).toEqual([]);
+      await expect(mod.getMeasurementsList(["failed"], { limit: 50, offset: 0 })).rejects.toThrow();
       expect(consoleSpy).toHaveBeenCalledWith(
         expect.stringContaining("Failed to fetch measurements list"),
       );
@@ -673,15 +782,13 @@ describe("measurements-storage", () => {
       expect(counts).toEqual({ pending: 0, failed: 0, successful: 0 });
     });
 
-    it("returns zeros and logs when the underlying query throws", async () => {
+    it("logs and rejects when the underlying query throws", async () => {
       const mod = await import("~/shared/db/measurements-storage");
       // Force the count query to throw by destroying the table mid-test.
       sqlite.prepare("DROP TABLE measurements").run();
       const consoleSpy = vi.spyOn(console, "error").mockImplementation(vi.fn());
 
-      const counts = await mod.countMeasurementsByStatus();
-
-      expect(counts).toEqual({ pending: 0, failed: 0, successful: 0 });
+      await expect(mod.countMeasurementsByStatus()).rejects.toThrow();
       expect(consoleSpy).toHaveBeenCalledWith(
         expect.stringContaining("Failed to count measurements"),
       );
@@ -871,17 +978,28 @@ describe("measurements-storage", () => {
       insertRow("other", "successful");
 
       const mod = await import("~/shared/db/measurements-storage");
-      await mod.removeMeasurements(["r1", "r2"]);
+      await mod.removeMeasurements(["r1", "r2"], ["pending", "failed"]);
 
       const rows = sqlite.prepare("SELECT id FROM measurements").all() as { id: string }[];
       expect(rows.map((r) => r.id)).toEqual(["other"]);
+    });
+
+    it("keeps a reading whose status is no longer the one that was asked about", async () => {
+      insertRow("uploaded", "successful");
+      insertRow("failed-since", "failed");
+
+      const mod = await import("~/shared/db/measurements-storage");
+      await mod.removeMeasurements(["uploaded", "failed-since"], ["successful"]);
+
+      const rows = sqlite.prepare("SELECT id FROM measurements").all() as { id: string }[];
+      expect(rows.map((r) => r.id)).toEqual(["failed-since"]);
     });
 
     it("is a no-op for an empty key list", async () => {
       insertRow("keep", "pending");
 
       const mod = await import("~/shared/db/measurements-storage");
-      await mod.removeMeasurements([]);
+      await mod.removeMeasurements([], ["pending"]);
 
       expect(sqlite.prepare("SELECT COUNT(*) AS n FROM measurements").get()).toEqual({ n: 1 });
     });
@@ -893,7 +1011,7 @@ describe("measurements-storage", () => {
       // A closed handle is the cheapest way to make the statement throw.
       sqlite.close();
 
-      await expect(mod.removeMeasurements(["r1"])).rejects.toThrow();
+      await expect(mod.removeMeasurements(["r1"], ["pending"])).rejects.toThrow();
       logSpy.mockRestore();
     });
   });

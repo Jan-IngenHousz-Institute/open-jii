@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner-native";
 import type { ScanResultEntry } from "~/features/measurement-flow/domain/flow-transitions";
 import { useMeasurements } from "~/features/recent-measurements/hooks/use-measurements";
@@ -6,13 +6,17 @@ import { buildUploadPayload } from "~/features/recent-measurements/services/buil
 import { createUnsavedMeasurementsExport } from "~/features/recent-measurements/services/export-measurements";
 import { getOutbox } from "~/shared/composition/upload";
 import type { Measurement } from "~/shared/db/measurements-storage";
+import { saveReadingPreview } from "~/shared/db/reading-previews";
+import { readingPreviewKey } from "~/shared/hooks/use-reading-preview";
 import { useTranslation } from "~/shared/i18n";
 import { getMeasurementLocation } from "~/shared/location/measurement-location";
 import { getClientMetadata } from "~/shared/measurements/client-metadata";
 import { AnswerData } from "~/shared/measurements/convert-cycle-answers-to-array";
 import { getMeasurementMqttTopic } from "~/shared/measurements/measurement-topic";
+import type { ReadingPreview } from "~/shared/measurements/reading-preview";
 import { createLogger } from "~/shared/observability/logger";
 import { whenDeviceIdentityLoaded } from "~/shared/stores/device-identity-store";
+import { useLastSavedStore } from "~/shared/stores/last-saved-store";
 import { showAlert } from "~/shared/ui/AlertDialog";
 
 const log = createLogger("measurement-upload");
@@ -29,7 +33,7 @@ function promptMeasurementFileSave(t: TFn, measurements: Measurement[]) {
       t("recentMeasurements:alerts.saveErrorMessage", { count: measurements.length }),
       [
         { text: saveLabel, variant: "primary", onPress: saveToFile },
-        { text: t("common:dismiss"), variant: "ghost" },
+        { text: t("common:dismiss"), variant: "quiet" },
       ],
       // Once the flow moves on, these readings exist nowhere else.
       { dismissible: false },
@@ -68,6 +72,7 @@ interface SharedUploadArgs {
 }
 
 export function useMeasurementUpload() {
+  const queryClient = useQueryClient();
   const { saveMeasurement } = useMeasurements();
   const { t } = useTranslation(["common", "recentMeasurements"]);
 
@@ -99,6 +104,8 @@ export function useMeasurementUpload() {
         protocolId?: string;
         protocolName?: string;
         macroContext?: Record<string, unknown>;
+        /** For the lists on this phone only; never part of the payload. */
+        preview?: ReadingPreview;
       }[];
     }) => {
       // Reject malformed input instead of resolving as a no-op. `typeof
@@ -162,7 +169,12 @@ export function useMeasurementUpload() {
         };
 
         try {
-          savedIds.push(await saveMeasurement(measurement, "pending"));
+          const id = await saveMeasurement(measurement, "pending");
+          savedIds.push(id);
+          if (result.preview) {
+            queryClient.setQueryData(readingPreviewKey(id), result.preview);
+            void saveReadingPreview(id, result.preview);
+          }
         } catch (storageError) {
           log.error("Failed to save measurement to local storage", {
             err: (storageError as Error)?.message,
@@ -177,6 +189,7 @@ export function useMeasurementUpload() {
       if (unsaved.length > 0) promptMeasurementFileSave(t, unsaved);
 
       getOutbox().enqueueMany(savedIds);
+      if (savedIds.length > 0) useLastSavedStore.getState().mark(savedIds);
 
       // Rethrow when nothing persisted so callers awaiting the upload can
       // distinguish a failed local save from success and avoid advancing the

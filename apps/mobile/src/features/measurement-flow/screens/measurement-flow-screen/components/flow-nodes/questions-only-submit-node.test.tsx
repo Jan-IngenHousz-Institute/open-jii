@@ -1,9 +1,11 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react-native";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react-native";
 import React from "react";
+import { Text } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import type { FlowNode } from "~/shared/measurements/flow-node";
+import { deferred } from "~/shared/testing/deferred";
 
 import { QuestionsOnlySubmitNode } from "./questions-only-submit-node";
 
@@ -53,6 +55,7 @@ vi.mock("~/shared/i18n", () => ({
         "measurementFlow:questionsSubmit.editComment": "Edit comment",
         "measurementFlow:questionsSubmit.addComment": "Add comment",
         "measurementFlow:questionsSubmit.flag": "Flag",
+        "recentMeasurements:flagType.needs_review": "Beoordeling nodig",
         "measurementFlow:questionsSubmit.finish": "Finish",
         "measurementFlow:questionsSubmit.uploading": "Uploading...",
         "measurementFlow:questionsSubmit.submitContinue": "Submit & Continue",
@@ -66,6 +69,26 @@ vi.mock("~/shared/i18n", () => ({
       return map[key] ?? key;
     },
   }),
+}));
+
+const modalOpened = vi.hoisted(() => vi.fn());
+vi.mock("~/shared/ui/measurement/comment-modal", () => ({
+  CommentModal: ({ visible }: { visible: boolean }) => {
+    if (visible) modalOpened("comment");
+    return null;
+  },
+}));
+vi.mock("~/shared/ui/measurement/flag-type-modal", () => ({
+  FlagTypeModal: ({
+    visible,
+    onSelect,
+  }: {
+    visible: boolean;
+    onSelect: (type: string) => void;
+  }) => {
+    if (visible) modalOpened("flag");
+    return visible ? <Text onPress={() => onSelect("needs_review")}>Pick a flag</Text> : null;
+  },
 }));
 
 const makeQuestion = (id: string, text = `${id} text`): FlowNode =>
@@ -97,6 +120,7 @@ beforeEach(() => {
   });
   uploadQuestions.mockReset();
   finishAndExit.mockReset();
+  modalOpened.mockReset();
   useExperiments.mockReturnValue({
     experiments: [{ value: "exp-1", label: "Amazing Experiment" }],
   });
@@ -108,6 +132,15 @@ beforeEach(() => {
 });
 
 describe("QuestionsOnlySubmitNode", () => {
+  it("names the chosen flag in the language of the app", () => {
+    render(<QuestionsOnlySubmitNode />);
+
+    fireEvent.press(screen.getByText("Flag"));
+    fireEvent.press(screen.getByText("Pick a flag"));
+
+    expect(screen.getByText("Beoordeling nodig")).toBeTruthy();
+  });
+
   it("renders the ReadyState overview plus Finish and Submit buttons", () => {
     useMeasurementFlowStore.setState({
       experimentId: "exp-1",
@@ -238,6 +271,98 @@ describe("QuestionsOnlySubmitNode", () => {
 
     await waitFor(() => expect(uploadQuestions).toHaveBeenCalled());
     await waitFor(() => expect(finishAndExit).toHaveBeenCalled());
+  });
+
+  describe("while the answers are saved", () => {
+    const dismissQuestionsSubmit = vi.fn();
+    const renderReview = () => {
+      dismissQuestionsSubmit.mockReset();
+      useMeasurementFlowStore.setState({
+        experimentId: "exp-1",
+        workbookRunId: "run-1",
+        workbookVersionId: "version-1",
+        flowNodes: [makeQuestion("q1")],
+        dismissQuestionsSubmit,
+      });
+      const save = deferred<void>();
+      uploadQuestions.mockReturnValue(save.promise);
+      render(<QuestionsOnlySubmitNode />);
+      return save;
+    };
+
+    it.each([
+      ["Submit & Continue", "Submit & Continue"],
+      ["Finish", "Finish"],
+      ["Submit & Continue", "Finish"],
+    ])("saves once for taps on '%s' and then '%s'", async (first, second) => {
+      const save = renderReview();
+
+      fireEvent.press(screen.getByText(first));
+      fireEvent.press(screen.getByText(second));
+      await act(async () => {
+        save.resolve();
+        await save.promise;
+      });
+      fireEvent.press(screen.getByText(second));
+
+      expect(uploadQuestions).toHaveBeenCalledOnce();
+      expect(dismissQuestionsSubmit).toHaveBeenCalledTimes(first === "Finish" ? 0 : 1);
+      expect(finishAndExit).toHaveBeenCalledTimes(first === "Finish" ? 1 : 0);
+    });
+
+    it.each(["Submit & Continue", "Finish"])(
+      "leaves a flow that was started since then alone after '%s'",
+      async (button) => {
+        const save = renderReview();
+        fireEvent.press(screen.getByText(button));
+        act(() => {
+          useMeasurementFlowStore.setState({ workbookRunId: "run-2" });
+        });
+
+        await act(async () => {
+          save.resolve();
+          await save.promise;
+        });
+
+        expect(dismissQuestionsSubmit).not.toHaveBeenCalled();
+        expect(finishAndExit).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(["q1 text", "Add comment", "Flag"])("does not open '%s'", async (target) => {
+      const navigateToQuestionFromOverview = vi.fn();
+      useMeasurementFlowStore.setState({ navigateToQuestionFromOverview });
+      const save = renderReview();
+      fireEvent.press(screen.getByText("Finish"));
+      fireEvent.press(screen.getByText(target));
+
+      expect(navigateToQuestionFromOverview).not.toHaveBeenCalled();
+      expect(modalOpened).not.toHaveBeenCalled();
+
+      await act(async () => {
+        save.reject(new Error("storage full"));
+        await save.promise.catch(() => undefined);
+      });
+      fireEvent.press(screen.getByText(target));
+      expect(
+        navigateToQuestionFromOverview.mock.calls.length + modalOpened.mock.calls.length,
+      ).toBeGreaterThan(0);
+    });
+
+    it("saves again after a save that failed", async () => {
+      const save = renderReview();
+      fireEvent.press(screen.getByText("Finish"));
+      await act(async () => {
+        save.reject(new Error("storage full"));
+        await save.promise.catch(() => undefined);
+      });
+
+      uploadQuestions.mockResolvedValue(undefined);
+      fireEvent.press(screen.getByText("Finish"));
+
+      await waitFor(() => expect(finishAndExit).toHaveBeenCalledOnce());
+      expect(uploadQuestions).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("falls back to 'Experiment' when no matching experiment is found", async () => {

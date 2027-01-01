@@ -1,9 +1,15 @@
-import React from "react";
-import { View } from "react-native";
+import React, { useMemo, useState } from "react";
+import { useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Line as SvgLine, Polyline, Text as SvgText } from "react-native-svg";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Text } from "~/shared/ui/text";
+
+interface PlotPoint {
+  x: number;
+  y: number;
+}
 
 interface ChartProps {
   name: string;
@@ -11,10 +17,11 @@ interface ChartProps {
   values: (number | null)[];
 }
 
-const CHART_WIDTH = 280;
-const CHART_HEIGHT = 240;
-const PADDING = { top: 12, right: 12, bottom: 28, left: 44 };
-const TICK_COUNT = 5;
+const CHART_HEIGHT = 200;
+const PADDING = { top: 10, right: 6, bottom: 24, left: 42 };
+const TICK_COUNT = 4;
+const TICK_FONT_SIZE = 11;
+const MAX_TICK_FONT_SCALE = 1.6;
 
 function niceNum(range: number, round: boolean): number {
   const exp = Math.floor(Math.log10(range));
@@ -44,49 +51,119 @@ function getTicks(min: number, max: number, count: number): number[] {
 }
 
 function formatTick(v: number): string {
-  if (Math.abs(v) >= 1000) return v.toExponential(1);
+  if (Math.abs(v) >= 100_000) return v.toExponential(1).replace("e+", "e");
   if (Number.isInteger(v)) return v.toString();
   return v.toPrecision(3);
 }
 
 export function Chart({ name, values }: ChartProps) {
-  const { primary, border, foreground } = useThemeColors();
+  const { primary, border, mutedForeground } = useThemeColors();
   const { t } = useTranslation("measurementFlow");
+  const fontScale = Math.min(useWindowDimensions().fontScale, MAX_TICK_FONT_SCALE);
+  const [width, setWidth] = useState(0);
 
-  // Non-finite numbers (a macro dividing by zero) are gaps, not coordinates:
-  // they would poison the axis bounds (NaN tick range, no labels).
-  const safeValues = values?.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : null));
-  const numbers = safeValues?.filter((v): v is number => v !== null) ?? [];
-  if (!safeValues || numbers.length === 0) {
-    return (
-      <View className="border-border my-5 rounded-xl border px-5 py-5">
-        <Text className="text-foreground mb-5 text-center text-xl font-bold">{name}</Text>
-        <Text className="text-foreground mt-5 text-center text-base">
+  const plot = useMemo(() => toPlot(values, width, fontScale), [values, width, fontScale]);
+
+  return (
+    <View className="gap-1.5">
+      <Text className="text-foreground text-base font-semibold">{name}</Text>
+      {plot ? (
+        <View
+          testID="chart-plot"
+          style={{ height: CHART_HEIGHT }}
+          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        >
+          {width > 0 ? (
+            <Svg width={width} height={CHART_HEIGHT}>
+              {plot.yTicks.map(({ y, label }, i) => (
+                <React.Fragment key={i}>
+                  <SvgLine
+                    x1={plot.left}
+                    y1={y}
+                    x2={width - PADDING.right}
+                    y2={y}
+                    stroke={border}
+                    strokeWidth={1}
+                  />
+                  <SvgText
+                    x={plot.left - 8}
+                    y={y + 4 * fontScale}
+                    fontSize={TICK_FONT_SIZE * fontScale}
+                    fontFamily={themeFonts.sans}
+                    fill={mutedForeground}
+                    textAnchor="end"
+                  >
+                    {label}
+                  </SvgText>
+                </React.Fragment>
+              ))}
+
+              {plot.xTicks.map(({ x, label, anchor }) => (
+                <SvgText
+                  key={anchor}
+                  x={x}
+                  y={CHART_HEIGHT - 4}
+                  fontSize={TICK_FONT_SIZE * fontScale}
+                  fontFamily={themeFonts.sans}
+                  fill={mutedForeground}
+                  textAnchor={anchor}
+                >
+                  {label}
+                </SvgText>
+              ))}
+
+              {plot.segments.map((segment, i) =>
+                segment.length === 1 ? (
+                  <Circle key={i} cx={segment[0].x} cy={segment[0].y} r={4} fill={primary} />
+                ) : (
+                  <Polyline
+                    key={i}
+                    points={segment.map((p) => `${p.x},${p.y}`).join(" ")}
+                    fill="none"
+                    stroke={primary}
+                    strokeWidth={2.5}
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                ),
+              )}
+            </Svg>
+          ) : null}
+        </View>
+      ) : (
+        <Text className="text-muted-foreground text-base">
           {t("measurementFlow:result.chart.noData")}
         </Text>
-      </View>
-    );
-  }
+      )}
+    </View>
+  );
+}
 
-  const minY = Math.min(...numbers);
-  const maxY = Math.max(...numbers);
-  const yTicks = getTicks(minY, maxY, TICK_COUNT);
-  const yMin = yTicks[0];
-  const yMax = yTicks[yTicks.length - 1];
+function toPlot(values: ChartProps["values"], width: number, fontScale: number) {
+  // Non-finite numbers (a macro dividing by zero) are gaps, not coordinates:
+  // they would poison the axis bounds (NaN tick range, no labels).
+  const series = values?.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : null)) ?? [];
+  const numbers = series.filter((v): v is number => v !== null);
+  if (numbers.length === 0) return undefined;
 
-  const plotW = CHART_WIDTH - PADDING.left - PADDING.right;
-  const plotH = CHART_HEIGHT - PADDING.top - PADDING.bottom;
+  const minY = numbers.reduce((a, b) => Math.min(a, b));
+  const maxY = numbers.reduce((a, b) => Math.max(a, b));
+  const ticks = getTicks(minY, maxY, TICK_COUNT);
+  const low = ticks[0];
+  const high = ticks[ticks.length - 1];
 
+  const left = PADDING.left * fontScale;
+  const plotWidth = Math.max(0, width - left - PADDING.right);
+  const plotHeight = CHART_HEIGHT - PADDING.top - PADDING.bottom * fontScale;
   const toX = (i: number) =>
-    PADDING.left + (safeValues.length === 1 ? plotW / 2 : (i / (safeValues.length - 1)) * plotW);
-  const toY = (v: number) =>
-    PADDING.top + (yMax === yMin ? plotH / 2 : (1 - (v - yMin) / (yMax - yMin)) * plotH);
+    left + (series.length === 1 ? plotWidth / 2 : (i / (series.length - 1)) * plotWidth);
+  const toY = (v: number) => PADDING.top + (1 - (v - low) / (high - low)) * plotHeight;
 
   // Consecutive non-null runs, so a gap breaks the line instead of dipping
   // to zero. A run of one renders as a dot.
-  const segments: { x: number; y: number }[][] = [];
-  let current: { x: number; y: number }[] = [];
-  safeValues.forEach((v, i) => {
+  const segments: PlotPoint[][] = [];
+  let current: PlotPoint[] = [];
+  series.forEach((v, i) => {
     if (v === null) {
       if (current.length > 0) segments.push(current);
       current = [];
@@ -96,71 +173,21 @@ export function Chart({ name, values }: ChartProps) {
   });
   if (current.length > 0) segments.push(current);
 
-  const xLabelIndices = [0, Math.floor(safeValues.length / 2), safeValues.length - 1].filter(
-    (v, i, a) => a.indexOf(v) === i,
-  );
+  const last = series.length - 1;
+  const middle = Math.floor(series.length / 2);
+  const xTicks = [
+    { index: 0, anchor: "start" as const },
+    ...(middle > 0 && middle < last ? [{ index: middle, anchor: "middle" as const }] : []),
+    { index: last, anchor: "end" as const },
+  ];
 
-  return (
-    <View className="border-border bg-card my-5 rounded-xl border px-5 py-5">
-      <Text className="text-foreground mb-5 text-center text-xl font-bold">{name}</Text>
-
-      <View className="bg-background h-[280px] items-center justify-center rounded-xl p-4">
-        <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
-          {yTicks.map((tick) => {
-            const y = toY(tick);
-            return (
-              <React.Fragment key={`y-${tick}`}>
-                <SvgLine
-                  x1={PADDING.left}
-                  y1={y}
-                  x2={PADDING.left + plotW}
-                  y2={y}
-                  stroke={border}
-                  strokeWidth={0.5}
-                />
-                <SvgText
-                  x={PADDING.left - 6}
-                  y={y + 3}
-                  fontSize={9}
-                  fill={foreground}
-                  textAnchor="end"
-                >
-                  {formatTick(tick)}
-                </SvgText>
-              </React.Fragment>
-            );
-          })}
-
-          {safeValues.length > 1 &&
-            xLabelIndices.map((i) => (
-              <SvgText
-                key={`x-${i}`}
-                x={toX(i)}
-                y={CHART_HEIGHT - 4}
-                fontSize={9}
-                fill={foreground}
-                textAnchor="middle"
-              >
-                {i + 1}
-              </SvgText>
-            ))}
-
-          {segments.map((segment, i) =>
-            segment.length === 1 ? (
-              <Circle key={`seg-${i}`} cx={segment[0].x} cy={segment[0].y} r={4} fill={primary} />
-            ) : (
-              <Polyline
-                key={`seg-${i}`}
-                points={segment.map((p) => `${p.x},${p.y}`).join(" ")}
-                fill="none"
-                stroke={primary}
-                strokeWidth={2}
-                strokeLinejoin="round"
-              />
-            ),
-          )}
-        </Svg>
-      </View>
-    </View>
-  );
+  return {
+    left,
+    segments,
+    yTicks: ticks.map((tick) => ({ y: toY(tick), label: formatTick(tick) })),
+    xTicks:
+      last > 0
+        ? xTicks.map(({ index, anchor }) => ({ x: toX(index), label: `${index + 1}`, anchor }))
+        : [],
+  };
 }
