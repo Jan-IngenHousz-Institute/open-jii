@@ -7043,8 +7043,7 @@
                                     "type": "object",
                                     "properties": {
                                       "text": {
-                                        "type": "string",
-                                        "minLength": 1
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -7220,14 +7219,9 @@
                                 ]
                               },
                               "sourceHandle": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "maxLength": 64
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
+                                "type": [
+                                  "string",
+                                  "null"
                                 ]
                               }
                             },
@@ -7780,8 +7774,7 @@
                                     "type": "object",
                                     "properties": {
                                       "text": {
-                                        "type": "string",
-                                        "minLength": 1
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -7957,14 +7950,9 @@
                                 ]
                               },
                               "sourceHandle": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "maxLength": 64
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
+                                "type": [
+                                  "string",
+                                  "null"
                                 ]
                               }
                             },
@@ -8517,8 +8505,7 @@
                                     "type": "object",
                                     "properties": {
                                       "text": {
-                                        "type": "string",
-                                        "minLength": 1
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -8694,14 +8681,9 @@
                                 ]
                               },
                               "sourceHandle": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "maxLength": 64
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
+                                "type": [
+                                  "string",
+                                  "null"
                                 ]
                               }
                             },

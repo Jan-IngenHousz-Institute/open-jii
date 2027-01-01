@@ -481,15 +481,17 @@ describe("timed list save compatibility", () => {
   it("rejects grouped list points and non-Y lists", () => {
     const timed = { ...legacy.dataSources[0], timedList: true };
     expect(
-      zExperimentChartDataConfig.safeParse({
+      zExperimentChartDataConfigForWrite.safeParse({
         ...legacy,
         dataSources: [timed],
         aggregation: { functions: [{ column: "v", function: "avg" }] },
       }).success,
     ).toBe(false);
     expect(
-      zExperimentChartDataConfig.safeParse({ ...legacy, dataSources: [{ ...timed, role: "x" }] })
-        .success,
+      zExperimentChartDataConfigForWrite.safeParse({
+        ...legacy,
+        dataSources: [{ ...timed, role: "x" }],
+      }).success,
     ).toBe(false);
   });
 });

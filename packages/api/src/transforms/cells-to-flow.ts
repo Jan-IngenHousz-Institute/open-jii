@@ -15,6 +15,11 @@ export interface DerivedFlowGraph {
   edges: FlowEdge[];
 }
 
+// Postgres refuses half of a surrogate pair in jsonb, so a cut through one drops the whole pair.
+function cutToNodeLabel(text: string): string {
+  return text.slice(0, 64).replace(/[\uD800-\uDBFF]$/, "");
+}
+
 function makeEdge(source: string, target: string, label?: string, sourceHandle?: string): FlowEdge {
   const id = sourceHandle ? `e-${source}-${sourceHandle}-${target}` : `e-${source}-${target}`;
   return {
@@ -43,7 +48,7 @@ function cellToNode(cell: WorkbookCell, isStart: boolean): FlowNode | null {
         cell.id,
         "measurement",
         cell.payload.name?.trim()
-          ? cell.payload.name.slice(0, 64)
+          ? cutToNodeLabel(cell.payload.name)
           : `Protocol ${cell.payload.protocolId.slice(0, 8)}`,
         { protocolId: cell.payload.protocolId },
         isStart,
@@ -53,10 +58,7 @@ function cellToNode(cell: WorkbookCell, isStart: boolean): FlowNode | null {
       // Inline command rides the existing measurement node so old apps drop it
       // cleanly (unknown content) rather than choking on a new node type.
       const source = cell.payload.name?.trim() ? cell.payload.name : cell.payload.content;
-      const label = source
-        .replace(/[\r\n]+/g, " ")
-        .trim()
-        .slice(0, 64);
+      const label = cutToNodeLabel(source.replace(/[\r\n]+/g, " ").trim());
       return makeNode(
         cell.id,
         "measurement",
@@ -72,7 +74,7 @@ function cellToNode(cell: WorkbookCell, isStart: boolean): FlowNode | null {
         cell.id,
         "analysis",
         cell.payload.name?.trim()
-          ? cell.payload.name.slice(0, 64)
+          ? cutToNodeLabel(cell.payload.name)
           : `Macro ${cell.payload.macroId.slice(0, 8)}`,
         { macroId: cell.payload.macroId },
         isStart,
@@ -91,7 +93,7 @@ function cellToNode(cell: WorkbookCell, isStart: boolean): FlowNode | null {
       return makeNode(
         cell.id,
         "instruction",
-        cell.content.slice(0, 64),
+        cutToNodeLabel(cell.content),
         { text: cell.content },
         isStart,
       );

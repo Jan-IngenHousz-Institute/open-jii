@@ -48,21 +48,20 @@ describe("ExperimentFlowsController", () => {
       await testApp.get(path).withoutAuth().expect(StatusCodes.UNAUTHORIZED);
     });
 
-    it("reads a stored flow that a save would refuse", async () => {
+    const refusedNodes: ExperimentFlowGraph["nodes"] = [
+      {
+        id: "n1",
+        type: "question",
+        name: "Leaf temperature at the youngest fully expanded leaf, on the sunlit side",
+        content: { kind: "open_ended", text: "?", required: false },
+        isStart: true,
+      },
+      { id: "n1", type: "instruction", name: "Read", content: { text: "" }, isStart: true },
+    ];
+
+    it.each(refusedNodes)("reads a stored $type that a save would refuse", async (node) => {
       const { experiment } = await testApp.createExperiment({ name: "Exp", userId: ownerId });
-      const longLabel = "Leaf temperature at the youngest fully expanded leaf, on the sunlit side";
-      const graph: ExperimentFlowGraph = {
-        nodes: [
-          {
-            id: "n1",
-            type: "question",
-            name: longLabel,
-            content: { kind: "open_ended", text: "?", required: false },
-            isStart: true,
-          },
-        ],
-        edges: [],
-      };
+      const graph: ExperimentFlowGraph = { nodes: [node], edges: [] };
       await testApp.database.insert(flows).values({ experimentId: experiment.id, graph });
       const path = testApp.resolveOrpcPath(contract.experiments.getFlow, { id: experiment.id });
 

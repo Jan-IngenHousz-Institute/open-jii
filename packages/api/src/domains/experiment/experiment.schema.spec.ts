@@ -432,10 +432,26 @@ describe("Experiment Schema", () => {
           edges: [{ id: "e1", source: "n1", target: "n2", label: "y".repeat(70) }],
         },
       },
+      {
+        rule: "an instruction without text",
+        graph: {
+          nodes: [
+            { id: "n1", type: "instruction", name: "Read", content: { text: "" }, isStart: true },
+          ],
+          edges: [],
+        },
+      },
+      {
+        rule: "a source handle over 64 characters",
+        graph: {
+          nodes: [question("n1", "A", true), question("n2", "B", false)],
+          edges: [{ id: "e1", source: "n1", target: "n2", sourceHandle: "p".repeat(70) }],
+        },
+      },
     ])(
       "zExperimentFlowGraph reads a stored flow with $rule that the input refuses",
       ({ graph }) => {
-        expect(zExperimentFlowGraph.safeParse(graph).success).toBe(true);
+        expect(zExperimentFlowGraph.parse(graph)).toEqual(graph);
         expect(zExperimentFlowGraphInput.safeParse(graph).success).toBe(false);
       },
     );

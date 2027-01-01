@@ -200,7 +200,8 @@ export const zExperimentFlowNode = z.object({
   name: z.string(),
   content: z.union([
     zExperimentQuestionContent,
-    zExperimentInstructionContent,
+    // Flows derived from blank markdown cells were stored with empty text.
+    z.object({ text: z.string() }),
     zExperimentMeasurementContent,
     zExperimentMeasurementCommandContent,
     zExperimentAnalysisContent,
@@ -222,6 +223,14 @@ const zExperimentFlowNodeInput = zExperimentFlowNode.extend({
     .string()
     .min(1, "Node label is required")
     .max(64, "Node label must be 64 characters or less"),
+  content: z.union([
+    zExperimentQuestionContent,
+    zExperimentInstructionContent,
+    zExperimentMeasurementContent,
+    zExperimentMeasurementCommandContent,
+    zExperimentAnalysisContent,
+    zExperimentBranchContent,
+  ]),
 });
 
 export const zExperimentFlowEdge = z.object({
@@ -229,11 +238,12 @@ export const zExperimentFlowEdge = z.object({
   source: z.string().min(1),
   target: z.string().min(1),
   label: z.string().optional().nullable(),
-  sourceHandle: z.string().max(64).optional().nullable(),
+  sourceHandle: z.string().optional().nullable(),
 });
 
 const zExperimentFlowEdgeInput = zExperimentFlowEdge.extend({
   label: z.string().max(64, "Edge label must be 64 characters or less").optional().nullable(),
+  sourceHandle: z.string().max(64).optional().nullable(),
 });
 
 // Output schemas use this plain graph: a stored flow must serialize even when it breaks a rule a

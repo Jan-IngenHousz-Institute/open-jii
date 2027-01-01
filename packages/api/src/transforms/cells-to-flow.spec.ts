@@ -145,6 +145,37 @@ describe("cellsToFlowGraph", () => {
     expect(nodes.map((node) => node.name)).toEqual(["n".repeat(64), "n".repeat(64)]);
   });
 
+  it.each([
+    { where: "across the cut", text: `${"n".repeat(63)}🌱 leaf`, label: "n".repeat(63) },
+    { where: "before the cut", text: `${"n".repeat(62)}🌱 leaf`, label: `${"n".repeat(62)}🌱` },
+  ])("keeps whole characters in every label with an emoji $where", ({ text, label }) => {
+    const cells: WorkbookCell[] = [
+      {
+        id: "p1",
+        type: "protocol",
+        isCollapsed: false,
+        payload: { protocolId: uuidA, version: 1, name: text },
+      },
+      {
+        id: "m1",
+        type: "macro",
+        isCollapsed: false,
+        payload: { macroId: uuidB, language: "python", name: text },
+      },
+      {
+        id: "c1",
+        type: "command",
+        isCollapsed: false,
+        payload: { format: "string", content: text },
+      },
+      { id: "md1", type: "markdown", isCollapsed: false, content: text },
+    ];
+
+    const { nodes } = cellsToFlowGraph(cells);
+
+    expect(nodes.map((node) => node.name)).toEqual([label, label, label, label]);
+  });
+
   it("skips output cells", () => {
     const cells: WorkbookCell[] = [
       { id: "o1", type: "output", isCollapsed: false, producedBy: "p1" },

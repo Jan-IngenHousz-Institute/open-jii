@@ -115,6 +115,21 @@ describe("AttachWorkbookUseCase", () => {
     expect(flow.value?.graph.edges).toHaveLength(0);
   });
 
+  it("attaches a workbook whose text has an emoji where the step label is cut", async () => {
+    const start = "n".repeat(63);
+    const workbook = await testApp.createWorkbook({
+      name: "Emoji Workbook",
+      cells: [{ id: "md1", type: "markdown", content: `${start}🌱 leaf`, isCollapsed: false }],
+      createdBy: adminUserId,
+    });
+
+    assertSuccess(await useCase.execute(experimentId, workbook.id, adminUserId));
+
+    const flow = await flowRepo.getByExperimentId(experimentId);
+    assertSuccess(flow);
+    expect(flow.value?.graph.nodes[0].name).toBe(start);
+  });
+
   /**
    * A second experiment on the same workbook, administered by someone else and by the
    * acting admin, who must not hear about their own save; and a co-admin on the first,
