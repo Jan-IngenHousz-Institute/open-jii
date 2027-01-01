@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import type * as AuthServer from "@repo/auth/server";
 import { db, eq, users } from "@repo/database";
 
-import { assertSuccess } from "../common/utils/fp-utils";
-import { TestHarness } from "../test/test-harness";
-import { CreateUserProfileUseCase } from "./application/use-cases/create-user-profile/create-user-profile";
+import { assertSuccess } from "../../common/utils/fp-utils";
+import { TestHarness } from "../../test/test-harness";
+import { CreateUserProfileUseCase } from "../application/use-cases/create-user-profile/create-user-profile";
 
 // `src/test/setup.ts` mocks `@repo/auth/server`; this is the instance the backend serves.
 const { auth } = await vi.importActual<typeof AuthServer>("@repo/auth/server");

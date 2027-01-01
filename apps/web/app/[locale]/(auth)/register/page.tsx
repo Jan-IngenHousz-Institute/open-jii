@@ -49,7 +49,7 @@ export default async function UserRegistrationPage(props: {
     redirect(destination === "/platform" ? `/${locale}/platform` : destination);
   }
 
-  const emailOnly = registered && session.user.emailVerified && !hasValidEmail;
+  const emailOnly = registered && !hasValidEmail;
 
   // Fetch terms and conditions data
   const termsData = await TermsAndConditionsDialog({ locale });

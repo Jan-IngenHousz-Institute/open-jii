@@ -72,14 +72,19 @@ describe("RegisterPage", () => {
   });
 
   it.each([
-    [true, "registration email"],
-    [false, "registration"],
-  ])("without a usable address, registered %s gets the %s form", async (registered, name) => {
-    const user = { registered, email: "0000-0002-1825-0097", emailVerified: true };
-    vi.mocked(auth).mockResolvedValue(createSession({ user }));
-    render(await RegisterPage(props));
-    expect(screen.getByRole("form", { name })).toBeInTheDocument();
-  });
+    [true, true, "registration email"],
+    [true, false, "registration email"],
+    [false, true, "registration"],
+    [false, false, "registration"],
+  ])(
+    "without a usable address, registered %s and emailVerified %s gets the %s form",
+    async (registered, emailVerified, name) => {
+      const user = { registered, email: "0000-0002-1825-0097", emailVerified };
+      vi.mocked(auth).mockResolvedValue(createSession({ user }));
+      render(await RegisterPage(props));
+      expect(screen.getByRole("form", { name })).toBeInTheDocument();
+    },
+  );
 
   it.each(["test@example.com", "0000-0002-1825-0097"])(
     "lets an account marked registered without a profile finish registration with %s",
