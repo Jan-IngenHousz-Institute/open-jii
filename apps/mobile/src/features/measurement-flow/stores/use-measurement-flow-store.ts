@@ -20,7 +20,6 @@ import {
   previousStepState,
   recordBranchJumpState,
   recordBranchVisitState,
-  recordDevicePlanState,
   recordScanState,
   resetFlowState,
   retryIterationState,
@@ -170,8 +169,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
       setCellOutput: (cellId, data) =>
         set((state) => ({ cellOutputs: { ...state.cellOutputs, [cellId]: data } })),
 
-      setDevicePlan: (plan, consumedNodeIds) =>
-        set((state) => recordDevicePlanState(state, plan, consumedNodeIds)),
+      setDevicePlan: (plan, consumedNodeIds) => set({ devicePlan: plan, consumedNodeIds }),
 
       completeDevicePlan: () => set({ devicePlan: undefined }),
 

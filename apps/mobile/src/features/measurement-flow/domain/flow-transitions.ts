@@ -35,7 +35,7 @@ export interface DevicePlanEntry {
 
 /** A round in which each device ran the protocol that a device-scoped branch gave it. */
 export interface Dispatch {
-  branchId: string;
+  branchTurn: number;
   /** The other protocols of the round, which are skipped after it. */
   consumedNodeIds: string[];
   /** Names the devices, so it is NOT persisted. */
@@ -102,9 +102,8 @@ export interface FlowState {
   devicePlan?: DevicePlanEntry[];
   // Dispatch targets already executed this round; nextStep skips each once.
   consumedNodeIds: string[];
-  // The dispatches of this iteration by the step that measured the round, kept
-  // after the round is done and its skips are used up.
-  dispatches: Record<string, Dispatch>;
+  // Keyed by the visit in passedNodeIds. Two rounds at the same step can use different plans.
+  dispatches: Record<number, Dispatch>;
   // The steps of this iteration in the order they were passed: answered questions,
   // measurements and commands with a result, accepted macros and branches that
   // decided. In a loop a step is listed each time.
@@ -322,58 +321,78 @@ export function returnToOverviewState(state: FlowState): Partial<FlowState> {
     return { isQuestionsSubmitPending: true, isFromOverview: false, branchReturnStack: [] };
   }
   const { flowNodes, currentFlowStep, passedNodeIds } = state;
+  if (state.isFromOverview && state.overviewReturnStep === undefined) {
+    // Older versions lost the return position during an edit. Start the reading
+    // again without carrying results that belonged to the previous answer.
+    return { ...retryIterationState(), currentFlowStep: firstCertainStep(state) };
+  }
   const from = state.overviewReturnStep ?? firstCertainStep(state);
   const answered = passedNodeIds.lastIndexOf(flowNodes[currentFlowStep]?.id);
-  const starts = passedNodeIds.flatMap((id, turn) => {
-    const step = stepOf(state, id);
+  // Older saves have no question visits. Workbook order alone cannot reconstruct a
+  // loop or tell which protocols ran together. Re-enter on the known path instead
+  // of broadcasting a protocol that the original branch might have skipped.
+  if (
+    answered === -1 &&
+    (Object.entries(state.branchVisitCounts).some(
+      ([id, count]) => count > 1 || stepOf(state, id) > from,
+    ) ||
+      Object.values(state.dispatches).some((round) => !round.plan))
+  ) {
+    return { ...retryIterationState(), currentFlowStep: firstCertainStep(state) };
+  }
+  const starts = restartTurns(state);
+  let earliest = passedNodeIds.length;
+  for (const [turn, id] of passedNodeIds.entries()) {
     // A branch can jump over the question. Then the order of the workbook counts.
+    const step = stepOf(state, id);
     const isAfter = answered === -1 ? step > currentFlowStep && step < from : turn > answered;
-    return isAfter && !isOfType(state, id, "question") ? (startOf(state, turn) ?? []) : [];
-  });
+    const start = starts[turn];
+    if (isAfter && start !== undefined) earliest = Math.min(earliest, start);
+  }
   return {
-    ...(starts.length === 0
+    ...(earliest === passedNodeIds.length
       ? { currentFlowStep: from }
-      : restartedFrom(state, Math.min(...starts))),
+      : restartedFrom(state, earliest)),
     isFromOverview: false,
     branchReturnStack: [],
   };
 }
 
-// The turn to go back to so that the step at `turn` finds what it works with. Only the
-// last reading and the last output of each macro are saved, and a macro always needs a new
-// reading. Undefined when there is none.
-function startOf(state: FlowState, turn: number): number | undefined {
+// A branch can depend on a macro that depends on a device round that started at
+// another branch. Resolve each visit once in order, even when the workbook loops.
+function restartTurns(state: FlowState): (number | undefined)[] {
   const { passedNodeIds, dispatches } = state;
-  const id = passedNodeIds[turn];
-  const isReading = passedNodeIds.map((other) => isOfType(state, other, "measurement"));
-  if (isReading[turn]) {
-    // Without its plan every device would run the same protocol, so the branch makes a new one.
-    const branch = dispatchTurn(state, turn);
-    return branch === -1 || dispatches[id].plan ? turn : startOf(state, branch);
+  const starts: (number | undefined)[] = [];
+  const lastVisit = new Map(passedNodeIds.map((id, turn) => [id, turn]));
+  const isReading = passedNodeIds.map((id) => isOfType(state, id, "measurement"));
+  const lastReading = isReading.lastIndexOf(true);
+  const seen = new Map<string, number>();
+  let readingStart: number | undefined;
+  let firstBranch: number | undefined;
+  for (const [turn, id] of passedNodeIds.entries()) {
+    if (isReading[turn]) {
+      // After a restart, the branch needs to assign the devices again.
+      const round = dispatches[turn];
+      readingStart = round && !round.plan ? starts[round.branchTurn] : turn;
+      starts[turn] = readingStart;
+    } else if (isOfType(state, id, "branch")) {
+      firstBranch ??= turn;
+      let start = turn;
+      for (const source of branchSources(state, id)) {
+        const used = seen.get(source);
+        if (used === undefined) continue;
+        // Only the last reading and the latest output of each macro are still available.
+        const saved = isReading[used] ? lastReading : lastVisit.get(source);
+        if (used !== saved) start = Math.min(start, starts[used] ?? turn);
+      }
+      starts[turn] = start;
+    } else if (isOfType(state, id, "analysis")) {
+      // Older saves can lack the reading. The first branch leads back to it.
+      starts[turn] = readingStart ?? firstBranch;
+    }
+    seen.set(id, turn);
   }
-  if (isOfType(state, id, "branch")) {
-    const lost = branchSources(state, id).flatMap((source) => {
-      const used = passedNodeIds.slice(0, turn).lastIndexOf(source);
-      const isSaved =
-        passedNodeIds.lastIndexOf(source) === used &&
-        (!isReading[used] || isReading.lastIndexOf(true) === used);
-      return used === -1 || isSaved ? [] : (startOf(state, used) ?? []);
-    });
-    return Math.min(turn, ...lost);
-  }
-  const reading = isReading.slice(0, turn).lastIndexOf(true);
-  if (reading !== -1) return startOf(state, reading);
-  // A flow that an older version paused may not know the reading. Its first branch leads there.
-  const firstBranch = passedNodeIds.findIndex((other) => isOfType(state, other, "branch"));
-  return firstBranch !== -1 && firstBranch < turn ? firstBranch : undefined;
-}
-
-// The turn of the branch that gave the devices of this round their protocols, or -1.
-function dispatchTurn({ passedNodeIds, dispatches }: FlowState, turn: number): number {
-  const id = passedNodeIds[turn];
-  const earlier = passedNodeIds.slice(0, turn);
-  const branch = id in dispatches ? earlier.lastIndexOf(dispatches[id].branchId) : -1;
-  return branch > earlier.lastIndexOf(id) ? branch : -1;
+  return starts;
 }
 
 export function withoutPlans(dispatches: FlowState["dispatches"]): FlowState["dispatches"] {
@@ -397,7 +416,8 @@ function restartedFrom(state: FlowState, turn: number): Partial<FlowState> {
   const step = stepOf(state, id);
   const kept = passedNodeIds.slice(0, turn);
   const dropped = passedNodeIds.slice(turn);
-  const dispatch = dispatchTurn(state, turn) === -1 ? undefined : dispatches[id];
+  const dispatch = dispatches[turn];
+  const earlierRounds = Object.entries(dispatches).filter(([index]) => Number(index) < turn);
   const keepIds = <T>(record: Record<string, T>) =>
     Object.fromEntries(Object.entries(record).filter(([key]) => !dropped.includes(key)));
   const isScanKept =
@@ -411,15 +431,14 @@ function restartedFrom(state: FlowState, turn: number): Partial<FlowState> {
     cellOutputs: keepIds(state.cellOutputs),
     branchVisitCounts: keepIds(state.branchVisitCounts),
     passedNodeIds: kept,
-    dispatches: Object.fromEntries(
-      Object.entries(dispatches).filter(([, { branchId }]) => kept.includes(branchId)),
-    ),
+    dispatches: Object.fromEntries(earlierRounds),
     devicePlan: dispatch?.plan,
-    // The other protocols of a round that stands are skipped again.
-    consumedNodeIds: kept
-      .flatMap((other) => (other in dispatches ? dispatches[other].consumedNodeIds : []))
-      .concat(dispatch?.consumedNodeIds ?? [])
-      .filter((other) => !kept.includes(other) && stepOf(state, other) >= step),
+    // At a round, restore exactly its own skips. Between rounds, only the most recent
+    // dispatch can have protocols left to skip.
+    consumedNodeIds:
+      dispatch?.consumedNodeIds ??
+      earlierRounds.at(-1)?.[1].consumedNodeIds.filter((other) => stepOf(state, other) >= step) ??
+      [],
   };
 }
 
@@ -433,7 +452,10 @@ function restartedFrom(state: FlowState, turn: number): Partial<FlowState> {
 export function stepsOfOlderFlow(
   state: FlowState,
 ): Pick<FlowState, "passedNodeIds" | "dispatches"> {
-  const { flowNodes, currentFlowStep: here, branchReturnStack } = state;
+  const { flowNodes, currentFlowStep, branchReturnStack, isFromOverview, overviewReturnStep } =
+    state;
+  // During an edit the visible question sits earlier in the workbook than the paused reading.
+  const here = isFromOverview ? (overviewReturnStep ?? currentFlowStep) : currentFlowStep;
   const lastReading = flowNodes.findIndex((n) => n.id === state.producerCellId);
   let isOnPath = true;
   const passed = flowNodes.slice(0, here + 1).filter((n, i) => {
@@ -450,8 +472,11 @@ export function stepsOfOlderFlow(
   });
   // Each device may have run its own protocol where a branch led, so that branch decides again.
   const dispatches = branchReturnStack.flatMap(({ landing, step }) => {
-    const [branch, round] = [flowNodes[step + 1], flowNodes[landing]];
-    return branch && round ? [[round.id, { branchId: branch.id, consumedNodeIds: [] }]] : [];
+    const branchTurn = passed.indexOf(flowNodes[step + 1]);
+    const readingTurn = passed.indexOf(flowNodes[landing]);
+    return branchTurn >= 0 && readingTurn > branchTurn && passed[readingTurn].type === "measurement"
+      ? [[readingTurn, { branchTurn, consumedNodeIds: [] }]]
+      : [];
   });
   return { passedNodeIds: passed.map((n) => n.id), dispatches: Object.fromEntries(dispatches) };
 }
@@ -461,11 +486,26 @@ export function recordScanState(
   results: ScanResultEntry[] | undefined,
   producerCellId: string | undefined,
 ): Partial<FlowState> {
+  const scan = { scanResults: results, scanResult: results?.[0]?.result, producerCellId };
+  if (!results?.length || !producerCellId) return scan;
+  const passed = withPassed(state, producerCellId);
+  const { devicePlan, passedNodeIds, consumedNodeIds } = state;
+  const turn = passedNodeIds.length;
+  // Record the plan when its round completes. Planning the next visit must not
+  // overwrite the one that supplied a macro on a previous trip through the loop.
+  if (
+    !devicePlan?.some((p) => p.targetCellId === producerCellId) ||
+    !isOfType(state, passedNodeIds[turn - 1], "branch")
+  ) {
+    return { ...scan, ...passed };
+  }
   return {
-    scanResults: results,
-    scanResult: results?.[0]?.result,
-    producerCellId,
-    ...(results?.length && producerCellId ? withPassed(state, producerCellId) : {}),
+    ...scan,
+    ...passed,
+    dispatches: {
+      ...state.dispatches,
+      [turn]: { branchTurn: turn - 1, consumedNodeIds, plan: devicePlan },
+    },
   };
 }
 
@@ -491,28 +531,6 @@ export function recordBranchVisitState(state: FlowState, id: string): Partial<Fl
       [id]: (state.branchVisitCounts[id] ?? 0) + 1,
     },
     ...withPassed(state, id),
-  };
-}
-
-/** Called with currentFlowStep still on the branch node. */
-export function recordDevicePlanState(
-  state: FlowState,
-  plan: DevicePlanEntry[] | undefined,
-  consumedNodeIds: string[],
-): Partial<FlowState> {
-  const branch = state.flowNodes.at(state.currentFlowStep);
-  const roundId = plan?.find((p) => !consumedNodeIds.includes(p.targetCellId))?.targetCellId;
-  return {
-    devicePlan: plan,
-    consumedNodeIds,
-    ...(branch && roundId
-      ? {
-          dispatches: {
-            ...state.dispatches,
-            [roundId]: { branchId: branch.id, consumedNodeIds, plan },
-          },
-        }
-      : {}),
   };
 }
 

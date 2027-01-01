@@ -605,12 +605,77 @@ describe("useMeasurementFlowStore", () => {
         });
       });
 
+      it.each([false, true])(
+        "repeats the right round when two branches send devices to A (restart: %s)",
+        (restart) => {
+          measureAndAccept();
+          // Another branch jumps back to A, with only the first device this time.
+          store().incrementBranchVisit("dispatch2");
+          store().setDevicePlan([PLAN[0]], []);
+          store().setCurrentFlowStep(step("A"));
+          if (restart) restartApp();
+          reopen("plot");
+          expect(currentId()).toBe(restart ? "dispatch" : "A");
+          expect(store().devicePlan).toEqual(restart ? undefined : PLAN);
+          expect(store().consumedNodeIds).toEqual(restart ? [] : ["B"]);
+        },
+      );
+
+      it("keeps the first plan when the same branch chooses differently on its next visit", () => {
+        measureAndAccept();
+        store().incrementBranchVisit("dispatch2");
+        store().setCurrentFlowStep(step("dispatch"));
+        store().incrementBranchVisit("dispatch");
+        store().setDevicePlan([PLAN[0]], []);
+        store().setCurrentFlowStep(step("A"));
+        reopen("plot");
+        expect(currentId()).toBe("A");
+        expect(store().devicePlan).toEqual(PLAN);
+        expect(store().consumedNodeIds).toEqual(["B"]);
+      });
+
+      it.each([false, true])(
+        "restores the original assignment after another round finished at A (restart: %s)",
+        (restart) => {
+          dispatchAtA([
+            makeBranch("dispatch"),
+            makeMeasurement("A"),
+            makeMeasurement("B"),
+            makeBranch("gate"),
+            makeQuestion("plot"),
+            makeAnalysis("macro"),
+            makeBranch("dispatch2"),
+            makeMeasurement("C"),
+            makeMeasurement("D"),
+          ]);
+          store().incrementBranchVisit("gate");
+          store().setCurrentFlowStep(step("plot"));
+          store().nextStep();
+          store().setCellOutput("macro", { ratio: 1 });
+          store().nextStep();
+          store().incrementBranchVisit("dispatch2");
+          store().setDevicePlan([PLAN[0], { deviceId: "d1", targetCellId: "C" }], ["C"]);
+          store().setCurrentFlowStep(step("A"));
+          store().setScanResults([{ result: { value: 2 } }], "A");
+          store().completeDevicePlan();
+          store().nextStep();
+          measure("B");
+          store().incrementBranchVisit("gate");
+          store().setCurrentFlowStep(step("D"));
+          if (restart) restartApp();
+          reopen("plot");
+          expect(currentId()).toBe(restart ? "dispatch" : "A");
+          expect(store().devicePlan).toEqual(restart ? undefined : PLAN);
+          expect(store().consumedNodeIds).toEqual(restart ? [] : ["B"]);
+        },
+      );
+
       it("lets the branch plan the round again after a restart", () => {
         measureAndAccept();
         store().incrementBranchVisit("dispatch2");
         store().nextStep();
         expect(restartApp()).toMatchObject({
-          dispatches: { A: { branchId: "dispatch", consumedNodeIds: ["B"] } },
+          dispatches: { 1: { branchTurn: 0, consumedNodeIds: ["B"] } },
         });
         reopen("plot");
         expect(currentId()).toBe("dispatch");

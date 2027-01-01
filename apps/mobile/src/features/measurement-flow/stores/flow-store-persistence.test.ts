@@ -90,7 +90,7 @@ const MEASUREMENT_FIXTURE = `{
     "branchVisitCounts": { "node-b1": 2 },
     "branchReturnStack": [{ "landing": 3, "step": 1 }],
     "passedNodeIds": ["node-q1", "node-b1", "node-m1"],
-    "dispatches": { "node-m1": { "branchId": "node-b1", "consumedNodeIds": ["node-m2"] } }
+    "dispatches": { "2": { "branchTurn": 1, "consumedNodeIds": ["node-m2"] } }
   },
   "version": 3
 }`;
@@ -473,6 +473,8 @@ describe("a flow that the version before passedNodeIds paused", () => {
 
   const store = () => useMeasurementFlowStore.getState();
   const resume = async (changes: Record<string, unknown> = {}) => {
+    // A cold start cannot inherit a return position from a previous test.
+    useMeasurementFlowStore.setState(useMeasurementFlowStore.getInitialState(), true);
     const { state } = JSON.parse(PAUSED_AT_Z) as { state: Record<string, unknown> };
     const saved = JSON.stringify({ state: { ...state, ...changes }, version: 3 });
     await AsyncStorage.setItem(MEASUREMENT_KEY, saved);
@@ -492,6 +494,33 @@ describe("a flow that the version before passedNodeIds paused", () => {
     await resume();
     expect(changeAnswer()).toBe("a");
     expect(store()).toMatchObject({ cellOutputs: {}, branchVisitCounts: {}, passedNodeIds: [] });
+    expect(store().scanResult).toBeUndefined();
+  });
+
+  it("recovers a macro when the update interrupted an edit from the overview", async () => {
+    await resume({
+      isFromOverview: true,
+      currentFlowStep: 1,
+      overviewReturnStep: 4,
+      branchReturnStack: [],
+    });
+    store().returnToOverview();
+    expect(store().currentFlowStep).toBe(0);
+    expect(store().cellOutputs).toEqual({});
+    expect(store().branchVisitCounts).toEqual({});
+  });
+
+  it("clears stale results when an old edit has no saved return position", async () => {
+    await resume({
+      isFromOverview: true,
+      currentFlowStep: 1,
+      flowNodes: nodes("a", "q", "m", "z"),
+      branchVisitCounts: {},
+      branchReturnStack: [],
+    });
+    store().returnToOverview();
+    expect(store()).toMatchObject({ currentFlowStep: 0, passedNodeIds: [] });
+    expect(store().cellOutputs).toEqual({});
     expect(store().scanResult).toBeUndefined();
   });
 
@@ -528,6 +557,34 @@ describe("a flow that the version before passedNodeIds paused", () => {
     });
     expect(changeAnswer()).toBe("b");
   });
+
+  it("replays the branch instead of broadcasting a protocol skipped in a device round", async () => {
+    // At a, two devices already ran a and x. The old version saved no record of that skip.
+    await resume({
+      flowNodes: nodes("b", "a", "q", "x", "y", "z"),
+      currentFlowStep: 5,
+      producerCellId: "y",
+      cellOutputs: {},
+      branchReturnStack: [{ landing: 1, step: -1 }],
+    });
+    expect(changeAnswer()).toBe("b");
+    expect(store().scanResult).toBeUndefined();
+  });
+
+  it.each([{ b: 2 }, { b: 1, b2: 1 }])(
+    "replays a loop when the order of its scans was never saved (%j)",
+    async (branchVisitCounts) => {
+      await resume({
+        flowNodes: nodes("b", "a", "q", "x", "m", "z", "b2"),
+        currentFlowStep: 5,
+        producerCellId: "x",
+        branchVisitCounts,
+        branchReturnStack: [],
+      });
+      expect(changeAnswer()).toBe("b");
+      expect(store().cellOutputs).toEqual({});
+    },
+  );
 
   it("keeps a list that was saved, also an empty one", async () => {
     await resume({ passedNodeIds: [] });
