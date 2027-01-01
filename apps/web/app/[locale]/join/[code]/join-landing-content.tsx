@@ -18,31 +18,33 @@ export function JoinLandingContent({ code }: JoinLandingContentProps) {
   const { t } = useTranslation();
 
   return (
-    <Card>
+    <Card className="action-card">
       <CardContent className="flex flex-col items-center gap-6 text-center">
         <Image
           src="/openJII_logo_RGB_horizontal_green_yellow_trimmed.svg"
           alt={t("common.logo")}
           width={170}
           height={50}
-          className="h-8 w-auto dark:hidden"
+          className="action-logo h-8 w-auto dark:hidden"
         />
         <Image
           src="/openJII_logo_RGB_horizontal_yellow_transparentBG.png"
           alt={t("common.logo")}
           width={170}
           height={50}
-          className="hidden h-8 w-auto dark:block"
+          className="action-logo hidden h-8 w-auto dark:block"
         />
 
-        <h1 className="text-xl font-semibold">{t("joinLanding.heading")}</h1>
+        <div className="action-opening">
+          <h1 className="text-xl font-semibold">{t("joinLanding.heading")}</h1>
+        </div>
 
-        <div className="space-y-1">
+        <div className="action-code space-y-1">
           <p className="text-muted-foreground text-sm">{t("joinLanding.codeLabel")}</p>
           <p className="font-mono text-3xl tracking-widest">{formatJoinCode(code)}</p>
         </div>
 
-        <div className="flex w-full flex-col gap-2">
+        <div className="action-buttons flex w-full flex-col gap-2">
           <Button asChild>
             <a href={`openjii://join/${code}`}>{t("joinLanding.openApp")}</a>
           </Button>
@@ -53,7 +55,7 @@ export function JoinLandingContent({ code }: JoinLandingContentProps) {
           </Button>
         </div>
 
-        <p className="text-muted-foreground text-sm">{t("joinLanding.haveApp")}</p>
+        <p className="action-copy text-muted-foreground text-sm">{t("joinLanding.haveApp")}</p>
       </CardContent>
     </Card>
   );
