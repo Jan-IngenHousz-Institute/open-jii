@@ -1,6 +1,6 @@
 import { FlashList } from "@shopify/flash-list";
 import React, { useCallback, useMemo } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import {
   calculateGridLayout,
   GRID_CHAR_THRESHOLD,
@@ -37,6 +37,7 @@ export function MultipleChoiceQuestion({
   listHeader,
 }: MultipleChoiceQuestionProps) {
   const { t } = useTranslation("measurementFlow");
+  const { width, height, fontScale } = useWindowDimensions();
   const content = node.content;
 
   const filteredOptions = useMemo(() => {
@@ -46,9 +47,11 @@ export function MultipleChoiceQuestion({
   }, [content.options, searchTerm]);
 
   const numOptions = filteredOptions.length;
+  // Of all options: a search must not change the columns, which remounts the
+  // list and, with large text, the search field in it.
   const { layout, columns, buttonWidth } = useMemo(
-    () => calculateGridLayout(filteredOptions),
-    [filteredOptions],
+    () => calculateGridLayout(content.options ?? [], { width, height, fontScale }),
+    [content.options, width, height, fontScale],
   );
   const isRows = layout === "rows";
 

@@ -1,4 +1,4 @@
-import { Dimensions } from "react-native";
+import type { ScaledSize } from "react-native";
 
 export interface GridLayoutConfig {
   /** `rows` are full-width answers under each other, `grid` puts short ones side by side. */
@@ -20,8 +20,10 @@ const REST_OF_PAGE = 340;
 const ALWAYS_ROWS = 4;
 
 /** Rows are the fastest to read, so they stay as long as all of them fit without scrolling. */
-export function calculateGridLayout(options: string[]): GridLayoutConfig {
-  const { width, height, fontScale = 1 } = Dimensions.get("window");
+export function calculateGridLayout(
+  options: string[],
+  { width, height, fontScale }: Pick<ScaledSize, "width" | "height" | "fontScale">,
+): GridLayoutConfig {
   const availableWidth = width - 2 * SIDE_MARGIN;
   // Large text needs the room of longer text.
   const longestOption =
