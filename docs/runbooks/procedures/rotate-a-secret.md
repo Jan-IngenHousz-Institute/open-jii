@@ -170,8 +170,10 @@ it: `contentful` `CONTENTFUL_ACCESS_TOKEN`, `status-contentful` `CONTENTFUL_ACCE
 
 **Before deleting the old API key**, find everything else that uses it. Dev and prod read the same
 Contentful space, and the mobile app builds a delivery token into every release
-(`EXPO_PUBLIC_CONTENTFUL_ACCESS_TOKEN`), which installed versions keep using for alerts and the
-force-update check. Contentful, Settings, API keys lists each key by name. If prod still uses the old
+(`EXPO_PUBLIC_CONTENTFUL_ACCESS_TOKEN`), which installed versions keep using for alerts, the
+force-update check and the terms on the registration form. A phone that cannot load the published
+terms cannot finish a new registration. Check that the release build can open the terms before
+retiring a key. Contentful, Settings, API keys lists each key by name. If prod still uses the old
 key, rotate it to the new key first. An installed app keeps the token its release was built with,
 so if a mobile release carries the old key, give mobile a key of its own in the next release and
 keep the old key until no supported version carries it. Only then delete the old key. Otherwise the

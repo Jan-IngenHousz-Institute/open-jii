@@ -547,6 +547,20 @@
       "when": 1797460821139,
       "tag": "0077_agent_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798533497155,
+      "tag": "0078_registration_terms_accepted",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798828692988,
+      "tag": "0079_registration_terms_version",
+      "breakpoints": true
     }
   ]
 }
