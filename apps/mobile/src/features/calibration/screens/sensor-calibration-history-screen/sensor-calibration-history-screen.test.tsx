@@ -53,7 +53,7 @@ vi.mock("~/shared/i18n", () => ({
   }),
 }));
 vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ brand: "#0a0", inactive: "#999" }),
+  useThemeColors: () => ({ primary: "#0a0", mutedForeground: "#999" }),
 }));
 
 const DEVICE_ID = "11111111-1111-4111-8111-111111111111";

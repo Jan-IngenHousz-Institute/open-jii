@@ -1,11 +1,12 @@
 import React from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import type { OperatorRequest } from "~/features/calibration/hooks/use-calibration-operator";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
 import { Input } from "~/shared/ui/Input";
+import { Text } from "~/shared/ui/text";
 
 import { CalibrationNextReads } from "./calibration-next-reads";
 
@@ -31,7 +32,7 @@ export function CalibrationAcknowledgePrompt({ request }: CalibrationAcknowledge
 
   return (
     <Card className="gap-3">
-      <Text className="text-on-surface text-[15px]">{request.prompt}</Text>
+      <Text className="text-foreground text-[15px]">{request.prompt}</Text>
       {isGated ? (
         <Controller
           control={control}

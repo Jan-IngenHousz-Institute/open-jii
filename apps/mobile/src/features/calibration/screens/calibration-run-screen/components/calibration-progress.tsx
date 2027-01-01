@@ -1,6 +1,6 @@
 import React from "react";
-import { Text } from "react-native";
 import { useTranslation } from "~/shared/i18n";
+import { Text } from "~/shared/ui/text";
 
 import type { ProcedureProgress } from "@repo/iot";
 
@@ -14,11 +14,11 @@ export function CalibrationProgress({ events }: CalibrationProgressProps) {
   const step = [...events].reverse().find((event) => event.kind === "step");
 
   if (step?.kind !== "step") {
-    return <Text className="text-muted-body text-[13px]">{t("run.reading")}</Text>;
+    return <Text className="text-muted-foreground text-[13px]">{t("run.reading")}</Text>;
   }
 
   return (
-    <Text className="text-muted-body text-[13px]">
+    <Text className="text-muted-foreground text-[13px]">
       {t("run.step", { index: step.index + 1, total: step.total })}
     </Text>
   );

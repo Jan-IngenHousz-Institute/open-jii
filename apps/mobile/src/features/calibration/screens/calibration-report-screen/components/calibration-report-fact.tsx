@@ -1,5 +1,6 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "~/shared/ui/text";
 
 interface CalibrationReportFactProps {
   label: string;
@@ -9,8 +10,8 @@ interface CalibrationReportFactProps {
 export function CalibrationReportFact({ label, value }: CalibrationReportFactProps) {
   return (
     <View className="flex-row justify-between gap-3">
-      <Text className="text-muted-body text-[13px]">{label}</Text>
-      <Text className="text-on-surface shrink text-right text-[13px]">{value}</Text>
+      <Text className="text-muted-foreground text-[13px]">{label}</Text>
+      <Text className="text-foreground shrink text-right text-[13px]">{value}</Text>
     </View>
   );
 }

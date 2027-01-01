@@ -1,5 +1,5 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { blockReasons } from "~/features/calibration/domain/block-reasons";
 import type { BlockReason } from "~/features/calibration/domain/block-reasons";
 import { coefficientText } from "~/features/calibration/domain/coefficient-text";
@@ -7,6 +7,7 @@ import { useCheckSentence } from "~/features/calibration/hooks/use-check-sentenc
 import { useTranslation } from "~/shared/i18n";
 import { Card } from "~/shared/ui/Card";
 import { Tag } from "~/shared/ui/Tag";
+import { Text } from "~/shared/ui/text";
 
 import type { CalibrationBlock } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
@@ -41,11 +42,11 @@ export function CalibrationBlockCard({ name, block, inForce }: CalibrationBlockC
   function renderCoefficient([coefficient, value]: [string, number | number[]]) {
     return (
       <View key={coefficient} className="flex-row items-baseline justify-between gap-3">
-        <Text className="text-on-surface text-[14px]">{coefficient}</Text>
+        <Text className="text-foreground text-[14px]">{coefficient}</Text>
         <View className="shrink items-end">
-          <Text className="text-on-surface font-mono text-[14px]">{coefficientText(value)}</Text>
+          <Text className="text-foreground font-mono text-[14px]">{coefficientText(value)}</Text>
           {inForce === undefined ? null : (
-            <Text className="text-muted-body text-[11px]">{inForceText(coefficient)}</Text>
+            <Text className="text-muted-foreground text-[11px]">{inForceText(coefficient)}</Text>
           )}
         </View>
       </View>
@@ -54,7 +55,7 @@ export function CalibrationBlockCard({ name, block, inForce }: CalibrationBlockC
 
   function renderReason({ text, check }: BlockReason) {
     return (
-      <Text key={text} className="text-muted-body text-[12px]">
+      <Text key={text} className="text-muted-foreground text-[12px]">
         {check === null ? text : checkSentence(check)}
       </Text>
     );
@@ -63,7 +64,7 @@ export function CalibrationBlockCard({ name, block, inForce }: CalibrationBlockC
   return (
     <Card className="gap-2">
       <View className="flex-row items-center justify-between">
-        <Text className="text-on-surface text-[15px] font-bold">{name}</Text>
+        <Text className="text-foreground text-[15px] font-bold">{name}</Text>
         <Tag variant={tagVariant}>{verdict}</Tag>
       </View>
       {Object.entries(block.coefficients ?? {}).map(renderCoefficient)}

@@ -2,15 +2,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCalibrationBackHandler } from "~/features/calibration/hooks/use-calibration-back-handler";
 import type { CalibrationRunTarget } from "~/features/calibration/hooks/use-calibration-run";
 import { useCalibrationRun } from "~/features/calibration/hooks/use-calibration-run";
 import { orpc } from "~/shared/api/orpc";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import type { DeviceCalibration } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 
@@ -107,7 +109,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
         return (
           <View className="gap-4">
             {session.phase === "checking" ? (
-              <Text className="text-on-surface text-[15px] font-bold">{t("run.checking")}</Text>
+              <Text className="text-foreground text-[15px] font-bold">{t("run.checking")}</Text>
             ) : null}
             <CalibrationProgress events={capture.events} />
             <CalibrationPrompt request={capture.operator.pending} />
@@ -117,8 +119,8 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
       case "writing":
         return (
           <View className="items-center gap-3 py-10">
-            <ActivityIndicator size="large" color={themeColors.brand} />
-            <Text className="text-muted-body text-center">{t(`run.${session.phase}`)}</Text>
+            <ActivityIndicator size="large" color={themeColors.primary} />
+            <Text className="text-muted-foreground text-center">{t(`run.${session.phase}`)}</Text>
           </View>
         );
       case "reviewing":
@@ -163,7 +165,7 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
         <CalibrationCloseButton onPress={close} />
         {hasStarted && isRunningOnSensor ? (
           <TouchableOpacity onPress={capture.stop} hitSlop={8} className="px-3 py-2">
-            <Text className="text-error text-[14px] font-bold">{t("run.stop")}</Text>
+            <Text className="text-destructive text-[14px] font-bold">{t("run.stop")}</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -173,20 +175,20 @@ export function CalibrationRunBody({ target, definitionName }: CalibrationRunBod
         keyboardShouldPersistTaps="handled"
       >
         <View>
-          <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 20 }}>
+          <Text className="text-foreground" style={{ fontFamily: themeFonts.bold, fontSize: 20 }}>
             {t("run.heading", { definition: definitionName, version: run.version.version })}
           </Text>
-          <Text className="text-muted-body mt-1 text-[13px]">
+          <Text className="text-muted-foreground mt-1 text-[13px]">
             {t("run.sensor", { name: sensorName, serial: target.sensor.serialNumber })}
           </Text>
         </View>
         {capture.mayStillBeOn ? (
-          <Text className="text-error text-[14px]">
+          <Text className="text-destructive text-[14px]">
             {t("run.mayStillBeOn", { name: sensorName })}
           </Text>
         ) : null}
         {isClosingWrite ? (
-          <Text className="text-on-surface text-[14px]">{t("run.closingWrite")}</Text>
+          <Text className="text-foreground text-[14px]">{t("run.closingWrite")}</Text>
         ) : null}
         {renderPhase()}
       </ScrollView>

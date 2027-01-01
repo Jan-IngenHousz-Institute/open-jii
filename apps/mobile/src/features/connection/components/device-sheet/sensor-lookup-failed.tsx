@@ -1,7 +1,8 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
+import { Text } from "~/shared/ui/text";
 
 interface SensorLookupFailedProps {
   isRetrying: boolean;
@@ -14,7 +15,7 @@ export function SensorLookupFailed({ isRetrying, onRetry }: SensorLookupFailedPr
 
   return (
     <View className="mt-2.5 flex-row items-center justify-between gap-3">
-      <Text className="text-muted-body shrink text-[12px]">
+      <Text className="text-muted-foreground shrink text-[12px]">
         {t("connection:registerSensor.lookupFailed")}
       </Text>
       <Button

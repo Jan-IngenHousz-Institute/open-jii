@@ -90,7 +90,7 @@ vi.mock("~/shared/ui/AlertDialog", () => ({
 }));
 vi.mock("~/shared/ui/hooks/use-is-online", () => ({ useIsOnline: () => ({ data: true }) }));
 vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ brand: "#0a0", onSurface: "#000", inactive: "#999" }),
+  useThemeColors: () => ({ primary: "#0a0", foreground: "#000", mutedForeground: "#999" }),
 }));
 
 const LIGHT = 'run.mayStillBeOn {"name":"Bench Ambit"}';

@@ -20,7 +20,7 @@ export function CalibrationCloseButton({ onPress }: CalibrationCloseButtonProps)
       accessibilityLabel={t("run.close")}
       className="h-11 w-11 items-center justify-center"
     >
-      <X size={26} color={themeColors.onSurface} />
+      <X size={26} color={themeColors.foreground} />
     </TouchableOpacity>
   );
 }

@@ -1,7 +1,8 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
+import { Text } from "~/shared/ui/text";
 
 interface CalibrationStartProps {
   isOnline: boolean;
@@ -14,8 +15,8 @@ export function CalibrationStart({ isOnline, onStart }: CalibrationStartProps) {
 
   return (
     <View className="gap-4">
-      <Text className="text-on-surface text-[14px]">{t("run.startHint")}</Text>
-      {isOnline ? null : <Text className="text-error text-[13px]">{t("run.offline")}</Text>}
+      <Text className="text-foreground text-[14px]">{t("run.startHint")}</Text>
+      {isOnline ? null : <Text className="text-destructive text-[13px]">{t("run.offline")}</Text>}
       <Button title={t("run.start")} variant="primary" onPress={onStart} isDisabled={!isOnline} />
     </View>
   );

@@ -1,7 +1,7 @@
 import { BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
 import { useRouter } from "expo-router";
 import React from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { reportedFirmware } from "~/features/calibration/domain/calibration-offer";
 import type {
@@ -17,10 +17,12 @@ import { useRefusalSentence } from "~/features/calibration/hooks/use-refusal-sen
 import type { RegisterableSensor } from "~/features/connection/domain/sensor-registration";
 import { useDeviceSheetStore } from "~/features/connection/stores/use-device-sheet-store";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import type { Device } from "~/shared/types/device";
 import { useBottomSheetController } from "~/shared/ui/hooks/use-bottom-sheet-controller";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 import type { DeviceIdentity } from "@repo/iot";
@@ -112,34 +114,34 @@ export function CalibrateSensorSheet({ target, title, onClose }: CalibrateSensor
 
   function renderBody() {
     if (isOffline) {
-      return <Text className="text-muted-body text-[13px]">{t("action.offline")}</Text>;
+      return <Text className="text-muted-foreground text-[13px]">{t("action.offline")}</Text>;
     }
     if (error !== null) {
       return (
-        <Text className="text-error text-[13px]">
+        <Text className="text-destructive text-[13px]">
           {t(isSwitchedOff ? "sheet.switchedOff" : "sheet.loadFailed")}
         </Text>
       );
     }
     if (!offer.isSettled) {
       return (
-        <ActivityIndicator color={themeColors.brand} accessibilityLabel={t("sheet.loading")} />
+        <ActivityIndicator color={themeColors.primary} accessibilityLabel={t("sheet.loading")} />
       );
     }
     if (hasNone) {
-      return <Text className="text-muted-body text-[13px]">{t("sheet.none")}</Text>;
+      return <Text className="text-muted-foreground text-[13px]">{t("sheet.none")}</Text>;
     }
     return (
       <View className="gap-2">
         {offer.offered.map(renderOffered)}
         {offer.refused.length > 0 ? (
-          <Text className="text-on-surface mt-2 text-[13px] font-bold">
+          <Text className="text-foreground mt-2 text-[13px] font-bold">
             {t("sheet.refusedHeading")}
           </Text>
         ) : null}
         {offer.refused.map(renderRefused)}
         {hasBenchOnly ? (
-          <Text className="text-muted-body mt-1 text-[12px]">{t("sheet.benchOnly")}</Text>
+          <Text className="text-muted-foreground mt-1 text-[12px]">{t("sheet.benchOnly")}</Text>
         ) : null}
       </View>
     );
@@ -151,15 +153,15 @@ export function CalibrateSensorSheet({ target, title, onClose }: CalibrateSensor
       enableDynamicSizing
       backdropComponent={renderBackdrop}
       onDismiss={onClose}
-      handleIndicatorStyle={{ backgroundColor: themeColors.inactive }}
+      handleIndicatorStyle={{ backgroundColor: themeColors.mutedForeground }}
       backgroundStyle={{ backgroundColor: themeColors.card }}
       stackBehavior="push"
     >
       <BottomSheetView className="bg-card gap-3 px-4" style={{ paddingBottom: insets.bottom + 16 }}>
-        <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 17 }}>
+        <Text className="text-foreground" style={{ fontFamily: themeFonts.bold, fontSize: 17 }}>
           {t("sheet.title", { name: title })}
         </Text>
-        <Text className="text-muted-body text-[12.5px]">{t("sheet.hint")}</Text>
+        <Text className="text-muted-foreground text-[12.5px]">{t("sheet.hint")}</Text>
         {renderBody()}
         <Pressable onPress={openHistory} hitSlop={8} className="self-start py-1">
           <Text className="text-primary text-[13px] font-bold">{t("sheet.history")}</Text>

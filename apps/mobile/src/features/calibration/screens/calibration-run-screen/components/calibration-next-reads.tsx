@@ -1,6 +1,6 @@
 import React from "react";
-import { Text } from "react-native";
 import { useTranslation } from "~/shared/i18n";
+import { Text } from "~/shared/ui/text";
 
 import type { PromptNext } from "@repo/iot";
 
@@ -18,7 +18,7 @@ export function CalibrationNextReads({ next }: CalibrationNextReadsProps) {
   }
 
   return (
-    <Text className="text-muted-body text-[12px]">
+    <Text className="text-muted-foreground text-[12px]">
       {t("prompt.readsNext", { columns: reads.join(", ") })}
     </Text>
   );

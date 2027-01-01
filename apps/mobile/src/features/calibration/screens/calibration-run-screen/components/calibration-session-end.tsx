@@ -1,5 +1,5 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { canSendAgain } from "~/features/calibration/domain/calibration-refusal";
 import type {
   CalibrationSessionState,
@@ -16,6 +16,7 @@ import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
 import { cn } from "~/shared/ui/cn";
+import { Text } from "~/shared/ui/text";
 
 import type { CoefficientWriteResult } from "@repo/iot";
 
@@ -70,7 +71,7 @@ export function CalibrationSessionEnd({
     return (
       <Text
         key={sentence}
-        className={cn("text-[14px]", isComplete ? "text-on-surface" : "text-error")}
+        className={cn("text-[14px]", isComplete ? "text-foreground" : "text-destructive")}
       >
         {sentence}
       </Text>
@@ -80,16 +81,16 @@ export function CalibrationSessionEnd({
   function renderBlock([block, result]: [string, CoefficientWriteResult]) {
     return (
       <View key={block}>
-        <Text className="text-muted-body text-[13px]">
+        <Text className="text-muted-foreground text-[13px]">
           {t(result.verified ? "end.blockVerified" : "end.blockNotVerified", { block })}
         </Text>
         {result.earlierValues === undefined ? null : (
-          <Text className="text-on-surface text-[13px]">
+          <Text className="text-foreground text-[13px]">
             {t(`end.earlierValues.${result.earlierValues}`)}
           </Text>
         )}
         {result.error === undefined ? null : (
-          <Text className="text-muted-body text-[13px]">{result.error}</Text>
+          <Text className="text-muted-foreground text-[13px]">{result.error}</Text>
         )}
       </View>
     );

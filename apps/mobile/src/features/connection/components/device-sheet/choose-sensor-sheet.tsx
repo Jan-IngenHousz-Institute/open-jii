@@ -1,10 +1,11 @@
 import { BottomSheetModal, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import React from "react";
-import { Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "~/shared/i18n";
+import { themeFonts } from "~/shared/theme/tokens.generated";
 import { useBottomSheetController } from "~/shared/ui/hooks/use-bottom-sheet-controller";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 
@@ -50,7 +51,7 @@ export function ChooseSensorSheet({
       enableDynamicSizing
       backdropComponent={renderBackdrop}
       onDismiss={onClose}
-      handleIndicatorStyle={{ backgroundColor: themeColors.inactive }}
+      handleIndicatorStyle={{ backgroundColor: themeColors.mutedForeground }}
       backgroundStyle={{ backgroundColor: themeColors.card }}
       stackBehavior="push"
     >
@@ -62,10 +63,10 @@ export function ChooseSensorSheet({
           paddingBottom: insets.bottom + 16,
         }}
       >
-        <Text className="text-on-surface" style={{ fontFamily: "Poppins-Bold", fontSize: 17 }}>
+        <Text className="text-foreground" style={{ fontFamily: themeFonts.bold, fontSize: 17 }}>
           {t("registerSensor.chooseTitle", { name: title })}
         </Text>
-        <Text className="text-muted-body mb-1 text-[12.5px]">
+        <Text className="text-muted-foreground mb-1 text-[12.5px]">
           {t("registerSensor.chooseHint", { serial: reportedSerial })}
         </Text>
         {candidates.map(renderCandidate)}

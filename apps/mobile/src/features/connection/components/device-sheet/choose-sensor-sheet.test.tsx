@@ -21,7 +21,7 @@ vi.mock("~/shared/i18n", () => ({
   }),
 }));
 vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ inactive: "#999", card: "#fff" }),
+  useThemeColors: () => ({ mutedForeground: "#999", card: "#fff" }),
 }));
 vi.mock("~/shared/ui/hooks/use-bottom-sheet-controller", () => ({
   useBottomSheetController: () => ({ sheetRef: { current: null }, renderBackdrop: () => null }),

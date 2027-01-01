@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import type { SensorRegistration } from "~/features/connection/domain/sensor-registration";
 import { useSensorChoiceStore } from "~/features/connection/stores/use-sensor-choice-store";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
+import { Text } from "~/shared/ui/text";
 
 import type { IotDevice } from "@repo/api/domains/iot/iot.schema";
 
@@ -43,7 +44,7 @@ export function SensorChoice({ registration, title, onRegister }: SensorChoicePr
 
   return (
     <View className="mt-2.5 gap-2">
-      <Text className="text-muted-body text-[12px]">
+      <Text className="text-muted-foreground text-[12px]">
         {chosen === null
           ? t("registerSensor.mayBeRegistered")
           : t("registerSensor.chosen", {

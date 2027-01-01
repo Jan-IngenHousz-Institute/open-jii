@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useCalibrateGate } from "~/features/calibration/hooks/use-calibrate-gate";
 import { useSensorRegistration } from "~/features/connection/hooks/use-sensor-registration";
 import { useTranslation } from "~/shared/i18n";
 import type { Device } from "~/shared/types/device";
 import { Button } from "~/shared/ui/Button";
+import { Text } from "~/shared/ui/text";
 
 import type { DeviceIdentity } from "@repo/iot";
 
@@ -45,11 +46,13 @@ export function SensorCalibrationAction({ device, identity, title }: SensorCalib
       case "beingWritten":
       case "runOpen":
         return (
-          <Text className="text-muted-body mt-2.5 text-[12px]">{t(`action.${gate.kind}`)}</Text>
+          <Text className="text-muted-foreground mt-2.5 text-[12px]">
+            {t(`action.${gate.kind}`)}
+          </Text>
         );
       case "benchReference":
         return (
-          <Text className="text-muted-body mt-2.5 text-[12px]">
+          <Text className="text-muted-foreground mt-2.5 text-[12px]">
             {t("refusal.BENCH_REFERENCE", { deviceSerial: gate.deviceSerial })}
           </Text>
         );

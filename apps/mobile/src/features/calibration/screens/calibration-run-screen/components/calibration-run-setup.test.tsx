@@ -47,7 +47,7 @@ vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ brand: "#0a0", onSurface: "#000" }),
+  useThemeColors: () => ({ primary: "#0a0", foreground: "#000" }),
 }));
 vi.mock("~/features/connection/hooks/use-sensor-registration", () => ({
   useSensorRegistration: () => ({ registration: { kind: "unknown" } }),

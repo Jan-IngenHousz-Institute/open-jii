@@ -1,9 +1,9 @@
 import { DateTime } from "luxon";
 import React from "react";
-import { Text } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { luxonLocale } from "~/shared/i18n/luxon-locale";
 import { Card } from "~/shared/ui/Card";
+import { Text } from "~/shared/ui/text";
 
 import type {
   CalibrationWrite,
@@ -26,7 +26,7 @@ export function CalibrationWriteRecord({ write }: CalibrationWriteRecordProps) {
 
   function renderBlock([block, result]: [string, CalibrationWriteResults[string]]) {
     return (
-      <Text key={block} className="text-muted-body text-[13px]">
+      <Text key={block} className="text-muted-foreground text-[13px]">
         {t(result.verified ? "end.blockVerified" : "end.blockNotVerified", { block })}
       </Text>
     );
@@ -34,7 +34,7 @@ export function CalibrationWriteRecord({ write }: CalibrationWriteRecordProps) {
 
   return (
     <Card className="gap-1">
-      <Text className="text-on-surface text-[13px]">
+      <Text className="text-foreground text-[13px]">
         {isSerialNotKept
           ? t("report.writtenAtNotKept", { date: reportedAt })
           : t("report.writtenAt", {

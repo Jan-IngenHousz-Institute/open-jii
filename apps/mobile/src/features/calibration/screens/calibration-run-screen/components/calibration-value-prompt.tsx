@@ -1,13 +1,13 @@
 import { useLocales } from "expo-localization";
 import React, { useMemo } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Text } from "react-native";
 import { z } from "zod";
 import type { OperatorRequest } from "~/features/calibration/hooks/use-calibration-operator";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
 import { Input } from "~/shared/ui/Input";
+import { Text } from "~/shared/ui/text";
 
 import { CalibrationNextReads } from "./calibration-next-reads";
 
@@ -59,7 +59,7 @@ export function CalibrationValuePrompt({ request }: CalibrationValuePromptProps)
 
   return (
     <Card className="gap-3">
-      <Text className="text-on-surface text-[15px]">{request.prompt}</Text>
+      <Text className="text-foreground text-[15px]">{request.prompt}</Text>
       <Controller
         control={control}
         name="value"

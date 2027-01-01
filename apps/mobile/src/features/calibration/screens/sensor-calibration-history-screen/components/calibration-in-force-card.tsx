@@ -1,11 +1,12 @@
 import { DateTime } from "luxon";
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { coefficientText } from "~/features/calibration/domain/coefficient-text";
 import { useTranslation } from "~/shared/i18n";
 import { luxonLocale } from "~/shared/i18n/luxon-locale";
 import { Card } from "~/shared/ui/Card";
 import { cn } from "~/shared/ui/cn";
+import { Text } from "~/shared/ui/text";
 
 import type {
   ActiveCalibrationBlock,
@@ -42,8 +43,8 @@ export function CalibrationInForceCard({ active }: CalibrationInForceCardProps) 
   function renderCoefficient([coefficient, value]: [string, number | number[]]) {
     return (
       <View key={coefficient} className="flex-row justify-between gap-3">
-        <Text className="text-on-surface text-[13px]">{coefficient}</Text>
-        <Text className="text-on-surface shrink font-mono text-[13px]">
+        <Text className="text-foreground text-[13px]">{coefficient}</Text>
+        <Text className="text-foreground shrink font-mono text-[13px]">
           {coefficientText(value)}
         </Text>
       </View>
@@ -52,11 +53,14 @@ export function CalibrationInForceCard({ active }: CalibrationInForceCardProps) 
 
   function renderBlock([name, block]: [string, ActiveCalibrationBlock]) {
     return (
-      <View key={name} className="border-divider gap-1 border-t pt-2">
-        <Text className="text-on-surface text-[14px] font-bold">{name}</Text>
+      <View key={name} className="border-border gap-1 border-t pt-2">
+        <Text className="text-foreground text-[14px] font-bold">{name}</Text>
         {Object.entries(block.coefficients).map(renderCoefficient)}
         <Text
-          className={cn("text-[12px]", isUnconfirmed(block) ? "text-error" : "text-muted-body")}
+          className={cn(
+            "text-[12px]",
+            isUnconfirmed(block) ? "text-destructive" : "text-muted-foreground",
+          )}
         >
           {writtenText(block)}
         </Text>
@@ -66,9 +70,9 @@ export function CalibrationInForceCard({ active }: CalibrationInForceCardProps) 
 
   return (
     <Card className="gap-2">
-      <Text className="text-on-surface text-[15px] font-bold">{t("history.inForce")}</Text>
+      <Text className="text-foreground text-[15px] font-bold">{t("history.inForce")}</Text>
       {blocks.length === 0 ? (
-        <Text className="text-muted-body text-[13px]">{t("history.neverCalibrated")}</Text>
+        <Text className="text-muted-foreground text-[13px]">{t("history.neverCalibrated")}</Text>
       ) : (
         blocks.map(renderBlock)
       )}

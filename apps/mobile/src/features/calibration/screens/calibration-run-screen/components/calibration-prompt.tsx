@@ -1,7 +1,7 @@
 import React from "react";
-import { Text } from "react-native";
 import type { OperatorRequest } from "~/features/calibration/hooks/use-calibration-operator";
 import { useTranslation } from "~/shared/i18n";
+import { Text } from "~/shared/ui/text";
 
 import { CalibrationAcknowledgePrompt } from "./calibration-acknowledge-prompt";
 import { CalibrationReadingPrompt } from "./calibration-reading-prompt";
@@ -16,7 +16,7 @@ export function CalibrationPrompt({ request }: CalibrationPromptProps) {
   const { t } = useTranslation("calibration");
 
   if (request === null) {
-    return <Text className="text-muted-body text-[13px]">{t("run.reading")}</Text>;
+    return <Text className="text-muted-foreground text-[13px]">{t("run.reading")}</Text>;
   }
 
   switch (request.kind) {

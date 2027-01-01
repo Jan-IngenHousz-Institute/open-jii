@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import React from "react";
-import { ActivityIndicator, Text } from "react-native";
+import { ActivityIndicator } from "react-native";
 import { versionQuery } from "~/features/calibration/domain/calibration-offer";
 import { runConnection } from "~/features/calibration/domain/run-connection";
 import {
@@ -15,6 +15,7 @@ import { orpc } from "~/shared/api/orpc";
 import { useTranslation } from "~/shared/i18n";
 import type { Device } from "~/shared/types/device";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import { zReportedFirmwareVersion } from "@repo/api/domains/iot/calibration/iot-calibration.schema";
 import type { DeviceIdentity } from "@repo/iot";
@@ -79,7 +80,7 @@ export function CalibrationRunSetup({
   if (isFailed) {
     return (
       <CalibrationRunNotice>
-        <Text className="text-error text-center">{t("run.loadFailed")}</Text>
+        <Text className="text-destructive text-center">{t("run.loadFailed")}</Text>
       </CalibrationRunNotice>
     );
   }
@@ -87,7 +88,7 @@ export function CalibrationRunSetup({
   if (sensor.data === undefined || definition.data === undefined || version.data === undefined) {
     return (
       <CalibrationRunNotice>
-        <ActivityIndicator size="large" color={themeColors.brand} />
+        <ActivityIndicator size="large" color={themeColors.primary} />
       </CalibrationRunNotice>
     );
   }

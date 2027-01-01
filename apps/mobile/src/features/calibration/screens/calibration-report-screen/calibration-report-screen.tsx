@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import React, { useLayoutEffect } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, View } from "react-native";
 import { CalibrationBlockCard } from "~/features/calibration/components/calibration-block-card";
 import { CalibrationRunStatusTag } from "~/features/calibration/components/calibration-run-status-tag";
 import { CalibrationScreenUnread } from "~/features/calibration/components/calibration-screen-unread";
@@ -8,6 +8,7 @@ import { useCalibrationReport } from "~/features/calibration/hooks/use-calibrati
 import { useTranslation } from "~/shared/i18n";
 import { Card } from "~/shared/ui/Card";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import type {
   CalibrationBlock,
@@ -40,7 +41,7 @@ export function CalibrationReportScreen() {
   if (isLoading || run === undefined) {
     return (
       <View className="flex-1 items-center py-16">
-        <ActivityIndicator size="large" color={themeColors.brand} />
+        <ActivityIndicator size="large" color={themeColors.primary} />
       </View>
     );
   }
@@ -81,14 +82,14 @@ export function CalibrationReportScreen() {
         {run.reviewedByName === null ? null : (
           <CalibrationReportFact label={t("report.reviewedBy")} value={run.reviewedByName} />
         )}
-        <Text className="text-muted-body text-[12px]">
+        <Text className="text-muted-foreground text-[12px]">
           {t("report.readings", { count: readings, series: series.length })}
         </Text>
       </Card>
       {Object.entries(run.blocks ?? {}).map(renderBlock)}
-      <Text className="text-on-surface mt-4 text-[15px] font-bold">{t("report.writes")}</Text>
+      <Text className="text-foreground mt-4 text-[15px] font-bold">{t("report.writes")}</Text>
       {writes.length === 0 ? (
-        <Text className="text-muted-body mt-1 text-[13px]">{t("report.noWrites")}</Text>
+        <Text className="text-muted-foreground mt-1 text-[13px]">{t("report.noWrites")}</Text>
       ) : (
         writes.map(renderWrite)
       )}

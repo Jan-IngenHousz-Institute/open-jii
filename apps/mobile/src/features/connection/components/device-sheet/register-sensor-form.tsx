@@ -1,7 +1,7 @@
 import React from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { ControllerRenderProps } from "react-hook-form";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { typedAddress } from "~/features/connection/domain/sensor-registration";
 import type { SensorKey } from "~/features/connection/domain/sensor-registration";
 import { useRegisterSensor } from "~/features/connection/hooks/use-register-sensor";
@@ -11,6 +11,7 @@ import { Button } from "~/shared/ui/Button";
 import { Dropdown } from "~/shared/ui/Dropdown";
 import { Input } from "~/shared/ui/Input";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
+import { Text } from "~/shared/ui/text";
 
 import { zDeviceSerialNumber } from "@repo/api/domains/iot/iot.schema";
 import type { MyOrganization } from "@repo/api/domains/organization/organization.schema";
@@ -180,7 +181,7 @@ export function RegisterSensorForm({ sensorKey, reportedName, onDone }: Register
           size="lg"
         />
         {isOffline ? (
-          <Text className="text-muted-body text-center text-[12px]">
+          <Text className="text-muted-foreground text-center text-[12px]">
             {t("registerSensor.offlineHint")}
           </Text>
         ) : null}

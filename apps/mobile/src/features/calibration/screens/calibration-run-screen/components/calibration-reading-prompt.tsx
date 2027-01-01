@@ -1,9 +1,10 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import type { OperatorRequest } from "~/features/calibration/hooks/use-calibration-operator";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
+import { Text } from "~/shared/ui/text";
 
 import type { SeriesCell } from "@repo/iot";
 
@@ -37,8 +38,8 @@ export function CalibrationReadingPrompt({ request }: CalibrationReadingPromptPr
   function renderColumn([column, cell]: [string, SeriesCell | null]) {
     return (
       <View key={column} className="flex-row justify-between gap-3">
-        <Text className="text-muted-body text-[13px]">{column}</Text>
-        <Text className="text-on-surface shrink text-[13px]" numberOfLines={2}>
+        <Text className="text-muted-foreground text-[13px]">{column}</Text>
+        <Text className="text-foreground shrink text-[13px]" numberOfLines={2}>
           {cellText(cell)}
         </Text>
       </View>
@@ -47,7 +48,7 @@ export function CalibrationReadingPrompt({ request }: CalibrationReadingPromptPr
 
   return (
     <Card className="gap-3">
-      <Text className="text-on-surface text-[15px] font-bold">{title}</Text>
+      <Text className="text-foreground text-[15px] font-bold">{title}</Text>
       <View className="gap-1">{Object.entries(reading.row).map(renderColumn)}</View>
       <View className="gap-2">
         <Button title={t("prompt.keepReading")} variant="primary" onPress={keep} />

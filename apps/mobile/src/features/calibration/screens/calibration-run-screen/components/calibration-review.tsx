@@ -1,11 +1,12 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { CalibrationBlockCard } from "~/features/calibration/components/calibration-block-card";
 import type { CalibrationRefusal } from "~/features/calibration/domain/calibration-refusal";
 import { isApprovable } from "~/features/calibration/domain/calibration-session";
 import { useRefusalSentence } from "~/features/calibration/hooks/use-refusal-sentence";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
+import { Text } from "~/shared/ui/text";
 
 import type {
   ActiveDeviceCalibration,
@@ -60,19 +61,21 @@ export function CalibrationReview({
 
   return (
     <View className="gap-3">
-      <Text className="text-on-surface text-[16px] font-bold">{t("review.title")}</Text>
+      <Text className="text-foreground text-[16px] font-bold">{t("review.title")}</Text>
       {isComputed ? null : (
         <View className="gap-1">
-          <Text className="text-error text-[13px]">{t("review.computeFailed")}</Text>
+          <Text className="text-destructive text-[13px]">{t("review.computeFailed")}</Text>
           {run.errorMessage === null ? null : (
-            <Text className="text-muted-body font-mono text-[12px]">{run.errorMessage}</Text>
+            <Text className="text-muted-foreground font-mono text-[12px]">{run.errorMessage}</Text>
           )}
         </View>
       )}
-      {isTestRun ? <Text className="text-error text-[13px]">{t("review.testRun")}</Text> : null}
+      {isTestRun ? (
+        <Text className="text-destructive text-[13px]">{t("review.testRun")}</Text>
+      ) : null}
       {Object.entries(run.blocks ?? {}).map(renderBlock)}
       {decisionFailure === null ? null : (
-        <Text className="text-error text-[13px]">{refusalSentence(decisionFailure)}</Text>
+        <Text className="text-destructive text-[13px]">{refusalSentence(decisionFailure)}</Text>
       )}
       {isComputed ? (
         <View className="gap-2">
