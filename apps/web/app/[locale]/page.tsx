@@ -25,6 +25,7 @@ import type {
   LandingMetadataFieldsFragment,
 } from "@repo/cms/lib/__generated/sdk";
 import type { Namespace } from "@repo/i18n";
+import type { Locale } from "@repo/i18n/config";
 import { isKnownLocale } from "@repo/i18n/config";
 import { loadNamespaceBundles } from "@repo/i18n/server";
 
@@ -32,20 +33,20 @@ interface HomePageProps {
   params: Promise<{ locale: string }>;
 }
 
-async function fetchHome(locale: string, preview: boolean) {
+async function fetchHome(locale: Locale, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
   return (preview ? previewClient : client).pageHome({ locale, preview });
 }
 
 const getPublishedHome = unstable_cache(
-  (locale: string) => fetchHome(locale, false),
+  (locale: Locale) => fetchHome(locale, false),
   ["pageHome"],
   {
     revalidate: PUBLISHED_CONTENT_SECONDS,
   },
 );
 
-const getHomeData = cache(async (locale: string, preview: boolean) => {
+const getHomeData = cache(async (locale: Locale, preview: boolean) => {
   const homeData = await (preview ? fetchHome(locale, true) : getPublishedHome(locale));
   return {
     hero: homeData.pageHomeHeroCollection?.items[0] as PageHomeHeroFieldsFragment,

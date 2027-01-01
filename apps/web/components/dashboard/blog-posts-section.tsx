@@ -4,13 +4,14 @@ import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
 
 import type { PageBlogPostFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import type { Locale } from "@repo/i18n/config";
 import initTranslations from "@repo/i18n/server";
 
 import { BlogPostTile } from "./blog-post-tile";
 import { DashboardSection } from "./dashboard-section";
 import { SeeAllLink } from "./see-all-link";
 
-async function fetchLatestPosts(locale: string, preview: boolean) {
+async function fetchLatestPosts(locale: Locale, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
   return (preview ? previewClient : client).pageBlogPostCollection({
     limit: 3,
@@ -21,13 +22,13 @@ async function fetchLatestPosts(locale: string, preview: boolean) {
 }
 
 const getPublishedLatestPosts = unstable_cache(
-  (locale: string) => fetchLatestPosts(locale, false),
+  (locale: Locale) => fetchLatestPosts(locale, false),
   ["pageBlogPostCollection"],
   { revalidate: PUBLISHED_CONTENT_SECONDS },
 );
 
 interface BlogPostsSectionProps {
-  locale: string;
+  locale: Locale;
 }
 
 /** The three newest posts as one row of image tiles. Absent when the CMS has none to give. */

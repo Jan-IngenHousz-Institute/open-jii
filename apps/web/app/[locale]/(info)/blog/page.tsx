@@ -11,6 +11,7 @@ import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
 import { safeMetadata } from "~/lib/safe-metadata";
 
+import type { Locale } from "@repo/i18n/config";
 import { defaultLocale, isKnownLocale } from "@repo/i18n/config";
 import initTranslations from "@repo/i18n/server";
 
@@ -20,7 +21,7 @@ interface LandingPageProps {
   }>;
 }
 
-async function fetchBlog(locale: string, preview: boolean) {
+async function fetchBlog(locale: Locale, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
   return (preview ? previewClient : client).pageBlog({
     locale,
@@ -31,14 +32,14 @@ async function fetchBlog(locale: string, preview: boolean) {
 }
 
 const getPublishedBlog = unstable_cache(
-  (locale: string) => fetchBlog(locale, false),
+  (locale: Locale) => fetchBlog(locale, false),
   ["pageBlog"],
   {
     revalidate: PUBLISHED_CONTENT_SECONDS,
   },
 );
 
-const getBlogData = cache(async (locale: string, preview: boolean) => {
+const getBlogData = cache(async (locale: Locale, preview: boolean) => {
   const blogData = await (preview ? fetchBlog(locale, true) : getPublishedBlog(locale));
   return {
     page: blogData.pageLandingCollection?.items[0],

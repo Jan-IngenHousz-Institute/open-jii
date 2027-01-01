@@ -3,9 +3,10 @@ import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
 
 import type { ComponentReleaseNoteFieldsFragment } from "@repo/cms";
+import type { Locale } from "@repo/i18n/config";
 
 const getCachedReleaseNotes = unstable_cache(
-  async (locale: string): Promise<ComponentReleaseNoteFieldsFragment[]> => {
+  async (locale: Locale): Promise<ComponentReleaseNoteFieldsFragment[]> => {
     const { client } = await getContentfulClients();
     const data = await client.activeReleaseNotes({
       preview: false,
@@ -26,7 +27,7 @@ const getCachedReleaseNotes = unstable_cache(
  * empty list on any Contentful error, so the platform layout never breaks.
  */
 export async function fetchWebReleaseNotes(
-  locale: string,
+  locale: Locale,
 ): Promise<ComponentReleaseNoteFieldsFragment[]> {
   try {
     return await getCachedReleaseNotes(locale);

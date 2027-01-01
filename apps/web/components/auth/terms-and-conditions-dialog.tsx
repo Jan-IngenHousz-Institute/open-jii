@@ -6,10 +6,11 @@ import {
 } from "~/components/cms/terms-and-conditions";
 
 import type { PageTermsAndConditionsFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import type { Locale } from "@repo/i18n/config";
 import initTranslations from "@repo/i18n/server";
 
 interface TermsAndConditionsDialogProps {
-  locale: string;
+  locale: Locale;
 }
 
 export async function TermsAndConditionsDialog({ locale }: TermsAndConditionsDialogProps) {

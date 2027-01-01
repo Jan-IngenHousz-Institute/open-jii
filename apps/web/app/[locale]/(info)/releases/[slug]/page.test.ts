@@ -77,4 +77,11 @@ describe("release detail prerendering", () => {
     await expect(generateStaticParams({ params: {} })).resolves.toEqual([]);
     expect(getAllReleaseNotes).not.toHaveBeenCalled();
   });
+
+  it("builds no note ahead for an unknown locale", async () => {
+    vi.mocked(getAllReleaseNotes).mockClear();
+
+    await expect(generateStaticParams({ params: { locale: "api" } })).resolves.toEqual([]);
+    expect(getAllReleaseNotes).not.toHaveBeenCalled();
+  });
 });

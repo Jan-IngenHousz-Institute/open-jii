@@ -7,13 +7,14 @@ import { TermsAndConditionsPage } from "~/components/cms/terms-and-conditions";
 import { safeMetadata } from "~/lib/safe-metadata";
 
 import type { PageTermsAndConditionsFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import type { Locale } from "@repo/i18n/config";
 import { isKnownLocale } from "@repo/i18n/config";
 
 interface TermsAndConditionsPageProps {
   params: Promise<{ locale: string }>;
 }
 
-const getTermsAndConditionsData = cache(async (locale: string, preview: boolean) => {
+const getTermsAndConditionsData = cache(async (locale: Locale, preview: boolean) => {
   const termsQuery = await getTermsAndConditions(locale, preview);
   return termsQuery.pageTermsAndConditionsCollection
     ?.items[0] as PageTermsAndConditionsFieldsFragment;

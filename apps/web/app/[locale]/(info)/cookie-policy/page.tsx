@@ -9,26 +9,27 @@ import { getContentfulClients } from "~/lib/contentful";
 import { safeMetadata } from "~/lib/safe-metadata";
 
 import type { PageCookiePolicyFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import type { Locale } from "@repo/i18n/config";
 import { isKnownLocale } from "@repo/i18n/config";
 
 interface CookiePolicyPageProps {
   params: Promise<{ locale: string }>;
 }
 
-async function fetchCookiePolicy(locale: string, preview: boolean) {
+async function fetchCookiePolicy(locale: Locale, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
   return (preview ? previewClient : client).pageCookiePolicy({ locale, preview });
 }
 
 const getPublishedCookiePolicy = unstable_cache(
-  (locale: string) => fetchCookiePolicy(locale, false),
+  (locale: Locale) => fetchCookiePolicy(locale, false),
   ["pageCookiePolicy"],
   {
     revalidate: PUBLISHED_CONTENT_SECONDS,
   },
 );
 
-const getCookiePolicyData = cache(async (locale: string, preview: boolean) => {
+const getCookiePolicyData = cache(async (locale: Locale, preview: boolean) => {
   const cookiePolicyQuery = await (preview
     ? fetchCookiePolicy(locale, true)
     : getPublishedCookiePolicy(locale));

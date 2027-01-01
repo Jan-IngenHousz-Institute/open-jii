@@ -6,11 +6,13 @@ import { getContentfulClients } from "~/lib/contentful";
 import { hasOAuthRequestInParams } from "~/lib/oauth-request-url";
 import type { SearchParamType } from "~/util/searchParams";
 
+import type { Locale } from "@repo/i18n/config";
+
 import { publicNavigationHref } from "./public-navigation-links";
 import type { PublicNavigationLink } from "./public-navigation-links";
 import { UnifiedNavbar } from "./unified-navbar/unified-navbar";
 
-async function fetchNavigation(locale: string, preview: boolean) {
+async function fetchNavigation(locale: Locale, preview: boolean) {
   const { client, previewClient } = await getContentfulClients();
   const data = await (preview ? previewClient : client).publicNavigation({ locale, preview });
   const collection = data.footerCollection?.items[0]?.navigationButtonsCollection;
@@ -28,7 +30,7 @@ async function fetchNavigation(locale: string, preview: boolean) {
 }
 
 const getPublishedNavigation = unstable_cache(
-  (locale: string) => fetchNavigation(locale, false),
+  (locale: Locale) => fetchNavigation(locale, false),
   ["public-navigation"],
   { revalidate: PUBLISHED_CONTENT_SECONDS },
 );
@@ -38,7 +40,7 @@ export async function PublicNavbar({
   isHomePage = false,
   searchParams,
 }: {
-  locale: string;
+  locale: Locale;
   isHomePage?: boolean;
   searchParams?: Record<string, SearchParamType>;
 }) {

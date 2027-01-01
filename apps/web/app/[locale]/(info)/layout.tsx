@@ -11,6 +11,7 @@ import { buildTimeLocaleParams, getContentfulClients } from "~/lib/contentful";
 
 import type { FooterFieldsFragment } from "@repo/cms/lib/__generated/sdk";
 import type { Namespace } from "@repo/i18n";
+import type { Locale } from "@repo/i18n/config";
 import { isKnownLocale } from "@repo/i18n/config";
 import { loadNamespaceBundles } from "@repo/i18n/server";
 import { Toaster } from "@repo/ui/components/toaster";
@@ -27,13 +28,13 @@ export const revalidate = 300;
 
 export const generateStaticParams = buildTimeLocaleParams;
 
-async function fetchFooter(locale: string, preview: boolean) {
+async function fetchFooter(locale: Locale, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
   return (preview ? previewClient : client).footer({ locale, preview });
 }
 
 const getPublishedFooter = unstable_cache(
-  (locale: string) => fetchFooter(locale, false),
+  (locale: Locale) => fetchFooter(locale, false),
   ["footer"],
   {
     revalidate: PUBLISHED_CONTENT_SECONDS,

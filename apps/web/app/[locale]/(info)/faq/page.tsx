@@ -9,22 +9,23 @@ import { getContentfulClients } from "~/lib/contentful";
 import { safeMetadata } from "~/lib/safe-metadata";
 
 import type { PageFaqFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import type { Locale } from "@repo/i18n/config";
 import { isKnownLocale } from "@repo/i18n/config";
 
 interface FaqPageProps {
   params: Promise<{ locale: string }>;
 }
 
-async function fetchFaq(locale: string, preview: boolean) {
+async function fetchFaq(locale: Locale, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
   return (preview ? previewClient : client).pageFaq({ locale, preview });
 }
 
-const getPublishedFaq = unstable_cache((locale: string) => fetchFaq(locale, false), ["pageFaq"], {
+const getPublishedFaq = unstable_cache((locale: Locale) => fetchFaq(locale, false), ["pageFaq"], {
   revalidate: PUBLISHED_CONTENT_SECONDS,
 });
 
-const getFaqData = cache(async (locale: string, preview: boolean) => {
+const getFaqData = cache(async (locale: Locale, preview: boolean) => {
   const faqQuery = await (preview ? fetchFaq(locale, true) : getPublishedFaq(locale));
   return faqQuery.pageFaqCollection?.items[0] as PageFaqFieldsFragment;
 });

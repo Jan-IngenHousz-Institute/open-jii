@@ -105,6 +105,11 @@ describe("BlogDetailPage", () => {
     expect(mockSitemapPages).not.toHaveBeenCalled();
   });
 
+  it("builds no post ahead for an unknown locale", async () => {
+    await expect(generateStaticParams({ params: { locale: "api" } })).resolves.toEqual([]);
+    expect(mockSitemapPages).not.toHaveBeenCalled();
+  });
+
   it("calls notFound when blog post does not exist", async () => {
     mockBlogDetail.mockResolvedValue({
       pageBlogPostCollection: { items: [] },

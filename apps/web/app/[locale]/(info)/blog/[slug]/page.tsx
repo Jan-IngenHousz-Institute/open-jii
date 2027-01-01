@@ -11,6 +11,7 @@ import { PUBLISHED_CONTENT_SECONDS } from "~/lib/cms-cache";
 import { getContentfulClients } from "~/lib/contentful";
 import { safeMetadata } from "~/lib/safe-metadata";
 
+import type { Locale } from "@repo/i18n/config";
 import { defaultLocale, isKnownLocale } from "@repo/i18n/config";
 import initTranslations from "@repo/i18n/server";
 
@@ -21,18 +22,18 @@ interface BlogPageProps {
   }>;
 }
 
-async function fetchBlogDetail(locale: string, slug: string, preview: boolean) {
+async function fetchBlogDetail(locale: Locale, slug: string, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
   return (preview ? previewClient : client).pageBlogDetail({ locale, slug, preview });
 }
 
 const getPublishedBlogDetail = unstable_cache(
-  (locale: string, slug: string) => fetchBlogDetail(locale, slug, false),
+  (locale: Locale, slug: string) => fetchBlogDetail(locale, slug, false),
   ["pageBlogDetail"],
   { revalidate: PUBLISHED_CONTENT_SECONDS },
 );
 
-const getBlogDetailData = cache(async (locale: string, slug: string, preview: boolean) => {
+const getBlogDetailData = cache(async (locale: Locale, slug: string, preview: boolean) => {
   const blogDetailData = await (preview
     ? fetchBlogDetail(locale, slug, true)
     : getPublishedBlogDetail(locale, slug));
@@ -77,7 +78,7 @@ export async function generateMetadata({ params }: BlogPageProps): Promise<Metad
 // The layout builds a locale ahead only when the build can read the CMS; without one, Next still
 // calls this, with no locale. A post published later renders on its first visit.
 export async function generateStaticParams({ params }: { params: { locale?: string } }) {
-  if (!params.locale) {
+  if (!params.locale || !isKnownLocale(params.locale)) {
     return [];
   }
 

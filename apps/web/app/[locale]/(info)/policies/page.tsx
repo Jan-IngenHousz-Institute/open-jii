@@ -9,26 +9,27 @@ import { getContentfulClients } from "~/lib/contentful";
 import { safeMetadata } from "~/lib/safe-metadata";
 
 import type { PagePoliciesFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import type { Locale } from "@repo/i18n/config";
 import { isKnownLocale } from "@repo/i18n/config";
 
 interface PoliciesPageProps {
   params: Promise<{ locale: string }>;
 }
 
-async function fetchPolicies(locale: string, preview: boolean) {
+async function fetchPolicies(locale: Locale, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
   return (preview ? previewClient : client).pagePolicies({ locale, preview });
 }
 
 const getPublishedPolicies = unstable_cache(
-  (locale: string) => fetchPolicies(locale, false),
+  (locale: Locale) => fetchPolicies(locale, false),
   ["pagePolicies"],
   {
     revalidate: PUBLISHED_CONTENT_SECONDS,
   },
 );
 
-const getPoliciesData = cache(async (locale: string, preview: boolean) => {
+const getPoliciesData = cache(async (locale: Locale, preview: boolean) => {
   const policiesQuery = await (preview
     ? fetchPolicies(locale, true)
     : getPublishedPolicies(locale));

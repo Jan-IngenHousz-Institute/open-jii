@@ -4,15 +4,16 @@ import { AlertsContainer } from "~/components/cms/alert/alerts-container";
 import { getContentfulClients } from "~/lib/contentful";
 
 import type { ComponentAlertFieldsFragment } from "@repo/cms";
+import type { Locale } from "@repo/i18n/config";
 
 interface AlertsBarProps {
-  locale: string;
+  locale: Locale;
   preview: boolean;
 }
 
 // Cached across all requests for 5 minutes — one Contentful hit per TTL window per locale
 const getActiveAlerts = unstable_cache(
-  async (locale: string) => {
+  async (locale: Locale) => {
     const { client } = await getContentfulClients();
     const data = await client.activeAlerts({
       preview: false,
@@ -29,7 +30,7 @@ const getActiveAlerts = unstable_cache(
 );
 
 // Preview always fetches live — editors need to see unpublished changes immediately
-const getPreviewAlerts = cache(async (locale: string) => {
+const getPreviewAlerts = cache(async (locale: Locale) => {
   const { previewClient } = await getContentfulClients();
   const data = await previewClient.activeAlerts({
     preview: true,

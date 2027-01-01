@@ -61,7 +61,7 @@ export async function generateMetadata({ params }: ReleaseDetailPageProps): Prom
 // The layout builds a locale ahead only when the build can read the CMS; without one, Next still
 // calls this, with no locale. A note published later renders on its first visit.
 export async function generateStaticParams({ params }: { params: { locale?: string } }) {
-  if (!params.locale) {
+  if (!params.locale || !isKnownLocale(params.locale)) {
     return [];
   }
 

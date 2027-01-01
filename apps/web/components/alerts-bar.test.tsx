@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { getContentfulClients } from "~/lib/contentful";
 
 import type { ComponentAlertFieldsFragment } from "@repo/cms";
+import { defaultLocale } from "@repo/i18n/config";
 
 import { AlertsBar } from "./alerts-bar";
 
@@ -44,7 +45,7 @@ describe("AlertsBar", () => {
     } as never);
   });
 
-  const props = { locale: "en-US", preview: false };
+  const props = { locale: defaultLocale, preview: false };
 
   it("renders nothing when there are no active alerts", async () => {
     mockActiveAlerts.mockResolvedValue({ componentAlertCollection: { items: [] } });

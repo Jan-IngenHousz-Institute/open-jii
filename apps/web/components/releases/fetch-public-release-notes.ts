@@ -7,6 +7,7 @@ import type {
   ComponentReleaseNoteDetailFieldsFragment,
   ComponentReleaseNoteFieldsFragment,
 } from "@repo/cms";
+import type { Locale } from "@repo/i18n/config";
 
 /**
  * Public-changelog fetchers for the openjii.org/releases page + per-note detail pages.
@@ -15,7 +16,7 @@ import type {
  * Contentful request per render (mirrors the blog's getBlogData / getBlogDetailData).
  */
 
-async function fetchAllReleaseNotes(locale: string, preview: boolean) {
+async function fetchAllReleaseNotes(locale: Locale, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
   return (preview ? previewClient : client).allReleaseNotes({
     preview,
@@ -25,25 +26,25 @@ async function fetchAllReleaseNotes(locale: string, preview: boolean) {
 }
 
 const getPublishedReleaseNotes = unstable_cache(
-  (locale: string) => fetchAllReleaseNotes(locale, false),
+  (locale: Locale) => fetchAllReleaseNotes(locale, false),
   ["allReleaseNotes"],
   { revalidate: PUBLISHED_CONTENT_SECONDS },
 );
 
-async function fetchReleaseNoteBySlug(locale: string, slug: string, preview: boolean) {
+async function fetchReleaseNoteBySlug(locale: Locale, slug: string, preview: boolean) {
   const { previewClient, client } = await getContentfulClients();
   return (preview ? previewClient : client).releaseNoteBySlug({ slug, locale, preview });
 }
 
 const getPublishedReleaseNoteBySlug = unstable_cache(
-  (locale: string, slug: string) => fetchReleaseNoteBySlug(locale, slug, false),
+  (locale: Locale, slug: string) => fetchReleaseNoteBySlug(locale, slug, false),
   ["releaseNoteBySlug"],
   { revalidate: PUBLISHED_CONTENT_SECONDS },
 );
 
 /** All active release notes (no surface filter), newest first. */
 export const getAllReleaseNotes = cache(
-  async (locale: string, preview: boolean): Promise<ComponentReleaseNoteFieldsFragment[]> => {
+  async (locale: Locale, preview: boolean): Promise<ComponentReleaseNoteFieldsFragment[]> => {
     const data = await (preview
       ? fetchAllReleaseNotes(locale, true)
       : getPublishedReleaseNotes(locale));
@@ -56,7 +57,7 @@ export const getAllReleaseNotes = cache(
 /** A single active release note by slug, or null when none matches. */
 export const getReleaseNoteBySlug = cache(
   async (
-    locale: string,
+    locale: Locale,
     slug: string,
     preview: boolean,
   ): Promise<ComponentReleaseNoteDetailFieldsFragment | null> => {
