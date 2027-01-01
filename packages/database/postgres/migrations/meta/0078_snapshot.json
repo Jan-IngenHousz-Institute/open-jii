@@ -7392,12 +7392,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "terms_version": {
-          "name": "terms_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
