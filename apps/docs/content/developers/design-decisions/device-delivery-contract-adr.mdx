@@ -59,7 +59,7 @@ JII's data platform keeps its own list of the version each unit was given, `flee
 | Targets                           | At most 100 devices in one job, with several jobs in one rollout                                                            |
 | Unfinished deliveries on a device | At most one, whether it is firmware, an Ambit release or configuration                                                      |
 
-A device therefore never has to choose between two deliveries. `REJECTED` does not count toward stopping a rollout.
+A device therefore never has to choose between two deliveries. A `REJECTED` device counts as finished, but not as a failure.
 
 Firmware is the same for every target, so one job holds many devices. A configuration differs per device, so each configuration job has one target, and the platform applies the pace and the stop rule itself.
 
