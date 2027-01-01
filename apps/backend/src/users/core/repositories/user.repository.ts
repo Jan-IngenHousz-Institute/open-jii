@@ -22,6 +22,8 @@ import {
   users,
   accounts,
   apiKeys,
+  assistantPreferences,
+  assistantThreads,
   passkeys,
   sessions,
   oauthConsents,
@@ -695,6 +697,9 @@ export class UserRepository {
     await deleteGranteeGrants(tx, id, "user");
     // The user row survives the soft-delete, so its visits do not cascade away.
     await tx.delete(resourceVisits).where(eq(resourceVisits.userId, id));
+    // Nor do these. A thread takes its turns and feedback with it.
+    await tx.delete(assistantThreads).where(eq(assistantThreads.userId, id));
+    await tx.delete(assistantPreferences).where(eq(assistantPreferences.userId, id));
     // Their params can name the account's addresses; the deliveries cascade with them.
     await tx.delete(notifications).where(eq(notifications.recipientId, id));
 

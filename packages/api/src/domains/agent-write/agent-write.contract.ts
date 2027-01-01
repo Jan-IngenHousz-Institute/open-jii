@@ -1,14 +1,10 @@
 import { openapi } from "@orpc/openapi";
 import { z } from "zod";
 
-import { excludedFromBasicReads } from "../../shared/disclosure.ts";
+import { interactive } from "../../shared/disclosure.ts";
 import { zPaginated, zPaginationQuery } from "../../shared/listing.ts";
 import { zAgentWrite } from "./write.schema.ts";
 
-const interactive = excludedFromBasicReads("account").meta({
-  name: "openjii/interactive",
-  init: (meta) => ({ ...meta, published: false }),
-});
 export const agentWriteContract = {
   listDisconnectedApps: interactive
     .errors({ access_lost: {} })

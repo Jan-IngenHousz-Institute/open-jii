@@ -120,3 +120,4 @@ environment, not only for the reads no user makes.
 
 - `MULTI_LANGUAGE`: Enable multi-language support
 - `PROTOCOL_VALIDATION_AS_WARNING`: Show protocol validation as warnings instead of errors
+- `RESEARCH_ASSISTANT`: Give a researcher Ask openJII, the in-app assistant. Off by default. The backend refuses every assistant route without it

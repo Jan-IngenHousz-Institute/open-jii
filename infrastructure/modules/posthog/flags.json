@@ -59,6 +59,13 @@
       ]
     }
   },
+  "research-assistant": {
+    "name": "Ask openJII, the in-app research assistant. 0% rollout = off for everyone; to release, change its release condition in flags.json.",
+    "active": true,
+    "continuity": false,
+    "tags": ["backend", "feature"],
+    "filters": { "groups": [{ "rollout_percentage": 0 }] }
+  },
   "macro-deletion": {
     "name": "Macro deletion",
     "active": false,
