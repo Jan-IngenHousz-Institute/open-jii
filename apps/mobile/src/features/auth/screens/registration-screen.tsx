@@ -298,7 +298,7 @@ export default function RegistrationScreen() {
                   <Text className="text-destructive text-sm">
                     {t("auth:registration.termsUnavailable")}
                   </Text>
-                  <Button onPress={retryTerms} title={t("common:retry")} variant="outline" />
+                  <Button onPress={retryTerms} title={t("common:retry")} variant="secondary" />
                 </View>
               ) : terms?.json ? (
                 <View>
