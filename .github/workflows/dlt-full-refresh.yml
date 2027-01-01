@@ -68,14 +68,13 @@ jobs:
             exit 1
           fi
 
-      # Read before anything changes it, so the last step can put both back.
+      # Read before anything changes it, so the last step knows whether to put it back.
       - name: Read the pipeline's mode
         id: mode
         run: |
           set -euo pipefail
-          databricks pipelines get "$PID" -o json > /tmp/pipeline.json
-          echo "continuous=$(jq -r '.spec.continuous // false' /tmp/pipeline.json)" >> "$GITHUB_OUTPUT"
-          echo "state=$(jq -r '.state // "UNKNOWN"' /tmp/pipeline.json)" >> "$GITHUB_OUTPUT"
+          CONTINUOUS=$(databricks pipelines get "$PID" -o json | jq -r '.spec.continuous // false')
+          echo "continuous=$CONTINUOUS" >> "$GITHUB_OUTPUT"
 
       - name: Validate table selection
         run: |
@@ -129,26 +128,24 @@ jobs:
           done
           echo "::error::Update $UPDATE_ID did not complete within 2h"; exit 1
 
-      # Setting continuous back starts an update by itself, and a start-update sent after it is
-      # rejected with 409. One is sent only if the stop held but the switch did not. A pipeline
-      # that was idle is stopped again.
+      # A continuous pipeline always ends running, even one that was idle before. Setting continuous
+      # back starts an update by itself, and a start-update sent on top of it is rejected with 409,
+      # so one is sent only if the pipeline has not come back.
       - name: Restore continuous mode
         if: always() && steps.mode.outputs.continuous == 'true'
-        env:
-          ORIGINAL_STATE: ${{ steps.mode.outputs.state }}
         run: |
           set -euo pipefail
-          case "$ORIGINAL_STATE" in IDLE|FAILED) WAS_ACTIVE=false ;; *) WAS_ACTIVE=true ;; esac
           databricks pipelines get "$PID" -o json > /tmp/pipeline.json
           if [ "$(jq -r '.spec.continuous // false' /tmp/pipeline.json)" != true ]; then
             jq '.spec | .continuous=true' /tmp/pipeline.json > /tmp/spec.json
             databricks pipelines update "$PID" --json @/tmp/spec.json
-          elif [ "$WAS_ACTIVE" = true ]; then
-            case "$(jq -r '.state // "UNKNOWN"' /tmp/pipeline.json)" in
-              IDLE|FAILED) databricks pipelines start-update "$PID" --json '{"cause":"API_CALL"}' ;;
+          fi
+          for _ in $(seq 1 12); do
+            STATE=$(databricks pipelines get "$PID" -o json | jq -r '.state // "UNKNOWN"')
+            case "$STATE" in
+              IDLE|FAILED|STOPPING|UNKNOWN) sleep 10 ;;
+              *) echo "::notice::Pipeline is back in continuous mode ($STATE)"; exit 0 ;;
             esac
-          fi
-          if [ "$WAS_ACTIVE" = false ]; then
-            echo "::notice::Pipeline was $ORIGINAL_STATE before the refresh, stopping it again"
-            databricks pipelines stop "$PID"
-          fi
+          done
+          echo "::notice::Pipeline still $STATE after 2m, starting it"
+          databricks pipelines start-update "$PID" --json '{"cause":"API_CALL"}'
