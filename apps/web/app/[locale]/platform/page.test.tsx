@@ -1,6 +1,7 @@
+import { fetchWebReleaseNotes } from "@/components/whats-new/fetch-release-notes";
 import { render, screen } from "@/test/test-utils";
 import { notFound } from "next/navigation";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { orpc } from "~/lib/orpc";
 
 import Page from "./page";
@@ -28,13 +29,14 @@ vi.mock("~/app/actions/auth", () => ({
 }));
 
 vi.mock("@/components/whats-new/fetch-release-notes", () => ({
-  fetchWebReleaseNotes: () =>
+  fetchWebReleaseNotes: vi.fn(() =>
     Promise.resolve([
       { sys: { id: "note-1" }, title: "Sort by two columns", publishedAt: "2026-10-02T00:00:00Z" },
       { sys: { id: "note-2" }, title: null, publishedAt: "2026-09-30T00:00:00Z" },
       { sys: { id: "note-3" }, title: "Email notifications", publishedAt: "2026-09-24T00:00:00Z" },
       { sys: { id: "note-4" }, title: "Older", publishedAt: "2026-09-01T00:00:00Z" },
     ]),
+  ),
 }));
 
 vi.mock("@/components/dashboard/home-notice", () => ({ HomeNotice: () => <p>Notice</p> }));
@@ -70,7 +72,11 @@ const renderHome = async () => render(await Page({ params: Promise.resolve({ loc
 const textOf = (element: Element | undefined) => element?.textContent ?? "";
 
 describe("PlatformHome", () => {
-  it("renders not found for an unknown locale", async () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders not found for an unknown locale before asking Contentful", async () => {
     vi.mocked(notFound).mockImplementationOnce(() => {
       throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
     });
@@ -78,6 +84,7 @@ describe("PlatformHome", () => {
     await expect(Page({ params: Promise.resolve({ locale: "api" }) })).rejects.toThrow(
       "NEXT_HTTP_ERROR_FALLBACK;404",
     );
+    expect(fetchWebReleaseNotes).not.toHaveBeenCalled();
   });
 
   it("lets the shell own the heading and puts the notice and Get started above the columns", async () => {

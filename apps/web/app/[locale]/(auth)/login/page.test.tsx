@@ -1,13 +1,15 @@
+import { PublicNavbar } from "@/components/navigation/public-navbar";
 import { createSession } from "@/test/factories";
 import { render, screen } from "@/test/test-utils";
 import { notFound } from "next/navigation";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "~/app/actions/auth";
+import { TermsAndConditionsDialog } from "~/components/auth/terms-and-conditions-dialog";
 
 import LoginPage from "./page";
 
 vi.mock("@/components/navigation/public-navbar", () => ({
-  PublicNavbar: () => <nav aria-label="main navigation" />,
+  PublicNavbar: vi.fn(() => <nav aria-label="main navigation" />),
 }));
 vi.mock("~/components/auth/auth-hero-section", () => ({
   AuthHeroSection: () => <section aria-label="auth hero" />,
@@ -18,7 +20,7 @@ vi.mock("~/components/auth/login-form", () => ({
   ),
 }));
 vi.mock("~/components/auth/terms-and-conditions-dialog", () => ({
-  TermsAndConditionsDialog: () => Promise.resolve({ terms: [] }),
+  TermsAndConditionsDialog: vi.fn(() => Promise.resolve({ terms: [] })),
 }));
 vi.mock("@repo/ui/components/toaster", () => ({
   Toaster: () => <div data-testid="toaster" />,
@@ -47,7 +49,7 @@ describe("LoginPage", () => {
     expect(screen.getByTestId("toaster")).toBeInTheDocument();
   });
 
-  it("renders not found for an unknown locale", async () => {
+  it("renders not found for an unknown locale before asking Contentful", async () => {
     vi.mocked(notFound).mockImplementationOnce(() => {
       throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
     });
@@ -55,6 +57,8 @@ describe("LoginPage", () => {
     await expect(
       LoginPage({ params: Promise.resolve({ locale: "api" }), searchParams: Promise.resolve({}) }),
     ).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(TermsAndConditionsDialog).not.toHaveBeenCalled();
+    expect(PublicNavbar).not.toHaveBeenCalled();
   });
 
   it("forwards callbackUrl to the login form", async () => {
