@@ -1,10 +1,11 @@
 import { Repeat2 } from "lucide-react-native";
 import React from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
 import { useTranslation } from "~/shared/i18n";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 interface AutoProceededSummaryProps {
   currentNodeId: string;
@@ -39,7 +40,7 @@ export function AutoProceededSummary({ currentNodeId, iterationCount }: AutoProc
   if (!show) return null;
 
   return (
-    <View className="bg-gray-background gap-1 rounded-xl p-2">
+    <View className="bg-muted gap-1 rounded-xl p-2">
       <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground text-sm">
         {t("measurementFlow:questionNode.autoProceeded.currentPlot")}
       </Text>
@@ -55,7 +56,7 @@ export function AutoProceededSummary({ currentNodeId, iterationCount }: AutoProc
               {getAnswer(iterationCount, n.id)}
             </Text>
 
-            <Repeat2 size={16} color={themeColors.onSurface} />
+            <Repeat2 size={16} color={themeColors.foreground} />
           </View>
         </View>
       ))}

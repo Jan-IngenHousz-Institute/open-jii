@@ -399,3 +399,34 @@ describe("filterColumnsForRole", () => {
     expect(result).toEqual(["ch1", "tag", "ts", "creator"]);
   });
 });
+
+describe("timed list series", () => {
+  const columns = [
+    { name: "burst", type_name: "ARRAY", type_text: "ARRAY<STRUCT<t: DOUBLE, v: DOUBLE>>" },
+    { name: "plain", type_name: "ARRAY", type_text: "ARRAY<DOUBLE>" },
+    { name: "value", type_name: "DOUBLE", type_text: "DOUBLE" },
+  ];
+  it.each(["line", "scatter"] as const)("offers paired lists only on %s Y", (chart) => {
+    expect(filterColumnsForRole(columns, chart, "y").map((column) => column.name)).toEqual([
+      "burst",
+      "value",
+    ]);
+    expect(filterColumnsForRole(columns, chart, "x").map((column) => column.name)).toEqual([
+      "value",
+    ]);
+    expect(filterColumnsForRole(columns, chart, "y", "avg").map((column) => column.name)).toEqual([
+      "value",
+    ]);
+    expect(
+      validateDataConfig(chart, {
+        tableName: "t",
+        dataSources: [{ tableName: "t", role: "y", columnName: "burst", timedList: true }],
+      }).ok,
+    ).toBe(true);
+  });
+  it("keeps plain lists out of bar series", () => {
+    expect(filterColumnsForRole(columns, "bar", "y").map((column) => column.name)).toEqual([
+      "value",
+    ]);
+  });
+});

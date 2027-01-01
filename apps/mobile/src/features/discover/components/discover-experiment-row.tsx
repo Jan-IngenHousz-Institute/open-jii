@@ -1,13 +1,13 @@
 import { ChevronRight, FlaskConical } from "lucide-react-native";
 import React from "react";
-import { Pressable, Text, View } from "react-native";
-import { colors } from "~/shared/constants/colors";
+import { Pressable, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { Avatar } from "~/shared/ui/Avatar";
 import { Card } from "~/shared/ui/Card";
 import { Tag } from "~/shared/ui/Tag";
 import { experimentStatusLabelKey } from "~/shared/ui/experiment-status-label";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import type { ExperimentListItem } from "@repo/api/domains/experiment/experiment.schema";
 
@@ -38,11 +38,14 @@ export function DiscoverExperimentRow({ experiment, onPress }: DiscoverExperimen
     >
       <Card padded style={{ marginVertical: 0, marginTop: 10, padding: 12 }}>
         <View className="flex-row items-center gap-3">
-          <Avatar size={44} icon={<FlaskConical size={20} color={colors.jii.darkGreen} />} />
+          <Avatar
+            size={44}
+            icon={<FlaskConical size={20} color={themeColors.secondaryForeground} />}
+          />
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center gap-2">
               <Text
-                className="text-on-surface font-poppins-bold min-w-0 shrink text-[15px] leading-[19px]"
+                className="text-foreground min-w-0 shrink text-[15px] font-bold leading-[19px]"
                 numberOfLines={1}
               >
                 {experiment.name}
@@ -56,12 +59,12 @@ export function DiscoverExperimentRow({ experiment, onPress }: DiscoverExperimen
               {statusKey ? <Tag>{t(statusKey)}</Tag> : null}
             </View>
             {meta ? (
-              <Text className="text-muted-body mt-0.5 text-[12.5px]" numberOfLines={1}>
+              <Text className="text-muted-foreground mt-0.5 text-[12.5px]" numberOfLines={1}>
                 {meta}
               </Text>
             ) : null}
           </View>
-          <ChevronRight size={18} color={themeColors.inactive} />
+          <ChevronRight size={18} color={themeColors.mutedForeground} />
         </View>
       </Card>
     </Pressable>

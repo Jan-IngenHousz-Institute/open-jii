@@ -24,7 +24,7 @@ A day's card and the list of problem days name the incidents and maintenance win
 
 ## Run it locally
 
-Node 26 is required. The page reads `@repo/monitoring`, `@repo/ui` and `@repo/i18n` from their source, so there is no package to build first:
+Node 26 is required. The page reads `@repo/monitoring`, `@repo/theme`, `@repo/ui` and `@repo/i18n` from their source, so there is no package to build first:
 
 ```sh
 pnpm install
@@ -55,7 +55,7 @@ Other commands, all with `--filter status`: `test`, `lint` and `check-types`. `p
 
 ## Deploy
 
-`.github/workflows/deploy-status.yml` builds and deploys the page. `deploy.yml` calls it after the infrastructure job whenever `status` or a package it imports (`@repo/ui`, `@repo/i18n`, `@repo/monitoring`) is affected. To deploy by hand, run the workflow from the Actions tab with an environment and a ref, or put `status` in `deploy_app` on the dev or production release workflow. Runs for the same environment take turns. A run is never cancelled once it starts, but a run still waiting is replaced by a newer one.
+`.github/workflows/deploy-status.yml` builds and deploys the page. `deploy.yml` calls it after the infrastructure job whenever `status` or a package it imports (`@repo/theme`, `@repo/ui`, `@repo/i18n`, `@repo/monitoring`) is affected. To deploy by hand, run the workflow from the Actions tab with an environment and a ref, or put `status` in `deploy_app` on the dev or production release workflow. Runs for the same environment take turns. A run is never cancelled once it starts, but a run still waiting is replaced by a newer one.
 
 The workflow takes the bucket and distribution from SSM (`/status/<env>/status-bucket` and `/status/<env>/cloudfront-distribution-id`), which the infrastructure apply creates. Then it runs these steps in order:
 

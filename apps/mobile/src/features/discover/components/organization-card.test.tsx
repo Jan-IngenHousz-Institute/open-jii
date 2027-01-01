@@ -7,10 +7,6 @@ import type { OrganizationDirectoryEntry } from "@repo/api/domains/organization/
 
 import { OrganizationCard } from "./organization-card";
 
-vi.mock("~/shared/constants/colors", () => ({ colors: { jii: { darkGreen: "#004000" } } }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ inactive: "#777777" }),
-}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
     t: (key: string, values?: { count?: number }) => {

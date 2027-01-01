@@ -1,7 +1,7 @@
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { Clock } from "lucide-react-native";
 import React, { useRef } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { JoinRequestSheet } from "~/features/organizations/components/join-request-sheet";
 import { isJoinable } from "~/features/organizations/domain/membership";
 import { useCancelMyJoinRequest } from "~/features/organizations/hooks/use-cancel-my-join-request";
@@ -11,6 +11,7 @@ import { Banner } from "~/shared/ui/Banner";
 import { Button } from "~/shared/ui/Button";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import type {
   OrganizationMembershipStatus,
@@ -31,7 +32,7 @@ export function OrganizationJoinCta({
   visibility,
 }: OrganizationJoinCtaProps) {
   const { t } = useTranslation(["common", "organizations"]);
-  const { warningFg } = useThemeColors();
+  const { statusStaleForeground } = useThemeColors();
   const { data: online } = useIsOnline();
   const isOffline = online === false;
   const sheetRef = useRef<BottomSheetModal>(null);
@@ -60,7 +61,7 @@ export function OrganizationJoinCta({
         <Banner
           variant="yellow"
           title={t("organizations:join.pending")}
-          icon={<Clock size={18} color={warningFg} />}
+          icon={<Clock size={18} color={statusStaleForeground} />}
         />
         <Button
           title={t("organizations:join.cancel")}
@@ -70,7 +71,7 @@ export function OrganizationJoinCta({
           isLoading={isCancelling}
         />
         {isOffline ? (
-          <Text className="text-muted-body text-center text-[12px]">
+          <Text className="text-muted-foreground text-center text-[12px]">
             {t("organizations:join.offlineHint")}
           </Text>
         ) : null}
@@ -89,7 +90,7 @@ export function OrganizationJoinCta({
         size="lg"
       />
       {isOffline ? (
-        <Text className="text-muted-body text-center text-[12px]">
+        <Text className="text-muted-foreground text-center text-[12px]">
           {t("organizations:join.offlineHint")}
         </Text>
       ) : null}

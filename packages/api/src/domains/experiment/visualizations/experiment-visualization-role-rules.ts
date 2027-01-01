@@ -45,20 +45,28 @@ function arrayElementType(type: string): string | undefined {
   return /^ARRAY\s*<\s*(.*?)\s*>$/i.exec(type.trim())?.[1];
 }
 
-export function isPairedTraceType(type: string): boolean {
+export function pairedTraceFields(type: string): { time: string; value: string } | undefined {
   const element = arrayElementType(type);
   const fields = /^(?:STRUCT|OBJECT)\s*<\s*(.*?)\s*>$/i.exec(element ?? "")?.[1];
-  if (!fields) return false;
+  if (!fields) return undefined;
   const pair =
     /^\s*`?([tv])`?\s*:\s*([a-z]+)(?:\s*\([^)]*\))?\s*,\s*`?([tv])`?\s*:\s*([a-z]+)(?:\s*\([^)]*\))?\s*$/i.exec(
       fields,
     );
-  return Boolean(
-    pair &&
-      pair[1].toLowerCase() !== pair[3].toLowerCase() &&
-      isNumericType(pair[2].toUpperCase()) &&
-      isNumericType(pair[4].toUpperCase()),
-  );
+  if (
+    !pair ||
+    pair[1].toLowerCase() === pair[3].toLowerCase() ||
+    !isNumericType(pair[2].toUpperCase()) ||
+    !isNumericType(pair[4].toUpperCase())
+  )
+    return undefined;
+  return pair[1].toLowerCase() === "t"
+    ? { time: pair[1], value: pair[3] }
+    : { time: pair[3], value: pair[1] };
+}
+
+export function isPairedTraceType(type: string): boolean {
+  return pairedTraceFields(type) !== undefined;
 }
 
 function isTraceValueArray(type: string): boolean {
@@ -81,7 +89,8 @@ function isTraceTimeArray(type: string): boolean {
 export function isChartColumnCandidate(type: string, chartType: ExperimentChartType): boolean {
   return (
     isPlottableColumn(type) ||
-    (chartType === "trace" && (isTraceValueArray(type) || isTraceTimeArray(type)))
+    (chartType === "trace" && (isTraceValueArray(type) || isTraceTimeArray(type))) ||
+    ((chartType === "line" || chartType === "scatter") && isPairedTraceType(type))
   );
 }
 
@@ -325,6 +334,13 @@ export function filterColumnsForRole(
         : (entry?.acceptedKinds ?? ANY_PLOTTABLE);
   return columns.filter((col) => {
     if (entry?.acceptsType) return entry.acceptsType(col.type_text);
+    if (
+      role === "y" &&
+      !aggregate &&
+      (chartType === "line" || chartType === "scatter") &&
+      isPairedTraceType(col.type_text)
+    )
+      return true;
     const kind = getColumnKind(col.type_text);
     if (!kind || kind === "complex") return false;
     return accepted.includes(kind);

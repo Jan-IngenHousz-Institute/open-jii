@@ -1305,7 +1305,12 @@ export function applyReferenceLines(
   const firstCell = cells[0];
 
   for (const line of referenceLines) {
-    if (line.axis === "sloped" || !Number.isFinite(line.value)) continue;
+    if (line.axis === "sloped") continue;
+    const position =
+      line.axis === "x" && typeof line.value === "string" && line.value.endsWith("Z")
+        ? Date.parse(line.value)
+        : line.value;
+    if (!Number.isFinite(position)) continue;
     const color = line.color ?? referenceLineColor();
     const dash = line.dash ?? "dash";
     const width = line.width ?? 1.5;

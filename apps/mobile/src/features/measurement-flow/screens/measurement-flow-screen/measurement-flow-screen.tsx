@@ -14,7 +14,6 @@ import { FlowHero } from "~/features/measurement-flow/components/flow-hero";
 import { useFlowBackHandler } from "~/features/measurement-flow/hooks/use-flow-back-handler";
 import { useExitFlowSheetStore } from "~/features/measurement-flow/stores/use-exit-flow-sheet-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
-import { colors } from "~/shared/constants/colors";
 import { useTranslation } from "~/shared/i18n";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 
@@ -70,11 +69,11 @@ export function MeasurementFlowScreen(_props: MeasurementFlowScreenProps = {}) {
             className="absolute left-0 right-0 top-0 h-[42%] w-full"
             resizeMode="cover"
           />
-          {/* Brand-teal overlay covers the FULL photo area, not just the
+          {/* Brand overlay covers the FULL photo area, not just the
               FlowHero's bounding box, so the strip between the hero and the
               body's rounded corner stays consistently masked. */}
           <LinearGradient
-            colors={[colors.jii.darkGreen + "88", colors.jii.darkerGreen + "D0"]}
+            colors={[themeColors.brandChromeAccent + "88", themeColors.brandChrome + "D0"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 0, y: 1 }}
             style={{
@@ -97,7 +96,7 @@ export function MeasurementFlowScreen(_props: MeasurementFlowScreenProps = {}) {
             accessibilityLabel={t("hero.exitLabel")}
             className="h-11 w-11 items-center justify-center"
           >
-            <X size={26} color={themeColors.onSurface} />
+            <X size={26} color={themeColors.foreground} />
           </TouchableOpacity>
         </View>
       )}

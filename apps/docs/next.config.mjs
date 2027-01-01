@@ -6,6 +6,7 @@ const withMDX = createMDX();
 const config = {
   output: "export",
   reactStrictMode: true,
+  transpilePackages: ["@repo/theme"],
   images: {
     unoptimized: true,
   },

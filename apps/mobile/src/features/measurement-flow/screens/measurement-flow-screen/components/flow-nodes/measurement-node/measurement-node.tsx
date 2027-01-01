@@ -1,12 +1,12 @@
-import { clsx } from "clsx";
 import { Info } from "lucide-react-native";
 import React from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
 import { useMeasurementCapture } from "~/features/measurement-flow/hooks/use-measurement-capture";
 import { useTranslation } from "~/shared/i18n";
 import type { MeasurementContent } from "~/shared/measurements/flow-node";
 import { Button } from "~/shared/ui/Button";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { Text } from "~/shared/ui/text";
 
 import { protocolRequiresInteraction } from "@repo/iot";
 
@@ -23,7 +23,7 @@ interface MeasurementNodeProps {
 }
 
 export function MeasurementNode({ content, nodeId }: MeasurementNodeProps) {
-  const { classes, colors } = useTheme();
+  const colors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
   const {
     device,
@@ -75,7 +75,7 @@ export function MeasurementNode({ content, nodeId }: MeasurementNodeProps) {
       return (
         <View className="flex-1">
           <View className="flex-1 gap-3 p-4">
-            <Text className={clsx("text-center text-lg font-bold", classes.text)}>
+            <Text className="text-foreground text-center text-lg font-bold">
               {t("measurementFlow:measurementNode.multiScan.partialTitle", {
                 failed: lastRound.failures.length,
                 total: lastRound.failures.length + succeededCount,
@@ -118,8 +118,8 @@ export function MeasurementNode({ content, nodeId }: MeasurementNodeProps) {
           </View>
           <View className="gap-4 px-4 py-3">
             <View className="bg-muted flex-row items-center gap-2 rounded-lg p-2">
-              <Info size={16} color={colors.brand} />
-              <Text className={clsx("flex-1 text-sm leading-relaxed", classes.textMuted)}>
+              <Info size={16} color={colors.primary} />
+              <Text className="text-muted-foreground flex-1 text-sm leading-relaxed">
                 {t("measurementFlow:measurementNode.privacyNote")}
               </Text>
             </View>

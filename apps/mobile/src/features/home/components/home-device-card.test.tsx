@@ -38,10 +38,6 @@ vi.mock("~/features/connection/stores/use-scanner-command-executor-store", () =>
       ),
     }),
 }));
-vi.mock("~/shared/constants/colors", () => ({ colors: { jii: { darkGreen: "#004000" } } }));
-vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
-  useThemeColors: () => ({ inactive: "#777777" }),
-}));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: (namespace: string) => ({
     t: (key: string, values?: Record<string, unknown>) => {

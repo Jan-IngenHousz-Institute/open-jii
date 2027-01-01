@@ -1,20 +1,18 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useState, useEffect } from "react";
 import { Appearance } from "react-native";
-import { Theme, darkTheme, lightTheme } from "~/shared/constants/theme";
 import { createLogger } from "~/shared/observability/logger";
 
 const log = createLogger("theme");
 
 export type ThemePreference = "light" | "dark";
 
-export interface ThemeContextValue extends Theme {
+export interface ThemeContextValue {
   themePreference: ThemePreference;
   changeTheme: (preference: ThemePreference) => Promise<void>;
 }
 
 export const ThemeContext = createContext<ThemeContextValue>({
-  ...lightTheme,
   themePreference: "light",
   changeTheme: () => Promise.resolve(),
 });
@@ -68,12 +66,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     }
   };
 
-  const theme = themePreference === "dark" ? darkTheme : lightTheme;
-  const value: ThemeContextValue = {
-    ...theme,
-    changeTheme,
-    themePreference,
-  };
+  const value: ThemeContextValue = { changeTheme, themePreference };
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };

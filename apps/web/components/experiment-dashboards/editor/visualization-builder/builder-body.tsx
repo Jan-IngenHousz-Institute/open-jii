@@ -78,6 +78,7 @@ export function BuilderBody({ experimentId, renderWidgetTab }: BuilderBodyProps)
       columnName: "",
       alias: "",
       aggregate: undefined,
+      timedList: undefined,
       partitionColumn: "",
       orderColumn: "",
     }));

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { Button } from "~/shared/ui/Button";
 import { Card } from "~/shared/ui/Card";
+import { Text } from "~/shared/ui/text";
 
 /**
  * The resolve throttle's fixed window. Its `Retry-After` never reaches the oRPC
@@ -59,7 +60,7 @@ interface FailureCardProps {
 export function FailureCard({ message, actionLabel, onAction, actionDisabled }: FailureCardProps) {
   return (
     <Card padded>
-      <Text className="text-on-surface text-center text-[14px] leading-5">{message}</Text>
+      <Text className="text-foreground text-center text-[14px] leading-5">{message}</Text>
       {actionLabel && onAction ? (
         <View className="mt-4">
           <Button

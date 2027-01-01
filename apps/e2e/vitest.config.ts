@@ -8,7 +8,11 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: "node",
-      include: ["ticket-screens/**/*.test.ts", "serial-bench/**/*.test.ts"],
+      include: [
+        "ticket-screens/**/*.test.ts",
+        "serial-bench/**/*.test.ts",
+        "private-timed-list-fixtures.test.ts",
+      ],
       coverage: { enabled: false },
     },
   }),

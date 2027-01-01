@@ -39,7 +39,7 @@ export function HomeDiscoverCard() {
 
   return (
     <HomeNavCard
-      icon={<Compass size={26} color={themeColors.brand} />}
+      icon={<Compass size={26} color={themeColors.primary} />}
       title={title}
       subtitle={subtitle}
       onPress={onPress}

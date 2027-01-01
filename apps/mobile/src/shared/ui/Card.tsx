@@ -18,12 +18,12 @@ const cardVariants = cva("my-2 rounded-xl", {
   variants: {
     tone: {
       white: "bg-card border border-border",
-      mint: "bg-jii-mint dark:bg-jii-mint/40",
-      yellow: "bg-jii-yellow-light dark:bg-jii-yellow-light/40",
-      teal: "bg-jii-primary",
+      mint: "bg-secondary",
+      yellow: "bg-status-stale",
+      teal: "bg-primary",
     },
     padded: { true: "p-4", false: "p-0" },
-    flat: { true: "", false: "shadow-xs shadow-black/10" },
+    flat: { true: "", false: "shadow-xs" },
   },
 });
 

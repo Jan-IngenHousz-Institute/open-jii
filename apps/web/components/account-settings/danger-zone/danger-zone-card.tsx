@@ -74,7 +74,7 @@ export function DangerZoneCard({ profile, userId }: DangerZoneCardProps) {
       {/* Deactivate Section */}
       <div className="border-destructive/25 bg-destructive/5 flex flex-col gap-4 rounded-md border p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <h3 className="text-destructive font-medium">{t("dangerZone.deactivate.title")}</h3>
+          <h3 className="text-foreground font-medium">{t("dangerZone.deactivate.title")}</h3>
           <p className="text-muted-foreground text-sm">{t("dangerZone.deactivate.description")}</p>
         </div>
 
@@ -114,7 +114,7 @@ export function DangerZoneCard({ profile, userId }: DangerZoneCardProps) {
             <InsetPanel tone="destructive" className="mt-3 text-sm">
               <div className="mb-2 flex items-start gap-2">
                 <AlertTriangle className="text-destructive mt-0.5 h-5 w-5" />
-                <p className="text-destructive font-medium">
+                <p className="text-foreground font-medium">
                   {t("dangerZone.deactivate.warningTitle")}
                 </p>
               </div>

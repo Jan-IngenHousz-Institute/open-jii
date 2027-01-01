@@ -29,7 +29,7 @@ export interface FacetOptions {
   facetSharedYTitle?: boolean;
 }
 
-export type ReferenceLine = ReferenceLineSpec;
+export type ReferenceLine = Exclude<ReferenceLineSpec, { value: string }>;
 
 export interface ReferenceLinesOptions {
   referenceLines?: ReferenceLine[];

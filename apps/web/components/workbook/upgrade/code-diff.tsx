@@ -24,11 +24,11 @@ export function CodeDiff({ oldText, newText }: CodeDiffProps) {
           className={cn(
             "whitespace-pre-wrap break-words px-1",
             line.type === "add" && "bg-status-active/40 text-status-active-foreground",
-            line.type === "del" && "bg-destructive/10 text-destructive",
+            line.type === "del" && "bg-destructive/10 text-foreground",
             line.type === "same" && "text-muted-foreground",
           )}
         >
-          <span className="select-none opacity-60">{linePrefix[line.type]} </span>
+          <span className="select-none">{linePrefix[line.type]} </span>
           {line.text || " "}
         </div>
       ))}

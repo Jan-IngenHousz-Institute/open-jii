@@ -1,7 +1,6 @@
-import { clsx } from "clsx";
 import React from "react";
-import { Text, View } from "react-native";
-import { useTheme } from "~/shared/ui/hooks/use-theme";
+import { View } from "react-native";
+import { Text } from "~/shared/ui/text";
 
 interface KeyValueProps {
   name: string;
@@ -9,17 +8,13 @@ interface KeyValueProps {
 }
 
 export function KeyValue({ name, value }: KeyValueProps) {
-  const { classes } = useTheme();
-
   return (
-    <View
-      className={clsx("w-full flex-row items-center justify-between border-b py-3", classes.border)}
-    >
-      <Text numberOfLines={1} className={clsx("flex-1 text-base font-medium", classes.text)}>
+    <View className="border-border w-full flex-row items-center justify-between border-b py-3">
+      <Text numberOfLines={1} className="text-foreground flex-1 text-base font-medium">
         {name}
       </Text>
 
-      <Text className={clsx("text-sm font-normal", classes.textMuted)}>{value}</Text>
+      <Text className="text-muted-foreground text-sm font-normal">{value}</Text>
     </View>
   );
 }

@@ -1,7 +1,8 @@
 import { cva } from "class-variance-authority";
 import React, { ReactNode } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { cn } from "~/shared/ui/cn";
+import { Text } from "~/shared/ui/text";
 
 export type TagVariant =
   | "default"
@@ -24,12 +25,12 @@ const tagVariants = cva("flex-row items-center rounded-md", {
   variants: {
     variant: {
       default: "bg-muted",
-      sensor: "bg-jii-mint dark:bg-jii-mint/40",
-      questions: "bg-badge-published dark:bg-badge-published/40",
-      both: "bg-badge-featured dark:bg-badge-featured/40",
-      queued: "bg-badge-stale dark:bg-badge-stale/40",
-      synced: "bg-badge-active dark:bg-badge-active/40",
-      failed: "bg-error/15",
+      sensor: "bg-secondary",
+      questions: "bg-status-published",
+      both: "bg-status-featured",
+      queued: "bg-status-stale",
+      synced: "bg-status-active",
+      failed: "bg-destructive/15",
     },
     size: {
       sm: "px-2 py-0.5",
@@ -42,12 +43,12 @@ const tagTextVariants = cva("font-semibold", {
   variants: {
     variant: {
       default: "text-muted-foreground",
-      sensor: "text-jii-darker-green dark:text-jii-primary-bright",
-      questions: "text-jii-darker-green dark:text-foreground",
-      both: "text-jii-darker-green dark:text-foreground",
-      queued: "text-amber-800 dark:text-amber-200",
-      synced: "text-success",
-      failed: "text-error",
+      sensor: "text-secondary-foreground",
+      questions: "text-status-published-foreground",
+      both: "text-status-featured-foreground",
+      queued: "text-status-stale-foreground",
+      synced: "text-status-active-foreground",
+      failed: "text-foreground",
     },
     size: {
       sm: "text-[11px]",

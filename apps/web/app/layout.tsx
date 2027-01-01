@@ -1,10 +1,11 @@
 import { BrowserPrincipalProvider } from "@/components/auth/principal-context";
 import { ListDepartureProvider } from "@/components/navigation/list-departure/list-departure";
-import { inter, jetbrainsMono } from "@/lib/fonts/families";
 import { INDEXABLE, SITE_URL } from "@/lib/site-url";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { inter } from "@repo/theme/fonts/inter";
+import { jetbrainsMono } from "@repo/theme/fonts/jetbrains-mono";
 import { ThemeProvider } from "@repo/ui/components/theme";
 import { cn } from "@repo/ui/lib/utils";
 
