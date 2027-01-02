@@ -514,6 +514,20 @@ export class UserRepository {
     });
   }
 
+  /** A concurrent retry must preserve the first acceptance time and publication together. */
+  async register(tx: Transaction, id: string, termsVersion: string): Promise<void> {
+    const updated = await tx
+      .update(users)
+      .set({
+        termsAcceptedAt: sql`coalesce(${users.termsAcceptedAt}, now())`,
+        termsVersion: sql`case when ${users.termsAcceptedAt} is null then ${termsVersion} else ${users.termsVersion} end`,
+        registered: true,
+      })
+      .where(eq(users.id, id))
+      .returning({ id: users.id });
+    if (updated.length === 0) throw AppError.notFound("User not found");
+  }
+
   async update(id: string, updateUserDto: UpdateUserDto): Promise<Result<UserDto[]>> {
     return tryCatch(() =>
       this.database.update(users).set(updateUserDto).where(eq(users.id, id)).returning(),
@@ -725,6 +739,8 @@ export class UserRepository {
         email: sql`'deleted-' || ${users.id} || '@example.com'`,
         image: null,
         emailVerified: false,
+        termsAcceptedAt: null,
+        termsVersion: null,
       })
       .where(eq(users.id, id));
 

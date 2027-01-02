@@ -722,6 +722,7 @@ export type PageTermsAndConditionsFieldsFragment = {
 export type PageTermsAndConditionsQueryVariables = Exact<{
   locale?: string | null | undefined;
   preview?: boolean | null | undefined;
+  useFallbackLocale?: boolean | null | undefined;
 }>;
 
 export type PageTermsAndConditionsQuery = {
@@ -1715,8 +1716,13 @@ export const PagePoliciesDocument = gql`
   ${ImageFieldsFragmentDoc}
 `;
 export const PageTermsAndConditionsDocument = gql`
-  query pageTermsAndConditions($locale: String, $preview: Boolean) {
-    pageTermsAndConditionsCollection(limit: 1, locale: $locale, preview: $preview) {
+  query pageTermsAndConditions($locale: String, $preview: Boolean, $useFallbackLocale: Boolean) {
+    pageTermsAndConditionsCollection(
+      limit: 1
+      locale: $locale
+      preview: $preview
+      useFallbackLocale: $useFallbackLocale
+    ) {
       items {
         ...PageTermsAndConditionsFields
       }

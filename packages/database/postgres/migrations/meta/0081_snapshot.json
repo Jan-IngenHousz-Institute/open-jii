@@ -1,6 +1,6 @@
 {
-  "id": "21abd186-a2e7-47b1-a230-3b602af6bf09",
-  "prevId": "c9fa86dc-6b89-4e5f-82b7-d5c1b4863cb7",
+  "id": "57293142-8d5e-4850-ab9f-57cf9ac11689",
+  "prevId": "de91b291-9c07-4f18-b465-2d8c9f9200db",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -833,6 +833,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "payload_s3_key": {
+          "name": "payload_s3_key",
+          "type": "varchar(512)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "params": {
           "name": "params",
           "type": "jsonb",
@@ -847,12 +853,6 @@
         },
         "skipped_series": {
           "name": "skipped_series",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "instruments": {
-          "name": "instruments",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -1068,12 +1068,6 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
-        },
-        "exchanges": {
-          "name": "exchanges",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -7503,6 +7497,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

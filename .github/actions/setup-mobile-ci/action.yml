@@ -18,7 +18,7 @@ runs:
         node-version: ${{ inputs.node-version }}
 
     - name: Setup Expo CLI
-      uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+      uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # 9.0.3
       with:
         expo-version: latest
         eas-version: latest

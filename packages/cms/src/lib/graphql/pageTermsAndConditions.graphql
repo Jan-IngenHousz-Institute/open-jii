@@ -21,8 +21,13 @@ fragment PageTermsAndConditionsFields on PageTermsAndConditions {
   }
 }
 
-query pageTermsAndConditions($locale: String, $preview: Boolean) {
-  pageTermsAndConditionsCollection(limit: 1, locale: $locale, preview: $preview) {
+query pageTermsAndConditions($locale: String, $preview: Boolean, $useFallbackLocale: Boolean) {
+  pageTermsAndConditionsCollection(
+    limit: 1
+    locale: $locale
+    preview: $preview
+    useFallbackLocale: $useFallbackLocale
+  ) {
     items {
       ...PageTermsAndConditionsFields
     }

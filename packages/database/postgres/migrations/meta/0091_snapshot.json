@@ -1,6 +1,6 @@
 {
-  "id": "949db065-693e-47aa-b21d-94679af65315",
-  "prevId": "78f130f0-9c31-42ce-9dcd-eda323880065",
+  "id": "490e7d10-5444-41b6-80e4-2d12f7914223",
+  "prevId": "df97eaad-1ea5-42e4-86ab-2a95f4e24183",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -652,12 +652,6 @@
         "readings": {
           "name": "readings",
           "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_reference": {
-          "name": "is_reference",
-          "type": "boolean",
           "primaryKey": false,
           "notNull": true
         },
@@ -1726,6 +1720,12 @@
           "notNull": true,
           "default": "(now() AT TIME ZONE 'UTC')"
         },
+        "superseded_at": {
+          "name": "superseded_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "written_to_device_at": {
           "name": "written_to_device_at",
           "type": "timestamp",
@@ -1766,23 +1766,18 @@
         }
       },
       "indexes": {
-        "device_calibrations_device_id_valid_from_idx": {
-          "name": "device_calibrations_device_id_valid_from_idx",
+        "device_calibrations_active_uniq": {
+          "name": "device_calibrations_active_uniq",
           "columns": [
             {
               "expression": "device_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
-            {
-              "expression": "valid_from",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
+          "where": "\"device_calibrations\".\"superseded_at\" IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -8078,6 +8073,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

@@ -1,6 +1,6 @@
 {
-  "id": "df97eaad-1ea5-42e4-86ab-2a95f4e24183",
-  "prevId": "f1311331-de1a-4dae-a0ea-548dbee8f397",
+  "id": "02a58fd5-5580-452a-a159-351afd57eec5",
+  "prevId": "6dc630d8-017c-4d70-ab94-468a7237398f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -587,222 +587,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.bench_instrument_declaration_revisions": {
-      "name": "bench_instrument_declaration_revisions",
-      "schema": "",
-      "columns": {
-        "declaration_id": {
-          "name": "declaration_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(100)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "identity_command": {
-          "name": "identity_command",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "identity_text": {
-          "name": "identity_text",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "baud_rate": {
-          "name": "baud_rate",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "line_ending": {
-          "name": "line_ending",
-          "type": "bench_instrument_line_ending",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "setpoints": {
-          "name": "setpoints",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "readings": {
-          "name": "readings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "safe_command": {
-          "name": "safe_command",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "(now() AT TIME ZONE 'UTC')"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "bench_instrument_declaration_revisions_created_by_users_id_fk": {
-          "name": "bench_instrument_declaration_revisions_created_by_users_id_fk",
-          "tableFrom": "bench_instrument_declaration_revisions",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "bench_instrument_declaration_revisions_declaration_fk": {
-          "name": "bench_instrument_declaration_revisions_declaration_fk",
-          "tableFrom": "bench_instrument_declaration_revisions",
-          "tableTo": "bench_instrument_declarations",
-          "columnsFrom": [
-            "declaration_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "bench_instrument_declaration_revisions_pk": {
-          "name": "bench_instrument_declaration_revisions_pk",
-          "columns": [
-            "declaration_id",
-            "revision"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "bench_instrument_declaration_revisions_revision_check": {
-          "name": "bench_instrument_declaration_revisions_revision_check",
-          "value": "\"bench_instrument_declaration_revisions\".\"revision\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.bench_instrument_declarations": {
-      "name": "bench_instrument_declarations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "(now() AT TIME ZONE 'UTC')"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "(now() AT TIME ZONE 'UTC')"
-        }
-      },
-      "indexes": {
-        "bench_instrument_declarations_organization_id_idx": {
-          "name": "bench_instrument_declarations_organization_id_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "bench_instrument_declarations_created_by_users_id_fk": {
-          "name": "bench_instrument_declarations_created_by_users_id_fk",
-          "tableFrom": "bench_instrument_declarations",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "bench_instrument_declarations_organization_fk": {
-          "name": "bench_instrument_declarations_organization_fk",
-          "tableFrom": "bench_instrument_declarations",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -4158,18 +3942,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "bench_reference_at": {
-          "name": "bench_reference_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "bench_reference_by": {
-          "name": "bench_reference_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -4247,19 +4019,6 @@
           "tableTo": "users",
           "columnsFrom": [
             "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "iot_devices_bench_reference_by_users_id_fk": {
-          "name": "iot_devices_bench_reference_by_users_id_fk",
-          "tableFrom": "iot_devices",
-          "tableTo": "users",
-          "columnsFrom": [
-            "bench_reference_by"
           ],
           "columnsTo": [
             "id"
@@ -8068,6 +7827,18 @@
           "notNull": true,
           "default": false
         },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -8465,15 +8236,6 @@
       "values": [
         "comment",
         "flag"
-      ]
-    },
-    "public.bench_instrument_line_ending": {
-      "name": "bench_instrument_line_ending",
-      "schema": "public",
-      "values": [
-        "lf",
-        "crlf",
-        "cr"
       ]
     },
     "public.calibration_input_source": {

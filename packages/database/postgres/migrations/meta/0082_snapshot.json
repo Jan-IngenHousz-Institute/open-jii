@@ -1,6 +1,6 @@
 {
-  "id": "0fec7643-6f17-4c47-9740-bbddf6f537b2",
-  "prevId": "21abd186-a2e7-47b1-a230-3b602af6bf09",
+  "id": "c9fa86dc-6b89-4e5f-82b7-d5c1b4863cb7",
+  "prevId": "57293142-8d5e-4850-ab9f-57cf9ac11689",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -596,134 +596,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.calibration_definition_versions": {
-      "name": "calibration_definition_versions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "definition_id": {
-          "name": "definition_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "capture_procedure": {
-          "name": "capture_procedure",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "script": {
-          "name": "script",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "output_schema": {
-          "name": "output_schema",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "min_firmware_version": {
-          "name": "min_firmware_version",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "(now() AT TIME ZONE 'UTC')"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "(now() AT TIME ZONE 'UTC')"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "calibration_definition_versions_definition_id_idx": {
-          "name": "calibration_definition_versions_definition_id_idx",
-          "columns": [
-            {
-              "expression": "definition_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "calibration_definition_versions_created_by_users_id_fk": {
-          "name": "calibration_definition_versions_created_by_users_id_fk",
-          "tableFrom": "calibration_definition_versions",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "calibration_definition_versions_definition_fk": {
-          "name": "calibration_definition_versions_definition_fk",
-          "tableFrom": "calibration_definition_versions",
-          "tableTo": "calibration_definitions",
-          "columnsFrom": [
-            "definition_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "calibration_definition_versions_definition_version_uniq": {
-          "name": "calibration_definition_versions_definition_version_uniq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "definition_id",
-            "version"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.calibration_definitions": {
       "name": "calibration_definitions",
       "schema": "",
@@ -928,12 +800,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "definition_version_id": {
-          "name": "definition_version_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "device_id": {
           "name": "device_id",
           "type": "uuid",
@@ -981,12 +847,6 @@
         },
         "skipped_series": {
           "name": "skipped_series",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "instruments": {
-          "name": "instruments",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -1079,21 +939,6 @@
           "method": "btree",
           "with": {}
         },
-        "calibration_runs_definition_version_id_idx": {
-          "name": "calibration_runs_definition_version_id_idx",
-          "columns": [
-            {
-              "expression": "definition_version_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "calibration_runs_status_idx": {
           "name": "calibration_runs_status_idx",
           "columns": [
@@ -1161,19 +1006,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "calibration_runs_definition_version_fk": {
-          "name": "calibration_runs_definition_version_fk",
-          "tableFrom": "calibration_runs",
-          "tableTo": "calibration_definition_versions",
-          "columnsFrom": [
-            "definition_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -7665,6 +7497,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

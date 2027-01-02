@@ -551,113 +551,127 @@
     {
       "idx": 78,
       "version": "7",
-      "when": 1797870642688,
-      "tag": "0078_calibration_written_serial",
+      "when": 1798533497155,
+      "tag": "0078_registration_terms_accepted",
       "breakpoints": true
     },
     {
       "idx": 79,
       "version": "7",
-      "when": 1797870643688,
-      "tag": "0079_calibration_write_log",
+      "when": 1798828692988,
+      "tag": "0079_registration_terms_version",
       "breakpoints": true
     },
     {
       "idx": 80,
       "version": "7",
-      "when": 1797870644688,
-      "tag": "0080_calibration_write_exchanges",
+      "when": 1798857702504,
+      "tag": "0080_calibration_written_serial",
       "breakpoints": true
     },
     {
       "idx": 81,
       "version": "7",
-      "when": 1797870645688,
-      "tag": "0081_calibration_run_instruments",
+      "when": 1798857703504,
+      "tag": "0081_calibration_write_log",
       "breakpoints": true
     },
     {
       "idx": 82,
       "version": "7",
-      "when": 1797870646688,
-      "tag": "0082_calibration_definition_versions",
+      "when": 1798857704504,
+      "tag": "0082_calibration_write_exchanges",
       "breakpoints": true
     },
     {
       "idx": 83,
       "version": "7",
-      "when": 1797870647688,
-      "tag": "0083_calibration_newest_firmware",
+      "when": 1798857705504,
+      "tag": "0083_calibration_run_instruments",
       "breakpoints": true
     },
     {
       "idx": 84,
       "version": "7",
-      "when": 1797870648688,
-      "tag": "0084_device_thing_arn_nullable",
+      "when": 1798857706504,
+      "tag": "0084_calibration_definition_versions",
       "breakpoints": true
     },
     {
       "idx": 85,
       "version": "7",
-      "when": 1797870649688,
-      "tag": "0085_device_actions",
+      "when": 1798857707504,
+      "tag": "0085_calibration_newest_firmware",
       "breakpoints": true
     },
     {
       "idx": 86,
       "version": "7",
-      "when": 1797954140291,
-      "tag": "0086_calibration_run_sitting",
+      "when": 1798857708504,
+      "tag": "0086_device_thing_arn_nullable",
       "breakpoints": true
     },
     {
       "idx": 87,
       "version": "7",
-      "when": 1797954141291,
-      "tag": "0087_iot_device_bench_reference",
+      "when": 1798857709504,
+      "tag": "0087_device_actions",
       "breakpoints": true
     },
     {
       "idx": 88,
       "version": "7",
-      "when": 1797954142291,
-      "tag": "0088_bench_instrument_declarations",
+      "when": 1798857710504,
+      "tag": "0088_calibration_run_sitting",
       "breakpoints": true
     },
     {
       "idx": 89,
       "version": "7",
-      "when": 1797954143291,
-      "tag": "0089_calibration_run_unit_name",
+      "when": 1798857711504,
+      "tag": "0089_iot_device_bench_reference",
       "breakpoints": true
     },
     {
       "idx": 90,
       "version": "7",
-      "when": 1798127539554,
-      "tag": "0090_bench_instrument_declaration_reference",
+      "when": 1798857712504,
+      "tag": "0090_bench_instrument_declarations",
       "breakpoints": true
     },
     {
       "idx": 91,
       "version": "7",
-      "when": 1798130890161,
-      "tag": "0091_calibration_superseded_per_block",
+      "when": 1798857713504,
+      "tag": "0091_calibration_run_unit_name",
       "breakpoints": true
     },
     {
       "idx": 92,
       "version": "7",
-      "when": 1798130890614,
-      "tag": "0092_bench_instruments_outlive_organization",
+      "when": 1798857714504,
+      "tag": "0092_bench_instrument_declaration_reference",
       "breakpoints": true
     },
     {
       "idx": 93,
       "version": "7",
-      "when": 1798138988266,
-      "tag": "0093_device_actions_latest_idx",
+      "when": 1798857715504,
+      "tag": "0093_calibration_superseded_per_block",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798857716504,
+      "tag": "0094_bench_instruments_outlive_organization",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798857717504,
+      "tag": "0095_device_actions_latest_idx",
       "breakpoints": true
     }
   ]

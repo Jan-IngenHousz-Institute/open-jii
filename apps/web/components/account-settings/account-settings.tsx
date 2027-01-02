@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale } from "@/hooks/useLocale";
+import { ORPCError } from "@orpc/client";
+import { redirect } from "next/navigation";
 import { useCreateUserProfile } from "~/hooks/profile/useCreateUserProfile/useCreateUserProfile";
 import { useGetUserProfile } from "~/hooks/profile/useGetUserProfile/useGetUserProfile";
 import { useSetAffiliationFromRor } from "~/hooks/profile/useSetAffiliationFromRor/useSetAffiliationFromRor";
@@ -26,6 +29,7 @@ import type { EditableProfile, ProfileFieldsUpdate } from "./profile-information
 
 export function AccountSettings({ user }: { user: User | null }) {
   const { t } = useTranslation("account");
+  const locale = useLocale();
 
   const {
     data: userProfile,
@@ -38,6 +42,14 @@ export function AccountSettings({ user }: { user: User | null }) {
   }
 
   if (error) {
+    if (
+      user?.registered &&
+      !userProfile &&
+      error instanceof ORPCError &&
+      error.code === "NOT_FOUND"
+    ) {
+      return redirect(`/${locale}/register`);
+    }
     return <ErrorDisplay error={error} title={t("settings.errorTitle")} />;
   }
 

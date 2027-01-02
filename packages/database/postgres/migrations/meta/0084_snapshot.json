@@ -1,6 +1,6 @@
 {
-  "id": "3b25b82c-47eb-405d-94dd-efd110eb9409",
-  "prevId": "0145392f-6d4c-488f-bb14-08cf0eab98d5",
+  "id": "0fec7643-6f17-4c47-9740-bbddf6f537b2",
+  "prevId": "21abd186-a2e7-47b1-a230-3b602af6bf09",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -643,12 +643,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "max_firmware_version": {
-          "name": "max_firmware_version",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -787,12 +781,6 @@
         },
         "min_firmware_version": {
           "name": "min_firmware_version",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "max_firmware_version": {
-          "name": "max_firmware_version",
           "type": "varchar(32)",
           "primaryKey": false,
           "notNull": false
@@ -3732,7 +3720,7 @@
           "name": "thing_arn",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "serial_number": {
           "name": "serial_number",
@@ -7677,6 +7665,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

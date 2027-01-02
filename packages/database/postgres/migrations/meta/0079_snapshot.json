@@ -1,6 +1,6 @@
 {
-  "id": "57293142-8d5e-4850-ab9f-57cf9ac11689",
-  "prevId": "de91b291-9c07-4f18-b465-2d8c9f9200db",
+  "id": "7fb0dc33-288a-45f7-8eec-0ab2d26f713d",
+  "prevId": "faf47cb5-d285-4048-8c98-32321e00d2c5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1021,112 +1021,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.device_calibration_writes": {
-      "name": "device_calibration_writes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "calibration_id": {
-          "name": "calibration_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "write_id": {
-          "name": "write_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reported_by": {
-          "name": "reported_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reported_at": {
-          "name": "reported_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "(now() AT TIME ZONE 'UTC')"
-        },
-        "reported_serial": {
-          "name": "reported_serial",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "results": {
-          "name": "results",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "device_calibration_writes_calibration_write_uniq": {
-          "name": "device_calibration_writes_calibration_write_uniq",
-          "columns": [
-            {
-              "expression": "calibration_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "write_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "device_calibration_writes_calibration_id_device_calibrations_id_fk": {
-          "name": "device_calibration_writes_calibration_id_device_calibrations_id_fk",
-          "tableFrom": "device_calibration_writes",
-          "tableTo": "device_calibrations",
-          "columnsFrom": [
-            "calibration_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "device_calibration_writes_reported_by_users_id_fk": {
-          "name": "device_calibration_writes_reported_by_users_id_fk",
-          "tableFrom": "device_calibration_writes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "reported_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.device_calibrations": {
       "name": "device_calibrations",
       "schema": "",
@@ -1178,12 +1072,6 @@
         "written_to_device_at": {
           "name": "written_to_device_at",
           "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "written_serial": {
-          "name": "written_serial",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -7497,6 +7385,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
