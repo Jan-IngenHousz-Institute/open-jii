@@ -5,6 +5,7 @@ import { zExperimentStatus } from "../experiment/experiment.schema.ts";
 import { zShareableRole, zSharingResourceType } from "../sharing/sharing.schema.ts";
 import { COUNTRY_CODES } from "./country-codes.ts";
 import { zPeopleSearchLimit, zPeopleSearchTerm } from "./people-search.schema.ts";
+import { zTermsVersion } from "./terms-version.ts";
 
 export const zUser = z.object({
   id: z.string().guid(),
@@ -95,6 +96,15 @@ const PROFILE_EXPECTED_TEXT_MAX = 1000;
 export const zExpectedText = z.string().max(PROFILE_EXPECTED_TEXT_MAX);
 
 export const zCreateUserProfileBody = z.object({
+  termsVersion: zTermsVersion
+    .optional()
+    .describe(
+      "Required with acceptedTerms on registration. The client reports the Contentful environment, entry ID, locale and publication time (UTC), separated by colons. Omit on profile edits.",
+    ),
+  acceptedTerms: z
+    .literal(true)
+    .optional()
+    .describe("Required to create a profile or complete registration. Omit on profile edits."),
   firstName: z
     .string()
     .min(2)

@@ -1,6 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { getMeasurements } from "~/shared/db/measurements-storage";
+import type { Measurement } from "~/shared/db/measurements-storage";
 
 export async function exportMeasurementsToFile(): Promise<void> {
   const [failedEntries, successfulEntries] = await Promise.all([
@@ -51,24 +52,29 @@ export async function exportMeasurementsToFile(): Promise<void> {
     dialogTitle: "Export Measurements",
   });
 }
-export async function exportSingleMeasurementToFile(measurement: {
-  topic: string;
-  measurementResult: object;
-  metadata: { experimentName: string; protocolName: string; timestamp: string };
-}): Promise<void> {
+
+export function createUnsavedMeasurementsExport(measurements: Measurement[], dialogTitle: string) {
+  let completed: File | undefined;
+
+  return async () => {
+    // A failed share can be retried without finding room for a second copy.
+    if (!completed?.exists) completed = await writeUnsavedMeasurements(measurements);
+    await Sharing.shareAsync(completed.uri, { mimeType: "application/json", dialogTitle });
+  };
+}
+
+async function writeUnsavedMeasurements(measurements: Measurement[]): Promise<File> {
   const exportData = {
     exportedAt: new Date().toISOString(),
-    totalCount: 1,
+    totalCount: measurements.length,
     syncedCount: 0,
-    unsyncedCount: 1,
-    measurements: [
-      {
-        status: "unsynced" as const,
-        timestamp: measurement.metadata.timestamp,
-        experimentName: measurement.metadata.experimentName,
-        data: measurement,
-      },
-    ],
+    unsyncedCount: measurements.length,
+    measurements: measurements.map((data) => ({
+      status: "unsynced" as const,
+      timestamp: data.metadata.timestamp,
+      experimentName: data.metadata.experimentName,
+      data,
+    })),
   };
 
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -76,10 +82,12 @@ export async function exportSingleMeasurementToFile(measurement: {
 
   const file = new File(Paths.cache, fileName);
   file.create();
-  await file.write(JSON.stringify(exportData, null, 2));
-
-  await Sharing.shareAsync(file.uri, {
-    mimeType: "application/json",
-    dialogTitle: "Save Measurement",
-  });
+  try {
+    await file.write(JSON.stringify(exportData, null, 2));
+    return file;
+  } catch (error) {
+    // A full disk can leave a partial file that takes up the space needed for a retry.
+    if (file.exists) file.delete();
+    throw error;
+  }
 }

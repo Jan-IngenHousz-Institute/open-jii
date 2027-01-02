@@ -1,3 +1,4 @@
+import { createSession } from "@/test/factories";
 import { fireEvent, render, screen, userEvent, waitFor } from "@/test/test-utils";
 import { ORPCError } from "@orpc/client";
 import { useRouter } from "next/navigation";
@@ -28,13 +29,6 @@ vi.mock("~/lib/orpc", () => ({
 
 vi.mock("@repo/ui/hooks/use-toast", () => ({ toast: toastMock }));
 
-const mockUpdateUserMutate = vi.fn();
-vi.mock("~/hooks/auth/useUpdateUser/useUpdateUser", () => ({
-  useUpdateUser: () => ({
-    mutateAsync: mockUpdateUserMutate,
-  }),
-}));
-
 const createUserProfileMock = vi.fn();
 vi.mock("~/hooks/profile/useCreateUserProfile/useCreateUserProfile", () => ({
   useCreateUserProfile: (opts: { onSuccess?: () => Promise<void> | void }) => ({
@@ -51,6 +45,7 @@ vi.mock("~/hooks/profile/useCreateUserProfile/useCreateUserProfile", () => ({
 }));
 
 const termsData = {
+  version: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
   title: "Terms and Conditions",
   content: "Mock terms content",
 };
@@ -66,7 +61,7 @@ describe("RegistrationForm", () => {
     vi.mocked(useRouter).mockReturnValue({ push: pushMock } as unknown as ReturnType<
       typeof useRouter
     >);
-    mockUpdateUserMutate.mockResolvedValue({});
+    vi.mocked(authClient.getSession).mockResolvedValue({ data: createSession(), error: null });
     createUserProfileMock.mockResolvedValue(undefined);
     mockSubscribeNewsletter.mockResolvedValue({ status: "subscribed" });
   });
@@ -143,11 +138,13 @@ describe("RegistrationForm", () => {
         firstName: "Jane",
         lastName: "Doe",
         avatarUrl: null,
+        acceptedTerms: true,
+        termsVersion: termsData.version,
       });
     });
   });
 
-  it("calls updateUser and pushes router after successful registration", async () => {
+  it("refreshes the session and pushes router after successful registration", async () => {
     render(<RegistrationForm {...defaultProps} />);
 
     const user = userEvent.setup();
@@ -159,7 +156,7 @@ describe("RegistrationForm", () => {
 
     await waitFor(() => {
       expect(createUserProfileMock).toHaveBeenCalled();
-      expect(mockUpdateUserMutate).toHaveBeenCalledWith({ registered: true });
+      expect(authClient.getSession).toHaveBeenCalledWith({ query: { disableCookieCache: true } });
       expect(pushMock).toHaveBeenCalledWith("/dashboard");
     });
   });
@@ -375,7 +372,7 @@ describe("RegistrationForm", () => {
 
   it("renders custom terms data when provided", async () => {
     const user = userEvent.setup();
-    const customTermsData = { title: "Custom Terms", content: "Custom content" };
+    const customTermsData = { ...termsData, title: "Custom Terms", content: "Custom content" };
     render(<RegistrationForm {...defaultProps} termsData={customTermsData} />);
 
     await user.click(screen.getByText("auth.terms")); // open dialog
@@ -384,10 +381,31 @@ describe("RegistrationForm", () => {
     expect(await screen.findByText("Custom content")).toBeInTheDocument();
   });
 
-  it("handles updateUser error after profile creation", async () => {
-    mockUpdateUserMutate.mockResolvedValue({
-      error: { message: "Update failed" },
-    });
+  it("does not register against unavailable terms", async () => {
+    const user = userEvent.setup();
+    render(<RegistrationForm {...defaultProps} termsData={{ ...termsData, version: null }} />);
+    await user.type(screen.getByLabelText("registration.firstName"), "Jane");
+    await user.type(screen.getByLabelText("registration.lastName"), "Doe");
+    await user.click(screen.getByRole("checkbox", { name: "registration.acceptTerms" }));
+    await user.click(screen.getByRole("button", { name: "registration.register" }));
+    expect(await screen.findByText("errors.termsUnavailable")).toBeInTheDocument();
+    expect(createUserProfileMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "cannot be read",
+      {
+        data: null,
+        error: { message: "Server error", status: 500, statusText: "Internal Server Error" },
+      },
+    ],
+    [
+      "is still unregistered",
+      { data: createSession({ user: { registered: false } }), error: null },
+    ],
+  ])("stays on the form when the refreshed session %s", async (_, session) => {
+    vi.mocked(authClient.getSession).mockResolvedValueOnce(session);
 
     render(<RegistrationForm {...defaultProps} />);
 
@@ -400,11 +418,14 @@ describe("RegistrationForm", () => {
 
     await waitFor(() => {
       expect(createUserProfileMock).toHaveBeenCalled();
-      expect(mockUpdateUserMutate).toHaveBeenCalledWith({ registered: true });
+      expect(toastMock).toHaveBeenCalledWith({ description: "registration.errorMessage" });
     });
 
-    // Should not navigate on error
     expect(pushMock).not.toHaveBeenCalled();
+    const retry = screen.getByRole("button", { name: "registration.register" });
+    await waitFor(() => expect(retry).toBeEnabled());
+    await user.click(retry);
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/dashboard"));
   });
 
   it("handles form submission error and resets pending state", async () => {
@@ -653,8 +674,9 @@ describe("RegistrationForm", () => {
           otp: "123456",
         }),
       );
-      await waitFor(() => expect(mockUpdateUserMutate).toHaveBeenCalledWith({ registered: true }));
-      expect(pushMock).toHaveBeenCalledWith("/platform");
+      await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/platform"));
+      expect(authClient.getSession).toHaveBeenCalledWith({ query: { disableCookieCache: true } });
+      expect(createUserProfileMock).not.toHaveBeenCalled();
     });
 
     it("shows the server's answer to a wrong code and stays on the code step", async () => {
@@ -675,37 +697,64 @@ describe("RegistrationForm", () => {
       await submitCode(user);
 
       expect(await screen.findByText("Invalid OTP")).toBeInTheDocument();
-      expect(mockUpdateUserMutate).not.toHaveBeenCalled();
+      expect(authClient.getSession).not.toHaveBeenCalled();
     });
 
-    it("does not confirm the address again when only the profile step is retried", async () => {
-      createUserProfileMock.mockRejectedValueOnce(new Error("Network error"));
-      const user = userEvent.setup();
-      render(<RegistrationForm termsData={termsData} callbackUrl="/platform" />);
-      await user.type(screen.getByLabelText("registration.firstName"), "Carol");
-      await user.type(screen.getByLabelText("registration.lastName"), "Ndlovu");
-      await user.click(screen.getByRole("checkbox", { name: "registration.acceptTerms" }));
-      await reachCodeStep(user);
-      expect(screen.getByRole("button", { name: /resend code/i })).toBeInTheDocument();
+    it.each([false, true])(
+      "retries the profile without confirming the address again (email refreshed: %s)",
+      async (refreshed) => {
+        createUserProfileMock.mockRejectedValueOnce(new Error("Network error"));
+        const user = userEvent.setup();
+        const { rerender } = render(
+          <RegistrationForm termsData={termsData} callbackUrl="/platform" />,
+        );
+        await user.type(screen.getByLabelText("registration.firstName"), "Carol");
+        await user.type(screen.getByLabelText("registration.lastName"), "Ndlovu");
+        await user.click(screen.getByRole("checkbox", { name: "registration.acceptTerms" }));
+        await reachCodeStep(user);
+        expect(screen.getByRole("button", { name: /resend code/i })).toBeInTheDocument();
 
-      // A complete code submits the form by itself.
-      enterCode("123456");
-      await waitFor(() => expect(createUserProfileMock).toHaveBeenCalledTimes(1));
-      await waitFor(() =>
-        expect(toastMock).toHaveBeenCalledWith({ description: "registration.errorMessage" }),
-      );
-      // The account has taken the address, so it can no longer be edited or sent a new code.
-      expect(screen.getByText("carol@uni.edu")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Edit email address" })).toBeNull();
-      expect(screen.queryByRole("button", { name: /resend code/i })).toBeNull();
+        // A complete code submits the form by itself.
+        enterCode("123456");
+        await waitFor(() => expect(createUserProfileMock).toHaveBeenCalledTimes(1));
+        await waitFor(() =>
+          expect(toastMock).toHaveBeenCalledWith({ description: "registration.errorMessage" }),
+        );
+        // The account has taken the address, so it can no longer be edited or sent a new code.
+        expect(screen.getByText("carol@uni.edu")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Edit email address" })).toBeNull();
+        expect(screen.queryByRole("button", { name: /resend code/i })).toBeNull();
 
-      await submitCode(user);
+        if (refreshed) {
+          rerender(
+            <RegistrationForm
+              termsData={{ ...termsData, version: "master:terms1:en-US:2026-03-02T09:00:00.000Z" }}
+              callbackUrl="/platform"
+              userEmail="carol@uni.edu"
+            />,
+          );
+          expect(screen.getByLabelText("registration.firstName")).toHaveValue("Carol");
+          expect(screen.getByLabelText("registration.lastName")).toHaveValue("Ndlovu");
+          expect(screen.getByRole("checkbox", { name: "registration.acceptTerms" })).toBeChecked();
+          await user.click(screen.getByRole("button", { name: "registration.register" }));
+        } else {
+          await submitCode(user);
+        }
 
-      await waitFor(() => expect(createUserProfileMock).toHaveBeenCalledTimes(2));
-      expect(authClient.emailOtp.changeEmail).toHaveBeenCalledTimes(1);
-      expect(authClient.emailOtp.requestEmailChange).toHaveBeenCalledTimes(1);
-      await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/platform"));
-    });
+        await waitFor(() => expect(createUserProfileMock).toHaveBeenCalledTimes(2));
+        expect(createUserProfileMock).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            firstName: "Carol",
+            lastName: "Ndlovu",
+            acceptedTerms: true,
+            termsVersion: termsData.version,
+          }),
+        );
+        expect(authClient.emailOtp.changeEmail).toHaveBeenCalledTimes(1);
+        expect(authClient.emailOtp.requestEmailChange).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/platform"));
+      },
+    );
 
     it("shows that the address belongs to another account and sends no code", async () => {
       vi.mocked(authClient.emailOtp.requestEmailChange).mockResolvedValue({

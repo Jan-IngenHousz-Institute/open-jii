@@ -15,7 +15,7 @@ AWS signing and scientific timestamps both depend on reliable time. A phone cloc
 4. It estimates server time at the response midpoint and stores `offsetMs = estimatedServerTime - deviceReceiveTime` with the timezone.
 5. Synced helpers apply the offset whenever the app needs a timestamp.
 
-The backend response contains `utcTimestampMs`, `utcTimestampSec`, and `iso`. The contract is defined in `packages/api/src/domains/health/health.contract.ts` and implemented by `apps/backend/src/health/health.controller.ts`.
+The backend response contains `utcTimestampMs`, `utcTimestampSec`, and `iso`. The backend sends it with `Cache-Control: no-store`. Otherwise, when the phone's clock moves back, the Android app can reuse an old response and get an offset that is wrong by the age of that response. The contract is defined in `packages/api/src/domains/health/health.contract.ts` and implemented by `apps/backend/src/health/presentation/health.controller.ts`.
 
 ## Lifecycle and failure behavior
 
@@ -75,6 +75,6 @@ fields.
 - measurement payload: `apps/mobile/src/features/recent-measurements/services/build-upload-payload.ts`
 - provider: `apps/mobile/src/shared/ui/time-sync-provider.tsx`
 - MQTT credential signing: `apps/mobile/src/features/connection/services/mqtt/aws-iot-auth.ts`
-- server endpoint: `apps/backend/src/health/health.controller.ts`
+- server endpoint: `apps/backend/src/health/presentation/health.controller.ts`
 
 Callers that require corrected time should use these helpers rather than raw device time.

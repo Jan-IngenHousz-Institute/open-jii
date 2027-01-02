@@ -1,4 +1,6 @@
-import { eq, experimentDataOutbox, profiles } from "@repo/database";
+import { ConfigService } from "@nestjs/config";
+
+import { eq, experimentDataOutbox, profiles, users } from "@repo/database";
 
 import { assertFailure, assertSuccess, failure, AppError } from "../../../../common/utils/fp-utils";
 import { ExperimentDataOutboxWorker } from "../../../../experiments/application/services/experiment-data-outbox.worker";
@@ -92,19 +94,46 @@ describe("CreateUserProfileUseCase", () => {
     expect(result.error.code).toBe("INTERNAL_ERROR");
   });
 
-  it("should handle error when updating user fails", async () => {
-    vi.spyOn(userRepository, "update").mockResolvedValue(
-      failure(AppError.internal("DB Update Error")),
+  it("refuses the local test marker outside a loopback deployment", async () => {
+    const id = await testApp.createTestUser({ createProfile: false, registered: false });
+    const config = testApp.module.get(ConfigService);
+    const original = config.getOrThrow<string>("api.url");
+    config.set("api.url", "https://api.example.org");
+    try {
+      const result = await useCase.execute(
+        {
+          firstName: "Ada",
+          lastName: "Lovelace",
+          acceptedTerms: true,
+          termsVersion: "local-unpublished",
+        },
+        id,
+      );
+      assertFailure(result);
+      expect(result.error.message).toMatch(/published version/);
+    } finally {
+      config.set("api.url", original);
+    }
+  });
+
+  it("leaves the account unregistered if recording acceptance fails", async () => {
+    const id = await testApp.createTestUser({ createProfile: false, registered: false });
+    vi.spyOn(userRepository, "register").mockRejectedValue(AppError.internal("DB Update Error"));
+
+    const result = await useCase.execute(
+      {
+        firstName: "Ada",
+        lastName: "Lovelace",
+        acceptedTerms: true,
+        termsVersion: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
+      },
+      id,
     );
-
-    const dto = { firstName: "Test", lastName: "User" };
-    const result = await useCase.execute(dto, testUserId);
-
     assertFailure(result);
-    // The use case masks the error as Not Found for some reason, or returns the failure?
-    // Code says: return failure(AppError.notFound(`Cannot update user with ID ${userId}`));
-    expect(result.error.code).toBe("NOT_FOUND");
-    expect(result.error.message).toContain(`Cannot update user with ID ${testUserId}`);
+    expect(result.error.code).toBe("INTERNAL_ERROR");
+    expect(await testApp.database.select().from(profiles).where(eq(profiles.userId, id))).toEqual(
+      [],
+    );
   });
 
   describe("the contributor's lakehouse copy", () => {
@@ -125,7 +154,16 @@ describe("CreateUserProfileUseCase", () => {
       const nudge = vi.spyOn(testApp.module.get(ExperimentDataOutboxWorker), "nudge");
 
       assertSuccess(
-        await useCase.execute({ firstName: "Ada", lastName: "Lovelace", activated: false }, userId),
+        await useCase.execute(
+          {
+            firstName: "Ada",
+            lastName: "Lovelace",
+            activated: false,
+            acceptedTerms: true,
+            termsVersion: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
+          },
+          userId,
+        ),
       );
 
       expect(await owed()).toEqual([
@@ -173,14 +211,30 @@ describe("CreateUserProfileUseCase", () => {
     });
 
     it("keeps no first profile when the copy it owes cannot be written", async () => {
-      const userId = await testApp.createTestUser({ createProfile: false });
+      const userId = await testApp.createTestUser({ createProfile: false, registered: false });
       vi.spyOn(testApp.module.get(ExperimentDataOutboxRepository), "owe").mockRejectedValue(
         new Error("outbox unavailable"),
       );
 
-      assertFailure(await useCase.execute({ firstName: "Ada", lastName: "Lovelace" }, userId));
+      assertFailure(
+        await useCase.execute(
+          {
+            firstName: "Ada",
+            lastName: "Lovelace",
+            acceptedTerms: true,
+            termsVersion: "master:terms1:en-US:2026-03-01T09:00:00.000Z",
+          },
+          userId,
+        ),
+      );
 
       expect(await profileOf(userId)).toBeUndefined();
+      const [account] = await testApp.database.select().from(users).where(eq(users.id, userId));
+      expect(account).toMatchObject({
+        registered: false,
+        termsAcceptedAt: null,
+        termsVersion: null,
+      });
     });
   });
 });

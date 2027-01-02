@@ -3,7 +3,6 @@ import React, { useEffect, useState } from "react";
 import {
   AppState,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   Pressable,
   SafeAreaView,
@@ -22,15 +21,16 @@ import type {
 import { isValidEmail, validateRegistration } from "~/features/auth/domain/registration-form";
 import { useLogout } from "~/features/auth/hooks/use-logout";
 import { useRegistration } from "~/features/auth/hooks/use-registration";
+import { useRegistrationTerms } from "~/features/auth/hooks/use-registration-terms";
 import { useSession } from "~/features/auth/hooks/use-session";
 import { reloadSessionFromServer } from "~/features/auth/services/auth";
 import { useTranslation } from "~/shared/i18n";
 import { createLogger } from "~/shared/observability/logger";
-import { getEnvVar } from "~/shared/stores/environment-store";
 import { Button } from "~/shared/ui/Button";
 import { Checkbox } from "~/shared/ui/Checkbox";
 import { Input } from "~/shared/ui/Input";
 import { OTPInput } from "~/shared/ui/OTPInput";
+import { CtfRichText } from "~/shared/ui/ctf-rich-text";
 import { useIsOnline } from "~/shared/ui/hooks/use-is-online";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Text } from "~/shared/ui/text";
@@ -52,12 +52,13 @@ const FIELD_ERROR_KEYS: Record<RegistrationFieldError, string> = {
 
 export default function RegistrationScreen() {
   const themeColors = useThemeColors();
-  const { t } = useTranslation(["common", "auth"]);
+  const { t, i18n } = useTranslation(["common", "auth"]);
   const { user } = useSession();
   const logout = useLogout();
   const registration = useRegistration();
   const { data: online, refetch } = useIsOnline({ confirm: true });
-  const webBaseUrl = getEnvVar("NEXT_AUTH_URI");
+  const { terms, failed: termsFailed, retry: retryTerms } = useRegistrationTerms(i18n.language);
+  const [showTerms, setShowTerms] = useState(false);
 
   // ORCID accounts without a public email carry the ORCID iD in the email column.
   const needsEmail = !isValidEmail(user?.email);
@@ -80,7 +81,7 @@ export default function RegistrationScreen() {
   const [retryingConnection, setRetryingConnection] = useState(false);
 
   const isBusy = isWorking || registration.isPending;
-  const actionDisabled = isBusy || online === false;
+  const actionDisabled = isBusy || online === false || !terms;
   const email = values.email.trim().toLowerCase();
 
   function retryConnection() {
@@ -114,7 +115,10 @@ export default function RegistrationScreen() {
   }
 
   async function register() {
+    if (!values.acceptedTerms || !terms) return;
     await registration.mutateAsync({
+      acceptedTerms: values.acceptedTerms,
+      termsVersion: terms.version,
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
       avatarUrl: user?.image ?? null,
@@ -286,15 +290,31 @@ export default function RegistrationScreen() {
                   onChange={(checked) => update("acceptedTerms", checked)}
                   text={t("auth:registration.acceptTerms")}
                   textSize="sm"
-                  disabled={isBusy}
+                  disabled={isBusy || !terms}
                 />
               </View>
-              <Text
-                className="text-primary mb-2 ml-8 text-sm font-semibold underline"
-                onPress={() => void Linking.openURL(`${webBaseUrl}/terms-and-conditions`)}
-              >
-                {t("auth:registration.readTerms")}
-              </Text>
+              {termsFailed ? (
+                <View>
+                  <Text className="text-destructive text-sm">
+                    {t("auth:registration.termsUnavailable")}
+                  </Text>
+                  <Button onPress={retryTerms} title={t("common:retry")} variant="outline" />
+                </View>
+              ) : terms?.json ? (
+                <View>
+                  <Text
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: showTerms }}
+                    className="text-primary mb-2 ml-8 text-sm font-semibold underline"
+                    onPress={() => setShowTerms((shown) => !shown)}
+                  >
+                    {t(showTerms ? "auth:registration.hideTerms" : "auth:registration.readTerms")}
+                  </Text>
+                  {showTerms ? <CtfRichText json={terms.json} /> : null}
+                </View>
+              ) : !terms ? (
+                <Text>{t("auth:registration.loadingTerms")}</Text>
+              ) : null}
               {errors.acceptedTerms ? (
                 <Text className="text-destructive mb-2 text-xs">{errors.acceptedTerms}</Text>
               ) : null}
