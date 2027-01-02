@@ -144,7 +144,6 @@ locals {
     "ingest-healthcheck-latency" = "whole"
     "driver-heap"                = "whole"
     "dlt-heartbeat"              = "whole"
-    "metrics-mv-freshness"       = "whole"
     "metrics-forwarder-errors"   = "whole"
   }
 
@@ -890,7 +889,6 @@ locals {
           { panel = "macro-idle", hop = "macros" },
           { panel = "macro-backlog", hop = "macros" },
           { panel = "dlt-heartbeat", hop = "whole" },
-          { panel = "metrics-mv-freshness", hop = "whole" },
           { panel = "metrics-forwarder-errors", hop = "whole" },
         ]
       },

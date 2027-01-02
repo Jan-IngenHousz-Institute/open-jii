@@ -211,7 +211,7 @@ variable "pipeline_quiet_hours" {
 }
 
 variable "heartbeat_quiet_hours" {
-  description = "Where the heartbeat export and the metrics refresh stop for the night: the hour they have stopped by, and the hour of the next morning by which they have run again. Between the two, every day, the alerts on their silence and on the metrics tables' age stay quiet."
+  description = "Where the heartbeat export stops for the night: the hour it has stopped by, and the hour of the next morning by which it has run again. Between the two, every day, the alert on its silence stays quiet."
   type = object({
     from_hour  = number
     until_hour = number

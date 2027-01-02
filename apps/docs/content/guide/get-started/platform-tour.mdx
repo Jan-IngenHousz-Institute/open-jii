@@ -256,10 +256,9 @@ two routes: the mobile app records who took a measurement, while a logger
 publishes on its own and names nobody. An experiment fed only by loggers shows
 the devices that reported rather than a contributor count.
 
-The figures come from the platform metrics pipeline, which refreshes them every
-hour, and the platform caches them, usually for up to another hour. After a
-quiet spell the cached figures can be a few hours older while a fresh copy
-loads in the background. Where an
+The figures are recounted every hour, and the platform caches them, usually for
+up to another hour. After a quiet spell the cached figures can be a few hours
+older while a fresh copy loads in the background. Where an
 experiment's pages read the serving store, its overview counts new measurements
 within a minute or two while its tab is visible. If those figures cannot be read,
 the overview's **Activity** section says so. Anything with nothing to report

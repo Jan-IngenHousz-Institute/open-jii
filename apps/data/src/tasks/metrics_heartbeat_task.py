@@ -64,7 +64,6 @@ from openjii.heartbeat import (
     MEASUREMENT_COPIES_METRIC,
     MEASUREMENTS_7D_METRIC,
     MEASUREMENTS_24H_METRIC,
-    METRICS_AGE_METRIC,
     PATH_BUCKET_MINUTES,
     PIPELINE_CLUSTER_STARTS_METRIC,
     PROTOCOL_WINDOW_HOURS,
@@ -104,7 +103,7 @@ from openjii.heartbeat import (
     to_ndjson,
     weekly_measurements_sql,
 )
-from openjii.metrics import ACTIVITY_WINDOW_DAYS, ACTIVITY_WINDOWS_TABLE
+from openjii.metrics import ACTIVITY_WINDOW_DAYS
 from pyspark.sql import SparkSession
 
 spark = SparkSession.builder.getOrCreate()
@@ -115,7 +114,6 @@ spark = SparkSession.builder.getOrCreate()
 WIDGETS = (
     "CATALOG_NAME",
     "CENTRAL_SCHEMA",
-    "METRICS_SCHEMA",
     "ENVIRONMENT",
     "HEARTBEAT_LOCATION",
     "PIPELINE_LOGS_PATH",
@@ -135,7 +133,6 @@ def required_widget(name: str) -> str:
 
 CATALOG_NAME = required_widget("CATALOG_NAME")
 CENTRAL_SCHEMA = required_widget("CENTRAL_SCHEMA")
-METRICS_SCHEMA = required_widget("METRICS_SCHEMA")
 ENVIRONMENT = required_widget("ENVIRONMENT")
 HEARTBEAT_LOCATION = required_widget("HEARTBEAT_LOCATION")
 PIPELINE_LOGS_PATH = required_widget("PIPELINE_LOGS_PATH")
@@ -143,7 +140,6 @@ COST_COMPONENTS = json.loads(required_widget("COST_COMPONENTS"))
 WORKSPACE_ID = required_widget("WORKSPACE_ID")
 
 EXPERIMENT_STATUS = f"{CATALOG_NAME}.{CENTRAL_SCHEMA}.experiment_status"
-ACTIVITY_WINDOWS = f"{CATALOG_NAME}.{METRICS_SCHEMA}.{ACTIVITY_WINDOWS_TABLE}"
 DEVICE_LAST_ACTIVITY = f"{CATALOG_NAME}.{CENTRAL_SCHEMA}.{DEVICE_LAST_ACTIVITY_TABLE}"
 RAW_DATA = f"{CATALOG_NAME}.{CENTRAL_SCHEMA}.raw_data"
 INGEST_HEALTHCHECKS = f"{CATALOG_NAME}.{CENTRAL_SCHEMA}.{INGEST_HEALTHCHECKS_TABLE}"
@@ -229,21 +225,6 @@ def collect_experiment_status(now: datetime) -> list[dict]:
     records.append(detail(STALE_EXPERIMENTS_DETAIL, [row.asDict() for row in roster], total=totals["stale"]))
 
     return records
-
-
-def collect_metrics_age(now: datetime) -> list[dict]:
-    """How old the metrics pipeline's tables are.
-
-    activity_windows is rewritten on every metrics refresh, so its computed_at
-    is when that pipeline's numbers were last true.
-    """
-    row = spark.table(ACTIVITY_WINDOWS).first()
-    if row is None:
-        log("activity_windows is empty; emitting no metrics age", "WARN")
-        return []
-
-    age = minutes_since(row["computed_at"], now)
-    return [] if age is None else [data_point(METRICS_AGE_METRIC, age, now, "None")]
 
 
 def collect_activity(now: datetime) -> list[dict]:
@@ -792,7 +773,6 @@ records = [data_point(COLLECTOR_HEARTBEAT_METRIC, 1, now)]
 
 collectors = [
     ("experiment_status", collect_experiment_status),
-    ("metrics_age", collect_metrics_age),
     ("activity", collect_activity),
     ("first_measurements", collect_first_measurements),
     ("device_silence", collect_device_silence),

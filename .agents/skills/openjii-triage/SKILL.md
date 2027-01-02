@@ -107,10 +107,9 @@ Most incidents are somebody's deploy. Check whether the onset lines up with a re
 a deploy is worth far more than one that merely sounds plausible.
 
 Check the neighbours too, because these metrics fail in chains. `stale-experiments` is usually a
-symptom of `ingest-lag` or `ingest-forwarding-failures` upstream, and `metrics-mv-freshness` sits
-downstream of `gold-materialization-age` and `ingest-lag`. `dlt-heartbeat` is different: when it
-fires, the other lakehouse entries do not go stale, they stop reporting, because the same export
-writes all of them. Diagnose the top of the chain, not the loudest link.
+symptom of `ingest-lag` or `ingest-forwarding-failures` upstream. `dlt-heartbeat` is different:
+when it fires, the other lakehouse entries do not go stale, they stop reporting, because the same
+export writes all of them. Diagnose the top of the chain, not the loudest link.
 
 ## 5. Report
 
