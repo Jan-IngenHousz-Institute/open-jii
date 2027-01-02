@@ -41,10 +41,10 @@ overrides:
   shell-quote: "^1.11.0"
   postcss: ">=8.5.18"
   "serialize-javascript@6": 7.0.5
-  "ws@8": 8.23.1
+  "ws@8": 8.23.4
   "qs@6": 6.16.1
   "multer@2": 2.5.0
-  "minimatch@11.0.9": 11.0.10
+  "minimatch@11.0.9": 11.0.26
   "unzipper@<0.12.5": 0.12.5
   "css-what@6": 8.1.0
   lightningcss: 1.30.1

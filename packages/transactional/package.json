@@ -155,7 +155,7 @@
     "@types/react": "catalog:react19",
     "eslint": "catalog:",
     "react": "catalog:react19",
-    "react-email": "6.6.6",
+    "react-email": "6.11.15",
     "tsx": "^4.21.0",
     "typescript": "catalog:"
   }
