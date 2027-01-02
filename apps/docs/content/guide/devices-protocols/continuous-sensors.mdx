@@ -233,6 +233,84 @@ Ambyte protocol cannot run on a connection identified as generic.
 
 The mobile app has no dedicated Ambyte connection for measurements.
 
+## Change settings on a deployed Ambyte
+
+{/* verified: ambyte-iot@2f9706109 (firmware 2.25.1) 2026-12-25 */}
+
+This section describes Ambyte gateways as of **25 December 2026**. Many settings
+can change while the gateway stays in the field. You cannot make these changes
+in openJII yourself. A JII firmware developer makes them, and most need a second
+person's approval first.
+
+Ask your contact at JII to pass the request on. Send the gateway's serial number
+from **Devices**, the setting you want to change and its new value. The gateway
+must be online when the change is sent. If it is offline, the developer has to
+send the change again later.
+
+### Can we change the measurement schedule from a distance?
+
+Yes. Put the new schedule in the experiment's workbook, in a **Command** cell set
+to **YAML**, and [publish the change](/guide/experiments/workbooks#edit-and-publish-changes).
+Check that the experiment's **Design** tab shows the new version, because the
+developer installs the version the experiment uses. Then send your contact the
+experiment ID and the serial numbers of the gateways. The developer can also
+install one of the ready-made schedules. The gateway normally restarts to load
+the new schedule.
+
+### Can we change the clock from a distance?
+
+Not as a routine change, and usually nobody has to. The gateway keeps its clock
+in UTC and sets it from internet time when it connects, then about once an hour.
+Tell your contact if the clock is wrong or the network at the site blocks internet
+time.
+
+The time zone is a separate setting, and it can also change from a distance. The
+schedule uses it for times of day such as 10:00. Changing it does not change the
+clock or the UTC times of your readings. On the day of the change, a daily
+measurement can be skipped or run twice.
+
+### Can we change the sensor names from a distance?
+
+No. Each Ambit stores its own name, and no remote command changes it. Someone has
+to connect that Ambit to a computer by cable. Readings also carry the
+sensor's ID, which stays the same when the name changes, so you can tell sensors
+apart in your analysis without a visit.
+
+### What can change without a visit
+
+| Setting                                                    | How a firmware developer does it | What to send, and the oldest firmware that works                                                                                                    |
+| :--------------------------------------------------------- | :------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gateway firmware                                           | Starts a rollout, after approval | The version you need, or ask for the latest                                                                                                         |
+| Ambit firmware                                             | Starts a rollout, after approval | The version you need, or ask for the latest. The Ambit must already run 1.0 or newer                                                                |
+| Measurement schedule                                       | Starts a rollout, after approval | The experiment ID. The gateway needs 2.0.0 or newer                                                                                                 |
+| Time zone                                                  | Sends a command, after approval  | The time zone name, such as `Australia/Darwin`. The gateway needs 2.16.0 or newer                                                                   |
+| Battery protection, which skips jobs when power runs low   | Sends a command, after approval  | Whether to end it, or to turn it on and at which of the two levels below. The gateway needs 2.19.0 or newer                                         |
+| Charger input limits, for investigating a charging problem | Sends a command, after approval  | What you see, and the solar panel or power supply you use. Voltage needs 2.21.0 or newer. Current and its automatic adjustment need 2.23.0 or newer |
+
+Battery protection normally turns itself on and off. A developer who turns it on
+chooses one of two levels: skip every job that uses light flashes, or stop all
+Ambit jobs. Neither level ends when the power returns, so agree on when the
+developer will clear it.
+
+The same developer can check that a gateway answers, read its log files and ask it
+to send stored measurements again. Tell them which days are missing.
+
+### What needs a visit with a cable
+
+Someone at the site can make these changes. They connect the gateway to a computer
+by USB and use the Ambyte setup and maintenance tool, which your contact at JII can
+send you:
+
+- **Wi-Fi name and password.**
+- **The experiment the gateway sends data to.** The gateway needs 2.9.0 or newer.
+  You need permission to edit the device and to contribute to the new experiment.
+  You also need access to every experiment the gateway is already linked to,
+  except archived ones. Check this before you travel.
+- **The gateway's identity and certificate.**
+
+Remote changes cannot reach a gateway that has lost its connection. If it does not
+come back online, it needs a visit too.
+
 ## Current limits
 
 For its normal workflow, Ambyte is an MQTT and folder-ingestion family rather
