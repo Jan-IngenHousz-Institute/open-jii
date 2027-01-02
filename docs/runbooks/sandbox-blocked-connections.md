@@ -1,8 +1,8 @@
 # sandbox-blocked-connections
 
 **The sandboxes' network refused more than 100 connections in five minutes.** The sandboxes run
-code researchers wrote, in subnets with no route to the internet. Their only permitted traffic is
-HTTPS to the VPC endpoints for container images and CloudWatch Logs. Anything else is rejected and
+code researchers wrote, in a network of their own with no route to the internet. Their only permitted
+traffic is HTTPS to the VPC endpoints for container images and CloudWatch Logs. Anything else is rejected and
 recorded in the VPC flow log `/vpc/macro-sandbox-flow-logs-<env>`, and every rejected record counts
 here.
 
@@ -22,16 +22,31 @@ Each record names the network interface, the source and destination addresses an
 action. `aws ec2 describe-network-interfaces --network-interface-ids <eni>` says which function owns
 an interface.
 
+## Read the refused lookups
+
+The network's DNS answers AWS names only, so a macro that calls a site by name fails at the lookup and
+never opens a connection. Those attempts do not count towards this alert. They are in the DNS query
+log:
+
+```bash
+aws logs filter-log-events --log-group-name /vpc/sandbox-dns-queries-<env> \
+  --filter-pattern '{ $.firewall_rule_action = "BLOCK" }' \
+  --start-time $(( $(date -u -v-1H +%s) * 1000 )) --max-items 50 --query 'events[].message' --output text
+```
+
+Long random-looking names under one domain are the case to take seriously, because that is how code
+sends data out through DNS. Find the function from the source address in the record.
+
 ## What the destinations mean
 
-- **Public addresses on 443 or 80.** A macro calling an external API or fetching a package. It
+- **Public addresses on 443 or 80.** A macro calling an external API by its address. It
   fails inside the sandbox by design, so the macro's author needs telling, and nothing on the
   platform needs fixing.
-- **Addresses inside the VPC.** Something probing its neighbours. That is the case to take
+- **Addresses inside the sandboxes' network, 10.60.0.0/20, or the platform's, 10.0.0.0/16.** Something
+  probing its neighbours. That is the case to take
   seriously: find the macro from the interface and the time, and read its code.
-- **A source that is not a sandbox.** The flow log covers the whole of the isolated subnets, which
-  also hold the endpoints' interfaces. A client elsewhere in the VPC without permission to use
-  those endpoints may be rejected there too, so check the source before blaming a macro.
+- **A source that is not a sandbox.** The flow log covers the whole network, which also holds the
+  endpoints' interfaces, so check the source before blaming a macro.
 
 ## One count, two metrics
 

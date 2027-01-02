@@ -1,16 +1,15 @@
 # 🔬 Calibration Sandbox Module
 
-This module orchestrates **isolated Lambda-based execution of calibration scripts**. It composes an ECR repository, VPC flow logs, and the calibration Lambda into a single deployable unit.
+This module orchestrates **isolated Lambda-based execution of calibration scripts**. It composes an ECR repository and the calibration Lambda into a single deployable unit.
 
 ## 📖 Overview
 
 A calibration run is a bench session: an operator drives instruments from the browser, the readings are posted to the backend, and the definition's fitting script turns them into coefficients. That script is author-supplied, so it runs here rather than in the backend process.
 
-The module wires together three sub-modules:
+The module wires together two sub-modules:
 
 1. **ECR** — one container image registry for the Python image
-2. **VPC Flow Logs** — subnet-level traffic auditing for the isolated subnets
-3. **Calibration Lambda** — IAM role, function, CloudWatch logs, invoke policy
+2. **Calibration Lambda** — IAM role, function, CloudWatch logs, invoke policy
 
 ```mermaid
 graph LR
@@ -18,31 +17,29 @@ graph LR
         direction TB
         COMPUTE["var.memory = 1024<br/>var.timeout = 45"]
         ECR_CFG["var.image_tag_mutability<br/>var.force_delete"]
-        VPC_CFG["var.isolated_subnet_ids<br/>var.lambda_sg_id"]
+        VPC_CFG["var.isolated_subnet_ids<br/>var.lambda_sg_id<br/>var.flow_log_group_name"]
     end
 
     subgraph RUNNER["calibration-sandbox module"]
         direction TB
         ECR_MOD["📦 module.ecr"]
-        FLOW["🪵 module.flow_logs"]
         LAMBDA["λ module.lambda"]
     end
 
     BACKEND["🖥️ Backend task role"]
 
     ECR_CFG --> ECR_MOD
-    VPC_CFG --> FLOW
+    VPC_CFG --> LAMBDA
     COMPUTE --> LAMBDA
     ECR_MOD -- "repository_url / arn" --> LAMBDA
-    FLOW -- "log_group_name" --> LAMBDA
     LAMBDA -- "invoke_policy_arn" --> BACKEND
 ```
 
 ## 🔒 Isolation
 
-The function runs in the isolated subnets: no internet gateway, no NAT. Its security group allows no inbound traffic and egress only on 443 to the interface endpoints' own security group (ECR API, ECR DKR, CloudWatch Logs), not to the VPC CIDR, so nothing else in the VPC is reachable from a script. The execution role may write its own log group and nothing more: it carries no ECR permissions (the Lambda service pulls the image under the repository policy), an explicit deny for every data-bearing service, and a deny on network-interface management conditioned on `lambda:SourceFunctionArn`, which is present on calls made from inside a running function and absent from the Lambda service's own. This layer is the boundary; the process isolation and audit hook inside the runtime (see `apps/calibration-sandbox/README.md`) turn an escape into an error but share the function's user and credentials.
+The function runs in the network the [`sandbox-network`](../sandbox-network) module builds, apart from the platform's own: no internet gateway, no NAT, and a DNS firewall that answers AWS names only. Its security group allows no inbound traffic and egress only on 443 to the interface endpoints' own security group (ECR API, ECR DKR, CloudWatch Logs), not to the VPC CIDR, so nothing else is reachable from a script. The execution role may write its own log group and nothing more: it carries no ECR permissions (the Lambda service pulls the image under the repository policy), an explicit deny for every data-bearing service, and a deny on network-interface management conditioned on `lambda:SourceFunctionArn`, which is present on calls made from inside a running function and absent from the Lambda service's own. This layer is the boundary; the process isolation and audit hook inside the runtime (see `apps/calibration-sandbox/README.md`) turn an escape into an error but share the function's user and credentials.
 
-The isolated subnets' flow logs belong to the macro sandbox that shares them; this module reads that log group for its rejected-traffic metric rather than logging the same subnets twice.
+The macro sandbox shares that network, so its flow logs hold both sandboxes' traffic. This module reads their log group for its rejected-traffic metric.
 
 Unlike the macro sandbox, retries are disabled. A calibration run is requested by a person standing at a bench and is recorded against one device, so a retried invoke would write a second run for a single request.
 

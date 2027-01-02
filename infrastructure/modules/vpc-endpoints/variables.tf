@@ -8,6 +8,12 @@ variable "environment" {
   type        = string
 }
 
+variable "name_prefix" {
+  description = "Prefix of the endpoints' Name tags"
+  type        = string
+  default     = "open-jii"
+}
+
 variable "vpc_id" {
   description = "The VPC ID in which to create the endpoints"
   type        = string

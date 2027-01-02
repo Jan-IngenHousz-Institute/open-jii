@@ -284,14 +284,43 @@ module "vpc_endpoints" {
   create_logs_endpoint        = true
 }
 
+# The macro and calibration sandboxes run user code, so they get a network of their own: no route to
+# the internet or to the platform's network, and lookups of AWS names only.
+module "sandbox_network" {
+  source = "../../modules/sandbox-network"
+
+  aws_region  = var.aws_region
+  environment = var.environment
+  name        = "sandbox"
+  cidr_block  = "10.60.0.0/20"
+
+  clients = ["macro-sandbox", "calibration-sandbox"]
+
+  flow_log_name_prefix = "macro-sandbox"
+  log_retention_days   = 30
+
+  tags = {
+    Environment = var.environment
+    Project     = "open-jii"
+    ManagedBy   = "terraform"
+  }
+}
+
+# Keeps the flow logs already recorded.
+moved {
+  from = module.macro_sandbox.module.flow_logs
+  to   = module.sandbox_network.module.flow_logs
+}
+
 module "macro_sandbox" {
   source = "../../modules/macro-sandbox"
 
   aws_region          = var.aws_region
   environment         = var.environment
   ci_cd_role_arn      = data.aws_iam_role.github_actions_deploy.arn
-  isolated_subnet_ids = module.vpc.isolated_subnets
-  lambda_sg_id        = module.vpc.macro_sandbox_lambda_security_group_id
+  isolated_subnet_ids = module.sandbox_network.subnet_ids
+  lambda_sg_id        = module.sandbox_network.security_group_ids["macro-sandbox"]
+  flow_log_group_name = module.sandbox_network.flow_log_group_name
 
   languages = {
     # 1769 MB is one full vCPU, and a Python call's start-up is CPU-bound imports.
@@ -302,8 +331,7 @@ module "macro_sandbox" {
 
   image_tag = var.release_sha
 
-  log_retention_days      = 30
-  flow_log_retention_days = 30
+  log_retention_days = 30
 
   reserved_concurrent_executions = 20
 
@@ -320,9 +348,9 @@ module "calibration_sandbox" {
   aws_region          = var.aws_region
   environment         = var.environment
   ci_cd_role_arn      = data.aws_iam_role.github_actions_deploy.arn
-  isolated_subnet_ids = module.vpc.isolated_subnets
-  lambda_sg_id        = module.vpc.calibration_sandbox_lambda_security_group_id
-  flow_log_group_name = module.macro_sandbox.flow_log_group_name
+  isolated_subnet_ids = module.sandbox_network.subnet_ids
+  lambda_sg_id        = module.sandbox_network.security_group_ids["calibration-sandbox"]
+  flow_log_group_name = module.sandbox_network.flow_log_group_name
 
   # The handler stops a fitting script at 30s and returns its own error, so the
   # function needs headroom above that for the graceful failure to win.

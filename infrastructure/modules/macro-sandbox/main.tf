@@ -25,17 +25,6 @@ module "ecr" {
   })
 }
 
-module "flow_logs" {
-  source = "../vpc-flow-logs"
-
-  name_prefix       = "macro-sandbox"
-  environment       = var.environment
-  subnet_ids        = var.isolated_subnet_ids
-  retention_in_days = var.flow_log_retention_days
-
-  tags = local.common_tags
-}
-
 module "lambda" {
   source = "../macro-lambda"
 
@@ -54,7 +43,7 @@ module "lambda" {
 
   image_tag = var.image_tag
 
-  flow_log_group_name = module.flow_logs.log_group_name
+  flow_log_group_name = var.flow_log_group_name
   log_retention_days  = var.log_retention_days
 
   reserved_concurrent_executions = var.reserved_concurrent_executions

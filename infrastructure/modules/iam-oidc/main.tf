@@ -722,6 +722,36 @@ locals {
         # Tags (Terraform)
         "route53:ListTagsForResource",
         "route53:ChangeTagsForResource",
+        # Resolver DNS Firewall and query logs, for the sandboxes' network. They join this key
+        # because a new one renumbers every policy part.
+        "route53resolver:CreateFirewallDomainList",
+        "route53resolver:DeleteFirewallDomainList",
+        "route53resolver:GetFirewallDomainList",
+        "route53resolver:UpdateFirewallDomains",
+        "route53resolver:ListFirewallDomains",
+        "route53resolver:CreateFirewallRuleGroup",
+        "route53resolver:DeleteFirewallRuleGroup",
+        "route53resolver:GetFirewallRuleGroup",
+        "route53resolver:CreateFirewallRule",
+        "route53resolver:DeleteFirewallRule",
+        "route53resolver:UpdateFirewallRule",
+        "route53resolver:ListFirewallRules",
+        "route53resolver:AssociateFirewallRuleGroup",
+        "route53resolver:DisassociateFirewallRuleGroup",
+        "route53resolver:GetFirewallRuleGroupAssociation",
+        "route53resolver:UpdateFirewallRuleGroupAssociation",
+        "route53resolver:GetFirewallConfig",
+        "route53resolver:ListFirewallConfigs",
+        "route53resolver:UpdateFirewallConfig",
+        "route53resolver:CreateResolverQueryLogConfig",
+        "route53resolver:DeleteResolverQueryLogConfig",
+        "route53resolver:GetResolverQueryLogConfig",
+        "route53resolver:AssociateResolverQueryLogConfig",
+        "route53resolver:DisassociateResolverQueryLogConfig",
+        "route53resolver:GetResolverQueryLogConfigAssociation",
+        "route53resolver:ListTagsForResource",
+        "route53resolver:TagResource",
+        "route53resolver:UntagResource",
       ]
       resource = "*"
     }
@@ -1132,9 +1162,10 @@ locals {
     }
 
     # ── ECR replication: service-linked role creation (first-time enablement) ──
-    # Also CloudFront's VPC origin role, needed by the first VPC origin in an account. A key of its
-    # own would shift every later statement into another managed policy, and the deploy role would
-    # briefly lose grants while it rewrites them.
+    # Also CloudFront's VPC origin role, needed by the first VPC origin in an account, and Route 53
+    # Resolver's, needed by the first DNS query log. A key of their own would shift every later
+    # statement into another managed policy, and the deploy role would briefly lose grants while it
+    # rewrites them.
     ecr-replication-slr = {
       actions = [
         "iam:CreateServiceLinkedRole",
@@ -1142,6 +1173,7 @@ locals {
       resource = [
         "arn:aws:iam::*:role/aws-service-role/replication.ecr.amazonaws.com/AWSServiceRoleForECRReplication",
         "arn:aws:iam::*:role/aws-service-role/vpcorigin.cloudfront.amazonaws.com/AWSServiceRoleForCloudFrontVPCOrigin",
+        "arn:aws:iam::*:role/aws-service-role/route53resolver.amazonaws.com/AWSServiceRoleForRoute53Resolver",
       ]
     }
   }
