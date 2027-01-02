@@ -89,12 +89,14 @@
       "expo-sharing",
       "expo-sqlite",
       "./plugins/with-optional-android-hardware",
+      "./plugins/without-portrait-scanner-screens",
       "expo-status-bar",
       [
         "expo-build-properties",
         {
           "android": {
-            "enableMinifyInReleaseBuilds": false
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
           }
         }
       ]

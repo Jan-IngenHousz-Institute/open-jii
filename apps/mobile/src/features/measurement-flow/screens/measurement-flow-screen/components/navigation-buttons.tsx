@@ -2,6 +2,7 @@ import React from "react";
 import { Keyboard, View } from "react-native";
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQuestionLayout } from "~/features/measurement-flow/hooks/use-question-layout";
 import { advanceWithAnswer } from "~/features/measurement-flow/services/flow-actions";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
@@ -32,6 +33,8 @@ export function NavigationButtons() {
   }));
   // Get current node to check type
   const currentNode = flowNodes[currentFlowStep];
+  const { compact: shortWindow, typing } = useQuestionLayout();
+  const compact = shortWindow && currentNode?.type === "question";
   const currentAnswer = useFlowAnswersStore((s) =>
     currentNode?.type === "question" ? s.getAnswer(iterationCount, currentNode.id) : undefined,
   );
@@ -50,6 +53,10 @@ export function NavigationButtons() {
 
   if (!shouldShowNavigationButtons) {
     return null;
+  }
+
+  if (compact && typing && currentNode.content.kind === "multi_choice") {
+    return <Animated.View style={navStyle} />;
   }
 
   // yes_no and multi_choice auto-advance on tap, no Next button needed, unless the question is optional
@@ -86,7 +93,7 @@ export function NavigationButtons() {
   return (
     <Animated.View className="bg-card w-full" style={navStyle}>
       {isFromOverview ? (
-        <View className="px-4 py-3">
+        <View className={compact ? "px-4 py-1" : "px-4 py-3"}>
           <Button
             title={t("measurementFlow:navigation.backToOverview")}
             onPress={handleReturnToOverview}
@@ -95,7 +102,7 @@ export function NavigationButtons() {
           />
         </View>
       ) : (
-        <View className="flex-row items-center justify-between px-4 py-3">
+        <View className={`flex-row items-center justify-between px-4 ${compact ? "py-1" : "py-3"}`}>
           <BackButton onPress={handleBackPress} />
           {(!isAutoAdvanceQuestion || (isAutoAdvanceQuestion && !currentNode.content.required)) && (
             <NextButton onPress={handleNextPress} isDisabled={isNextDisabled} />

@@ -44,7 +44,7 @@ export function Checkbox({
   return (
     <TouchableOpacity
       key={renderId}
-      className="flex-row items-center gap-2"
+      className="max-w-full flex-row items-center gap-2"
       onPress={() => onChange(!value)}
       disabled={disabled}
       style={disabled ? { opacity: 0.5 } : undefined}
@@ -53,8 +53,10 @@ export function Checkbox({
       accessibilityLabel={text}
     >
       {checkbox}
-      <View className="flex-row items-center gap-1">
-        <Text className={clsx(textSize === "sm" ? "text-sm" : "text-base", "text-foreground")}>
+      <View className="shrink flex-row items-center gap-1">
+        <Text
+          className={clsx(textSize === "sm" ? "text-sm" : "text-base", "text-foreground shrink")}
+        >
           {text}
         </Text>
         {icon}

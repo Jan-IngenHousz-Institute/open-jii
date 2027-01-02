@@ -1,6 +1,7 @@
 import { CircleAlert, Repeat2, Search, X, Bookmark, ScanQrCode } from "lucide-react-native";
 import React, { useState } from "react";
 import { View, ScrollView, TouchableOpacity, Keyboard } from "react-native";
+import { useQuestionLayout } from "~/features/measurement-flow/hooks/use-question-layout";
 import { advanceWithAnswer } from "~/features/measurement-flow/services/flow-actions";
 import { useFlowAnswersStore } from "~/features/measurement-flow/stores/use-flow-answers-store";
 import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-measurement-flow-store";
@@ -25,7 +26,14 @@ interface QuestionNodeProps {
 }
 
 export function QuestionNode({ node }: QuestionNodeProps) {
-  const { iterationCount } = useMeasurementFlowStore();
+  const iterationCount = useMeasurementFlowStore((s) => s.iterationCount);
+  // A new answer starts with a fresh search, scanner and numeric input.
+  return (
+    <Question key={`${iterationCount}:${node.id}`} node={node} iterationCount={iterationCount} />
+  );
+}
+
+function Question({ node, iterationCount }: QuestionNodeProps & { iterationCount: number }) {
   const themeColors = useThemeColors();
   const { t } = useTranslation("measurementFlow");
   const {
@@ -38,11 +46,14 @@ export function QuestionNode({ node }: QuestionNodeProps) {
   } = useFlowAnswersStore();
 
   const content = node.content;
+  const { compact, typing } = useQuestionLayout();
+  const split = compact && content.kind === "multi_choice";
   const [searchTerm, setSearchTerm] = useState("");
   const [qrScannerVisible, setQrScannerVisible] = useState(false);
   const [qrMismatch, setQrMismatch] = useState<string | null>(null);
 
   const openQrScanner = () => {
+    Keyboard.dismiss();
     setQrMismatch(null);
     setQrScannerVisible(true);
   };
@@ -86,14 +97,8 @@ export function QuestionNode({ node }: QuestionNodeProps) {
       case "text":
         return <TextQuestion content={content} value={answerValue} onChange={handleAnswerChange} />;
       case "number":
-        // One instance per answer: the commas typed into one must not reach the next.
         return (
-          <NumberQuestion
-            key={`${iterationCount}:${node.id}`}
-            content={content}
-            value={answerValue}
-            onChange={handleAnswerChange}
-          />
+          <NumberQuestion content={content} value={answerValue} onChange={handleAnswerChange} />
         );
       case "single_choice":
         return (
@@ -140,18 +145,19 @@ export function QuestionNode({ node }: QuestionNodeProps) {
     }
   };
 
-  return (
-    <View className="flex-1 gap-4 rounded-xl px-4 pt-4">
+  const prompt = (
+    <>
       <AutoProceededSummary currentNodeId={node.id} iterationCount={iterationCount} />
-      <Text className="text-foreground text-lg font-bold">{content.text}</Text>
-      <QRScannerModal
-        visible={qrScannerVisible}
-        onClose={() => setQrScannerVisible(false)}
-        onScanned={handleQRScanned}
-        showMatchNote={content.kind === "multi_choice"}
-      />
-
-      <View className="flex-row items-center gap-4">
+      <Text className={`text-foreground font-bold ${split ? "text-base" : "text-lg"}`}>
+        {content.text}
+      </Text>
+      <View
+        className={
+          split
+            ? "flex-row flex-wrap items-center gap-x-4 gap-y-2"
+            : "flex-row flex-wrap items-center gap-4"
+        }
+      >
         {content.kind === "multi_choice" ? (
           <>
             <Checkbox
@@ -189,9 +195,22 @@ export function QuestionNode({ node }: QuestionNodeProps) {
           />
         )}
       </View>
+    </>
+  );
+
+  const controls = (
+    <>
+      {!(split && typing) && prompt}
+      <QRScannerModal
+        visible={qrScannerVisible}
+        onClose={() => setQrScannerVisible(false)}
+        onScanned={handleQRScanned}
+        showMatchNote={content.kind === "multi_choice"}
+      />
 
       {content.kind === "multi_choice" && (
         <Input
+          disableFullscreenUI={split}
           value={searchTerm}
           onChangeText={setSearchTerm}
           placeholder={t("measurementFlow:questionNode.searchPlaceholder")}
@@ -235,21 +254,42 @@ export function QuestionNode({ node }: QuestionNodeProps) {
           </TouchableOpacity>
         </View>
       )}
-      {content.kind === "multi_choice" ? (
-        // FlashList in MultipleChoiceQuestion handles scrolling + virtualization.
-        // Wrapping it in a ScrollView would force every option to mount eagerly
-        // and tank perf on flows with thousands of options.
-        <View className="flex-1">{renderQuestionType()}</View>
-      ) : (
+    </>
+  );
+
+  if (split) {
+    // Let long prompts scroll independently of the virtualized answer list.
+    return (
+      <View className="flex-1 flex-row gap-5 px-5 pt-1">
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ flexGrow: 1 }}
-          showsVerticalScrollIndicator={true}
+          contentContainerClassName="gap-2 pb-2"
           keyboardShouldPersistTaps="handled"
         >
-          <View className="flex-1">{renderQuestionType()}</View>
+          {controls}
         </ScrollView>
+        {renderQuestionType()}
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView
+      className="flex-1"
+      contentContainerClassName="grow gap-4 px-4 pt-4"
+      keyboardShouldPersistTaps="handled"
+    >
+      {controls}
+      {content.kind === "multi_choice" ? (
+        // FlashList in MultipleChoiceQuestion handles scrolling + virtualization.
+        // Absolute, so that its height never follows its content: that would mount
+        // every option eagerly and tank perf on flows with thousands of options.
+        <View className="min-h-40 flex-1">
+          <View className="absolute inset-0">{renderQuestionType()}</View>
+        </View>
+      ) : (
+        <View className="flex-1">{renderQuestionType()}</View>
       )}
-    </View>
+    </ScrollView>
   );
 }
