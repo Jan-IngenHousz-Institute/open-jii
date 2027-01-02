@@ -51,6 +51,24 @@ pnpm --filter backend test         # unit tests
 pnpm --filter backend test:watch   # tests in watch mode
 ```
 
+### Uploaded images
+
+The backend re-encodes uploaded images and keeps them in an S3 bucket behind a CDN. Locally an
+S3-compatible container ([S3Mock](https://github.com/adobe/S3Mock)) stands in for the bucket, on
+port 9005 and with no AWS account:
+
+```bash
+pnpm --filter backend images:up      # start it, with the bucket created
+pnpm --filter backend images:down    # stop it; stored images are kept in a volume
+```
+
+The three image settings in `.env.example` point at it. Images load straight from the container, so
+a deleted one is gone at once. Without the settings the backend starts with the image store off.
+
+Set `IMAGES_SELF_CHECK_ENABLED=true` to have the backend store, load and delete a small test image
+once at start, then clear the folder it used. It logs each step, and a failure never stops the
+backend.
+
 ### Docker
 
 The backend ships as a container; helper scripts are available in this package:

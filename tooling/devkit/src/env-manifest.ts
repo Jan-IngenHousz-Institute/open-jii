@@ -92,6 +92,12 @@ export const envManifest: readonly EnvVar[] = [
   env("AWS_IOT_ARCHIVE_BUCKET_NAME", set, "local-openjii-iot-archive", backend),
   env("AWS_IOT_LARGE_PAYLOAD_BUCKET_NAME", set, "local-openjii-large-payloads", backend),
   env("AWS_DATA_EXPORTS_BUCKET_NAME", set, "local-openjii-data-exports", backend),
+  env("AWS_IMAGES_BUCKET_NAME", set, "local-openjii-images", backend),
+  env("IMAGES_BASE_URL", set, "http://localhost:9005/local-openjii-images", backend),
+  env("AWS_IMAGES_ENDPOINT", set, "http://localhost:9005", backend),
+  // Deployed only: the local stand-in has no CDN to invalidate.
+  env("AWS_IMAGES_CLOUDFRONT_DISTRIBUTION_ID", unset, undefined, backend),
+  env("IMAGES_SELF_CHECK_ENABLED", unset, undefined, backend),
   env("AWS_SESSION_TOKEN", set, undefined, web),
   // Keep unset: any truthy value enables Lambda secrets-extension retries.
   env("AWS_LAMBDA_FUNCTION_NAME", unset, undefined, web),

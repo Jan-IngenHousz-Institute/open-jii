@@ -1,5 +1,12 @@
-import { GetObjectCommand, NoSuchKey, S3Client } from "@aws-sdk/client-s3";
-import type { PutObjectCommand } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  NoSuchKey,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { Test } from "@nestjs/testing";
 import { mockClient } from "aws-sdk-client-mock";
 import { Readable } from "stream";
@@ -199,5 +206,211 @@ describe("AwsS3Service export objects", () => {
       expect(result.error.code).toBe("AWS_S3_READ_FAILED");
       expect(result.error.message).toBe("Access Denied");
     });
+  });
+});
+
+describe("AwsS3Service images", () => {
+  const LOCAL = "http://localhost:9005";
+  const image = {
+    key: "avatars/a/1.webp",
+    body: Buffer.from("webp"),
+    contentType: "image/webp",
+    cacheControl: "public, max-age=300",
+  };
+
+  async function imagesService(endpoint = ""): Promise<AwsS3Service> {
+    const module = await Test.createTestingModule({
+      providers: [
+        AwsS3Service,
+        {
+          provide: AwsConfigService,
+          useValue: {
+            region: "eu-central-1",
+            imagesConfig: { bucketName: "test-images", endpoint },
+          },
+        },
+      ],
+    }).compile();
+    return module.get(AwsS3Service);
+  }
+
+  function clientBehind(callIndex: number): S3Client {
+    const client: unknown = s3Mock.calls()[callIndex].thisValue;
+    if (!(client instanceof S3Client)) {
+      throw new Error("The command was not sent through an S3Client");
+    }
+    return client;
+  }
+
+  beforeEach(() => {
+    s3Mock.reset();
+    vi.stubEnv("AWS_ACCESS_KEY_ID", "machine-key");
+    vi.stubEnv("AWS_SECRET_ACCESS_KEY", "machine-secret");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("writes an image to the image bucket with its type and cache line", async () => {
+    s3Mock.on(PutObjectCommand).resolves({});
+    const service = await imagesService();
+
+    assertSuccess(await service.putImage(image));
+
+    expect(s3Mock.commandCalls(PutObjectCommand)[0].args[0].input).toEqual({
+      Bucket: "test-images",
+      Key: "avatars/a/1.webp",
+      Body: image.body,
+      ContentType: "image/webp",
+      CacheControl: "public, max-age=300",
+    });
+  });
+
+  it("deletes an image from the image bucket", async () => {
+    s3Mock.on(DeleteObjectCommand).resolves({});
+    const service = await imagesService();
+
+    assertSuccess(await service.deleteImage("avatars/a/1.webp"));
+
+    expect(s3Mock.commandCalls(DeleteObjectCommand)[0].args[0].input).toEqual({
+      Bucket: "test-images",
+      Key: "avatars/a/1.webp",
+    });
+  });
+
+  it("lists the images under a prefix, following every page", async () => {
+    s3Mock
+      .on(ListObjectsV2Command)
+      .resolvesOnce({
+        Contents: [{ Key: "avatars/a/1.webp" }, { Key: "avatars/a/2.webp" }],
+        NextContinuationToken: "page-2",
+      })
+      .resolvesOnce({ Contents: [{ Key: "avatars/a/3.webp" }] });
+    const service = await imagesService();
+
+    const result = await service.listImages("avatars/a/");
+
+    assertSuccess(result);
+    expect(result.value).toEqual(["avatars/a/1.webp", "avatars/a/2.webp", "avatars/a/3.webp"]);
+    expect(s3Mock.commandCalls(ListObjectsV2Command).map((call) => call.args[0].input)).toEqual([
+      { Bucket: "test-images", Prefix: "avatars/a/", ContinuationToken: undefined },
+      { Bucket: "test-images", Prefix: "avatars/a/", ContinuationToken: "page-2" },
+    ]);
+  });
+
+  it("lists nothing under a prefix that holds no image", async () => {
+    s3Mock.on(ListObjectsV2Command).resolves({ KeyCount: 0 });
+    const service = await imagesService();
+
+    const result = await service.listImages("avatars/a/");
+
+    assertSuccess(result);
+    expect(result.value).toEqual([]);
+  });
+
+  it("deletes many images in requests of at most a thousand", async () => {
+    s3Mock.on(DeleteObjectsCommand).resolves({});
+    const keys = Array.from({ length: 1001 }, (_, index) => `avatars/a/${index}.webp`);
+    const service = await imagesService();
+
+    assertSuccess(await service.deleteImages(keys));
+
+    const sent = s3Mock.commandCalls(DeleteObjectsCommand).map((call) => call.args[0].input);
+    expect(sent.map((input) => input.Bucket)).toEqual(["test-images", "test-images"]);
+    expect(sent.map((input) => input.Delete?.Objects?.length)).toEqual([1000, 1]);
+    expect(sent.flatMap((input) => input.Delete?.Objects?.map(({ Key }) => Key))).toEqual(keys);
+  });
+
+  it("sends nothing when there is no image to delete", async () => {
+    const service = await imagesService();
+
+    assertSuccess(await service.deleteImages([]));
+
+    expect(s3Mock.calls()).toHaveLength(0);
+  });
+
+  it("fails when S3 answers but refuses some of the images", async () => {
+    s3Mock.on(DeleteObjectsCommand).resolves({
+      Errors: [{ Key: "avatars/a/2.webp", Code: "AccessDenied", Message: "Access Denied" }],
+    });
+    const service = await imagesService();
+
+    const deleted = await service.deleteImages(["avatars/a/1.webp", "avatars/a/2.webp"]);
+
+    assertFailure(deleted);
+    expect(deleted.error.code).toBe("AWS_S3_DELETE_FAILED");
+    expect(deleted.error.message).toBe("Image delete failed: 1 of 2 refused, AccessDenied");
+  });
+
+  it("reports a refused listing and a refused delete of many under their own codes", async () => {
+    s3Mock.rejects(new Error("Access Denied"));
+    const service = await imagesService();
+
+    const listed = await service.listImages("avatars/a/");
+    const deleted = await service.deleteImages([image.key]);
+
+    assertFailure(listed);
+    expect(listed.error.code).toBe("AWS_S3_LIST_FAILED");
+    expect(listed.error.message).toBe("Image list failed: Access Denied");
+    assertFailure(deleted);
+    expect(deleted.error.code).toBe("AWS_S3_DELETE_FAILED");
+    expect(deleted.error.message).toBe("Image delete failed: Access Denied");
+  });
+
+  it("reports a refused write and a refused delete under their own codes", async () => {
+    s3Mock.rejects(new Error("Access Denied"));
+    const service = await imagesService();
+
+    const written = await service.putImage(image);
+    const deleted = await service.deleteImage(image.key);
+
+    assertFailure(written);
+    expect(written.error.code).toBe("AWS_S3_WRITE_FAILED");
+    expect(written.error.message).toBe("Image write failed: Access Denied");
+    assertFailure(deleted);
+    expect(deleted.error.code).toBe("AWS_S3_DELETE_FAILED");
+    expect(deleted.error.message).toBe("Image delete failed: Access Denied");
+  });
+
+  it("names a refused connection, which has a code and no message", async () => {
+    s3Mock.rejects(Object.assign(new AggregateError([]), { code: "ECONNREFUSED" }));
+    const service = await imagesService(LOCAL);
+
+    const written = await service.putImage(image);
+
+    assertFailure(written);
+    expect(written.error.message).toBe("Image write failed: ECONNREFUSED");
+  });
+
+  it("sends every call to a local endpoint, path-style, with placeholder credentials", async () => {
+    s3Mock.resolves({});
+    const service = await imagesService(LOCAL);
+
+    await service.putImage(image);
+    await service.deleteImage(image.key);
+    await service.listImages("avatars/a/");
+    await service.deleteImages([image.key]);
+
+    const client = clientBehind(0);
+    expect([clientBehind(1), clientBehind(2), clientBehind(3)]).toEqual([client, client, client]);
+    await expect(client.config.endpoint?.()).resolves.toEqual(
+      expect.objectContaining({ hostname: "localhost", port: 9005 }),
+    );
+    expect(client.config.forcePathStyle).toBe(true);
+    await expect(client.config.credentials()).resolves.toEqual(
+      expect.objectContaining({ accessKeyId: "local", secretAccessKey: "local" }),
+    );
+  });
+
+  it("uses the machine's own credentials when no endpoint is set", async () => {
+    s3Mock.resolves({});
+    const service = await imagesService();
+
+    await service.putImage(image);
+
+    await expect(clientBehind(0).config.credentials()).resolves.toEqual(
+      expect.objectContaining({ accessKeyId: "machine-key" }),
+    );
   });
 });

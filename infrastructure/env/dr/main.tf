@@ -15,6 +15,8 @@
 #     for failback and exports started during a failover fail
 #   - Grafana is OMITTED — not customer-facing, not critical for recovery
 #   - Databricks S3 bucket is OMITTED — prod workspace keeps using its own bucket
+#   - The uploaded-images bucket and CDN are OMITTED — the backend's image store is off in DR, so
+#     photo uploads are refused and stored photos are not shown until failback
 #   - AWS Backup module is OMITTED — DR doesn't back up to a third region
 #   - CloudTrail is OMITTED — nice-to-have, not required for service recovery
 #   - dev_subdomain_delegation is OMITTED — prod-only concern

@@ -14,4 +14,8 @@ Read `AGENTS.md` first.
    `.claude/session.header`; use it with `curl -H @.claude/session.header ...` and never read the
    file itself.
 
+Uploaded images need a stand-in for the image bucket: `pnpm --filter backend images:up` starts it on
+port 9005 and `images:down` stops it. Skip it unless the work stores an image; the backend starts
+without it. The image settings are in `apps/backend/.env.example`.
+
 Do not run database setup unless the user has authorized resetting local data.

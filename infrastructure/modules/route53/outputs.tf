@@ -40,6 +40,11 @@ output "status_domain" {
   value       = "status.${local.base_domain}"
 }
 
+output "cloudfront_domains" {
+  description = "A map of CloudFront domain logical names to their domain names."
+  value       = var.cloudfront_domain_configs
+}
+
 output "cloudfront_certificate_arns" {
   description = "A map of CloudFront domain logical names to their ACM certificate ARNs in us-east-1."
   value = var.existing_cloudfront_certificate_arns != null ? var.existing_cloudfront_certificate_arns : {

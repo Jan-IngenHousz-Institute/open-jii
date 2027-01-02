@@ -22,9 +22,12 @@
     "docker:up": "docker compose up",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
+    "images:up": "docker compose -f docker-compose.images.yml up -d --wait",
+    "images:down": "docker compose -f docker-compose.images.yml down",
     "docker:prune": "docker system prune -f"
   },
   "dependencies": {
+    "@aws-sdk/client-cloudfront": "catalog:aws-sdk",
     "@aws-sdk/client-cloudwatch": "catalog:aws-sdk",
     "@aws-sdk/client-cognito-identity": "catalog:aws-sdk",
     "@aws-sdk/client-iot": "catalog:aws-sdk",
@@ -76,6 +79,7 @@
     "quick-lru": "^5.1.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sharp": "^0.35.5",
     "zod": "catalog:"
   },
   "devDependencies": {
