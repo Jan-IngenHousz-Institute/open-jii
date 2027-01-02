@@ -43,8 +43,12 @@ is down. Disabling the flag would move the other environment too.
 2. Wait a minute, since the backend keeps each flag answer for 60 seconds.
 3. Reload an experiment's data page in that environment and find the browser's request to
    `/api/v1/experiments/<id>/tables`. Its `x-data-source` response header says `warehouse` once the
-   switch has worked. If the request fails, you still read the store. If it is missing, the server
-   put the listing in the page: keep the tab in view and in use, and the page asks within 30 seconds.
+   switch has worked. A failed request proves neither store nor warehouse, and only a successful
+   answer whose header says `warehouse` confirms the switch. Reload after another minute, and if it
+   still fails, leave the flag alone until you have
+   [read the backend's error](backend-5xx.md#read-the-errors) for that request. If it is missing,
+   the server put the listing in the page: keep the tab in view and in use, and the page asks within
+   30 seconds.
 4. Open a pull request that removes the same group from `infrastructure/modules/posthog/flags.json`,
    and merge it before anything else applies dev's infrastructure. Every dev apply puts back what
    the file says, for production as well. It can follow the merge of any change, since a failed dev
