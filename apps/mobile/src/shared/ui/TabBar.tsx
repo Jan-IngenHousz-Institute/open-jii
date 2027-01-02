@@ -105,29 +105,21 @@ function UnderlineTabBar<K extends string = string>({
               >
                 <Text
                   className={clsx(
-                    "text-[14px] font-medium",
+                    "text-[15px] font-medium",
                     isActive ? "text-primary" : "text-muted-foreground",
                   )}
                 >
                   {tab.label}
                 </Text>
                 {typeof tab.count === "number" && (
-                  <View
+                  <Text
                     className={clsx(
-                      "ml-2 items-center justify-center rounded-full px-2",
-                      isActive ? "bg-secondary" : "bg-muted",
+                      "ml-1.5 text-[14px] tabular-nums",
+                      isActive ? "text-primary" : "text-muted-foreground",
                     )}
-                    style={{ minWidth: 22, height: 20 }}
                   >
-                    <Text
-                      className={clsx(
-                        "text-[11px] font-medium",
-                        isActive ? "text-primary" : "text-foreground",
-                      )}
-                    >
-                      {tab.count}
-                    </Text>
-                  </View>
+                    {tab.count}
+                  </Text>
                 )}
               </TouchableOpacity>
             );

@@ -10,14 +10,14 @@ export function ExperimentUnavailable() {
 
   return (
     <View className="items-center px-8 py-16">
-      <Text className="text-foreground text-center text-[17px] font-bold">
+      <Text className="text-foreground text-center text-[17px] font-semibold">
         {t("experiments:detail.unavailable")}
       </Text>
       <Text className="text-muted-foreground mt-2 text-center text-[13px]">
         {t("experiments:detail.unavailableHint")}
       </Text>
       <View className="mt-6">
-        <Button title={t("common:back")} onPress={() => router.back()} variant="light" />
+        <Button title={t("common:back")} onPress={() => router.back()} variant="secondary" />
       </View>
     </View>
   );

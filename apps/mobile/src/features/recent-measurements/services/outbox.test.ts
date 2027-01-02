@@ -357,6 +357,27 @@ describe("Outbox", () => {
     });
   });
 
+  it("reports a reading as failed only after the phone has stored that", async () => {
+    mockGetMeasurementById.mockResolvedValue(row({ id: "ex-2" }));
+    let stored = () => undefined as void;
+    mockMarkAsFailed.mockReturnValueOnce(new Promise<void>((resolve) => (stored = resolve)));
+    const transport = makeTransport();
+    const { outbox, MqttError } = await freshOutbox(transport, { retryBackoffMs: [] });
+    const settled = vi.fn();
+    outbox.subscribeSettled(settled);
+
+    outbox.enqueue("ex-2");
+    await waitUntil(() => transport.calls.length > 0, 20);
+    transport.rejectNext(new MqttError("Disconnected", "kicked"));
+    await flushTasks(40);
+    expect(mockMarkAsFailed).toHaveBeenCalledOnce();
+    expect(settled).not.toHaveBeenCalled();
+
+    stored();
+    await flushTasks(10);
+    expect(settled).toHaveBeenCalledOnce();
+  });
+
   describe("enqueue / enqueueMany dedup", () => {
     it("enqueue dedupes ids already in flight", async () => {
       mockGetMeasurementById.mockImplementation(

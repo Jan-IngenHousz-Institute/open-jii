@@ -9,7 +9,8 @@ import type { Outbox, SettledItem } from "./outbox";
 // tab, Home tab preview) sees the same fresh cache without each screen
 // running its own bridge. Cost per burst is bounded by the Outbox
 // batcher: one dispatch per microtask, one setQueryData per affected
-// query, zero DB reads.
+// query, and at most one DB read of the counts and of each list when a row
+// that is not loaded settled.
 //
 // Returned unmount fn lets a test or app teardown release the
 // subscription cleanly.

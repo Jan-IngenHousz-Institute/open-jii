@@ -1,11 +1,9 @@
-import { Building2, ChevronRight } from "lucide-react-native";
+import { Building2 } from "lucide-react-native";
 import React from "react";
-import { Pressable, View } from "react-native";
 import { useTranslation } from "~/shared/i18n";
 import { Avatar } from "~/shared/ui/Avatar";
-import { Card } from "~/shared/ui/Card";
+import { RowItem } from "~/shared/ui/RowItem";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
-import { OrganizationMembershipTags } from "~/shared/ui/organization-membership-tag";
 import { organizationTypeLabelKey } from "~/shared/ui/organization-type-label";
 import { Text } from "~/shared/ui/text";
 
@@ -13,12 +11,13 @@ import type { OrganizationDirectoryEntry } from "@repo/api/domains/organization/
 
 interface OrganizationCardProps {
   organization: OrganizationDirectoryEntry;
+  isLast?: boolean;
   onPress: (id: string) => void;
 }
 
-export function OrganizationCard({ organization, onPress }: OrganizationCardProps) {
+export function OrganizationCard({ organization, isLast, onPress }: OrganizationCardProps) {
   const themeColors = useThemeColors();
-  const { t } = useTranslation("organizations");
+  const { t } = useTranslation(["organizations", "common"]);
 
   const typeKey = organizationTypeLabelKey(organization.type);
   const meta = [
@@ -29,39 +28,41 @@ export function OrganizationCard({ organization, onPress }: OrganizationCardProp
     .filter(Boolean)
     .join(" · ");
 
+  const state =
+    organization.membershipStatus === "member"
+      ? { text: t("common:membership.member"), className: "text-primary font-semibold" }
+      : organization.membershipStatus === "pending_request"
+        ? {
+            text: t("common:membership.requested"),
+            className: "text-status-stale-foreground font-semibold",
+          }
+        : null;
+
   return (
-    <Pressable
+    <RowItem
+      icon={
+        organization.logo ? (
+          <Avatar uri={organization.logo} size={28} />
+        ) : (
+          <Building2 size={22} color={themeColors.primary} />
+        )
+      }
+      title={organization.name}
+      titleLines={2}
+      isLast={isLast}
+      subtitle={
+        <>
+          {organization.visibility === "private" ? `${t("common:membership.private")} · ` : null}
+          {state ? (
+            <>
+              <Text className={state.className}>{state.text}</Text>
+              {" · "}
+            </>
+          ) : null}
+          {meta}
+        </>
+      }
       onPress={() => onPress(organization.id)}
-      accessibilityRole="button"
-      className="active:opacity-60"
-    >
-      <Card padded style={{ marginVertical: 0, marginTop: 10, padding: 12 }}>
-        <View className="flex-row items-center gap-3">
-          <Avatar
-            uri={organization.logo ?? undefined}
-            size={44}
-            icon={<Building2 size={20} color={themeColors.secondaryForeground} />}
-          />
-          <View className="min-w-0 flex-1">
-            <View className="flex-row items-center gap-2">
-              <Text
-                className="text-foreground min-w-0 shrink text-[15px] font-bold leading-[19px]"
-                numberOfLines={1}
-              >
-                {organization.name}
-              </Text>
-              <OrganizationMembershipTags
-                visibility={organization.visibility}
-                membershipStatus={organization.membershipStatus}
-              />
-            </View>
-            <Text className="text-muted-foreground mt-0.5 text-[12.5px]" numberOfLines={1}>
-              {meta}
-            </Text>
-          </View>
-          <ChevronRight size={18} color={themeColors.mutedForeground} />
-        </View>
-      </Card>
-    </Pressable>
+    />
   );
 }

@@ -39,7 +39,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
     return (
       <View className="bg-background flex-1 p-6">
-        <Text className="text-destructive mb-2 text-xl font-bold">Something broke</Text>
+        <Text className="text-destructive mb-2 text-xl font-semibold">Something broke</Text>
         <Text className="text-muted-foreground mb-4 text-sm">{error.message}</Text>
         {/* Raw JS / component stacks are a privacy leak in production builds
             (they can expose source paths and internals to end users). Show

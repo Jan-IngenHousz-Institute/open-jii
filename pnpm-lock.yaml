@@ -849,6 +849,9 @@ importers:
       '@repo/multispeq-protocol':
         specifier: workspace:*
         version: link:../../packages/multispeq-protocol
+      '@repo/sun':
+        specifier: workspace:*
+        version: link:../../packages/sun
       '@shopify/flash-list':
         specifier: ~2.3.3
         version: 2.3.3(@babel/runtime@7.29.7)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.86.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -1980,6 +1983,33 @@ importers:
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.10)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.14.6(@types/node@26.6.10)(typescript@6.0.3))(vite@7.3.8(@types/node@26.6.10)(jiti@2.7.0)(lightningcss@1.30.1)(terser@5.51.4)(tsx@4.23.0)(yaml@2.9.0))
 
   packages/multispeq-protocol:
+    devDependencies:
+      '@repo/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../../tooling/typescript-config
+      '@repo/vitest-config':
+        specifier: workspace:*
+        version: link:../../tooling/vitest-config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.10
+      '@vitest/coverage-v8':
+        specifier: catalog:testing
+        version: 4.1.12(@vitest/ui@4.1.12)(vite@7.3.8(@types/node@26.6.10)(jiti@2.7.0)(lightningcss@1.30.1)(terser@5.51.4)(tsx@4.23.0)(yaml@2.9.0))(vitest@4.1.12)
+      eslint:
+        specifier: 'catalog:'
+        version: 9.39.4(jiti@2.7.0)(supports-color@8.1.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: catalog:testing
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.10)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.14.6(@types/node@26.6.10)(typescript@6.0.3))(vite@7.3.8(@types/node@26.6.10)(jiti@2.7.0)(lightningcss@1.30.1)(terser@5.51.4)(tsx@4.23.0)(yaml@2.9.0))
+
+  packages/sun:
     devDependencies:
       '@repo/eslint-config':
         specifier: workspace:*

@@ -13,14 +13,19 @@ import type {
 import {
   dismissQuestionsSubmitState,
   finishFlowState,
+  goToStepState,
   initialFlowState,
   navigateToQuestionFromOverviewState,
   nextStepState,
   previousStepState,
   recordBranchJumpState,
+  recordBranchVisitState,
+  recordScanState,
   resetFlowState,
   retryIterationState,
   returnToOverviewState,
+  stepsOfOlderFlow,
+  withoutPlans,
 } from "~/features/measurement-flow/domain/flow-transitions";
 import type { FlowEdge, FlowNode } from "~/shared/measurements/flow-node";
 
@@ -97,7 +102,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
         }),
 
       setCurrentStep: (step) => set({ currentStep: step }),
-      setCurrentFlowStep: (step) => set({ currentFlowStep: step }),
+      setCurrentFlowStep: (step) => set((state) => goToStepState(state, step)),
 
       nextStep: () =>
         set((state) => {
@@ -120,6 +125,8 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
           branchVisitCounts: {},
           lastMatchedPath: undefined,
           branchReturnStack: [],
+          dispatches: {},
+          passedNodeIds: [],
         }),
 
       rehydrateFlowNodes: (nodes) => set({ flowNodes: nodes }),
@@ -135,17 +142,13 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
           branchVisitCounts: {},
           lastMatchedPath: undefined,
           branchReturnStack: [],
+          dispatches: {},
+          passedNodeIds: [],
         }),
 
       setLastMatchedPath: (path) => set({ lastMatchedPath: path }),
 
-      incrementBranchVisit: (nodeId) =>
-        set((state) => ({
-          branchVisitCounts: {
-            ...state.branchVisitCounts,
-            [nodeId]: (state.branchVisitCounts[nodeId] ?? 0) + 1,
-          },
-        })),
+      incrementBranchVisit: (nodeId) => set((state) => recordBranchVisitState(state, nodeId)),
 
       recordBranchJump: (landing) => set((state) => recordBranchJumpState(state, landing)),
 
@@ -156,14 +159,12 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
       finishFlow: () => set(finishFlowState),
 
       setScanResult: (result, producerCellId) =>
-        set({
-          scanResult: result,
-          scanResults: result === undefined ? undefined : [{ result }],
-          producerCellId,
-        }),
+        set((state) =>
+          recordScanState(state, result === undefined ? undefined : [{ result }], producerCellId),
+        ),
 
       setScanResults: (results, producerCellId) =>
-        set({ scanResults: results, scanResult: results[0]?.result, producerCellId }),
+        set((state) => recordScanState(state, results, producerCellId)),
 
       setCellOutput: (cellId, data) =>
         set((state) => ({ cellOutputs: { ...state.cellOutputs, [cellId]: data } })),
@@ -178,7 +179,7 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
         set((state) => ({ ...dismissQuestionsSubmitState(state), workbookRunId: uuidv4() })),
 
       navigateToQuestionFromOverview: (questionIndex) =>
-        set(navigateToQuestionFromOverviewState(questionIndex)),
+        set((state) => navigateToQuestionFromOverviewState(state, questionIndex)),
 
       returnToOverview: () => set(returnToOverviewState),
     }),
@@ -193,6 +194,12 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
       version: 3,
       migrate: (persisted, version) =>
         (version < 3 ? initialFlowState : persisted) as MeasurementFlowStore,
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<FlowState> | undefined;
+        return saved?.passedNodeIds
+          ? { ...current, ...saved }
+          : { ...current, ...saved, ...stepsOfOlderFlow({ ...initialFlowState, ...saved }) };
+      },
       // protocolId was dropped from the persisted slice; uploads resolve it
       // from the exact producer measurement node. Legacy payloads carrying it
       // merge in as an ignored extra key.
@@ -218,11 +225,15 @@ export const useMeasurementFlowStore = create<MeasurementFlowStore>()(
         producerCellId: state.producerCellId,
         cellOutputs: state.cellOutputs,
         isFromOverview: state.isFromOverview,
+        overviewReturnStep: state.overviewReturnStep,
         cells: state.cells,
         edges: state.edges,
         branchVisitCounts: state.branchVisitCounts,
         lastMatchedPath: state.lastMatchedPath,
         branchReturnStack: state.branchReturnStack,
+        passedNodeIds: state.passedNodeIds,
+        // Which device ran what stays out: the connection ids can change.
+        dispatches: withoutPlans(state.dispatches),
       }),
     },
   ),

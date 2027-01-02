@@ -1,6 +1,5 @@
 import React, { ReactNode } from "react";
 import { Image, View } from "react-native";
-import { themeFonts } from "~/shared/theme/tokens.generated";
 import { cn } from "~/shared/ui/cn";
 import { Text } from "~/shared/ui/text";
 
@@ -23,7 +22,8 @@ export function Avatar({
   icon,
   className,
 }: AvatarProps) {
-  const dimensionStyle = { width: size, height: size, borderRadius: size / 2 };
+  // Round is a person. Something with a stand-in icon is an experiment or an organization.
+  const dimensionStyle = { width: size, height: size, borderRadius: icon ? 12 : size / 2 };
 
   const inner = (() => {
     if (uri) {
@@ -32,8 +32,8 @@ export function Avatar({
     if (icon) return icon;
     return (
       <Text
-        className={cn("font-bold", textClassName)}
-        style={{ fontFamily: themeFonts.bold, fontSize: Math.max(10, size * 0.4) }}
+        className={cn("font-semibold", textClassName)}
+        style={{ fontSize: Math.max(10, size * 0.4) }}
       >
         {initials ?? ""}
       </Text>

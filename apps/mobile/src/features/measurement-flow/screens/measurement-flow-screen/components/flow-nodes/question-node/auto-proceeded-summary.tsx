@@ -40,8 +40,8 @@ export function AutoProceededSummary({ currentNodeId, iterationCount }: AutoProc
   if (!show) return null;
 
   return (
-    <View className="bg-muted gap-1 rounded-xl p-2">
-      <Text numberOfLines={1} ellipsizeMode="tail" className="text-muted-foreground text-sm">
+    <View className="gap-0.5">
+      <Text className="text-muted-foreground text-[14px]">
         {t("measurementFlow:questionNode.autoProceeded.currentPlot")}
       </Text>
 
@@ -51,7 +51,7 @@ export function AutoProceededSummary({ currentNodeId, iterationCount }: AutoProc
             <Text
               numberOfLines={1}
               ellipsizeMode="tail"
-              className="text-foreground shrink text-base font-semibold"
+              className="text-foreground shrink text-[16px] font-semibold"
             >
               {getAnswer(iterationCount, n.id)}
             </Text>

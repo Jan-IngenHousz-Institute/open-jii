@@ -110,6 +110,22 @@ describe("useExperimentAccess", () => {
     },
   );
 
+  it("keeps a refusal while it asks again, until the server gives access", async () => {
+    mockGetExperimentAccess.mockRejectedValue(apiError(403));
+    const { result } = renderHook(() => useExperimentAccess("exp-1"), { wrapper });
+    await waitFor(() => expect(result.current.isUnavailable).toBe(true));
+
+    let answer = (_access: unknown) => undefined as void;
+    mockGetExperimentAccess.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    void result.current.refetch();
+    await waitFor(() => expect(result.current.isLoading).toBe(true));
+    expect(result.current.isUnavailable).toBe(true);
+
+    answer(ACCESS);
+    await waitFor(() => expect(result.current.experiment).toBeDefined());
+    expect(result.current.isUnavailable).toBe(false);
+  });
+
   it("does not report isUnavailable for a network failure with cached data", async () => {
     const { result, rerender } = renderHook(() => useExperimentAccess("exp-1"), { wrapper });
     await waitFor(() => expect(result.current.experiment).toBeDefined());

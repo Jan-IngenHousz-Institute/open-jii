@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useNavigation } from "expo-router";
-import { Building2, ExternalLink } from "lucide-react-native";
+import { ExternalLink } from "lucide-react-native";
 import { DateTime } from "luxon";
 import React, { useLayoutEffect } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, View } from "react-native";
@@ -14,7 +14,6 @@ import { luxonLocale } from "~/shared/i18n/luxon-locale";
 import { showAlert } from "~/shared/ui/AlertDialog";
 import { Avatar } from "~/shared/ui/Avatar";
 import { Button } from "~/shared/ui/Button";
-import { Card } from "~/shared/ui/Card";
 import { Tag } from "~/shared/ui/Tag";
 import { cn } from "~/shared/ui/cn";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
@@ -23,7 +22,8 @@ import { organizationTypeLabelKey } from "~/shared/ui/organization-type-label";
 import { Text } from "~/shared/ui/text";
 import { extractTextFromHTML } from "~/shared/utils/extract-text-from-html";
 
-const ROW_CLASS = "border-border mt-3 flex-row items-center justify-between border-t pt-2.5";
+const ROW_CLASS =
+  "border-border mt-5 flex-row flex-wrap items-center justify-between gap-2 border-t pt-4";
 
 export function OrganizationDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -64,7 +64,7 @@ export function OrganizationDetailScreen() {
             isPaused && !error ? "organizations:detail.offline" : "organizations:detail.loadFailed",
           )}
         </Text>
-        <Button title={t("common:retry")} onPress={() => void refetch()} variant="light" />
+        <Button title={t("common:retry")} onPress={() => void refetch()} variant="secondary" />
       </View>
     );
   }
@@ -103,11 +103,11 @@ export function OrganizationDetailScreen() {
 
   const websiteRow = website ? (
     <>
-      <Text className="text-muted-foreground text-[13px]">{t("organizations:detail.website")}</Text>
+      <Text className="text-muted-foreground text-base">{t("organizations:detail.website")}</Text>
       <View className="ml-3 min-w-0 flex-row items-center gap-1.5">
         <Text
-          className={cn("shrink text-[13px]", website.href ? "text-primary" : "text-foreground")}
-          numberOfLines={1}
+          className={cn("shrink text-base", website.href ? "text-primary" : "text-foreground")}
+          numberOfLines={2}
         >
           {website.label}
         </Text>
@@ -117,89 +117,80 @@ export function OrganizationDetailScreen() {
   ) : null;
 
   return (
-    <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-      <Card padded>
-        <View className="flex-row items-center gap-3">
-          <Avatar
-            uri={organization.logo ?? undefined}
-            size={56}
-            icon={<Building2 size={24} color={themeColors.secondaryForeground} />}
-          />
-          <View className="min-w-0 flex-1">
-            <View className="flex-row items-center gap-2">
-              <Text
-                className="text-foreground min-w-0 shrink text-[17px] font-bold leading-[22px]"
-                numberOfLines={2}
-              >
-                {organization.name}
-              </Text>
-              <View className="shrink-0 flex-row items-center gap-1.5">
-                <OrganizationMembershipTags
-                  visibility={organization.visibility}
-                  membershipStatus={organization.membershipStatus}
-                  showMemberTag={false}
-                />
-                {isMember ? (
-                  <Tag variant="sensor">{t(organizationRoleLabelKey(organization.role))}</Tag>
-                ) : null}
-              </View>
-            </View>
-            {subtitle ? (
-              <Text className="text-muted-foreground mt-0.5 text-[12.5px]">{subtitle}</Text>
-            ) : null}
-          </View>
-        </View>
-
-        <View className="mt-3 flex-row gap-2.5">
-          <View className="bg-muted flex-1 rounded-xl p-2.5">
-            <Text className="text-foreground text-[16px] font-bold leading-[20px]">
-              {organization.memberCount}
-            </Text>
-            <Text className="text-muted-foreground text-[11px]">
-              {t("organizations:detail.members", { count: organization.memberCount })}
-            </Text>
-          </View>
-          <View className="bg-muted flex-1 rounded-xl p-2.5">
-            <Text className="text-foreground text-[16px] font-bold leading-[20px]">
-              {organization.resourceCount}
-            </Text>
-            {/* resourceCount is access-scoped: a non-member sees the public part. */}
-            <Text className="text-muted-foreground text-[11px]">
-              {isMember
-                ? t("organizations:detail.resources", { count: organization.resourceCount })
-                : t("organizations:detail.resourcesVisible", { count: organization.resourceCount })}
-            </Text>
-          </View>
-        </View>
-
-        <Text className="text-foreground mt-3 text-[13px] leading-5">
-          {description.length > 0 ? description : t("organizations:detail.noDescription")}
-        </Text>
-
-        {website?.href ? (
-          <Pressable onPress={() => void openWebsite()} className={ROW_CLASS}>
-            {websiteRow}
-          </Pressable>
-        ) : websiteRow ? (
-          <View className={ROW_CLASS}>{websiteRow}</View>
-        ) : null}
-
-        {since ? (
-          <View className={ROW_CLASS}>
-            <Text className="text-muted-foreground text-[13px]">
-              {t("organizations:detail.since")}
-            </Text>
-            <Text className="text-foreground text-[13px]">{since}</Text>
-          </View>
-        ) : null}
-
-        <OrganizationJoinCta
-          id={organization.id}
-          name={organization.name}
-          membershipStatus={organization.membershipStatus}
+    <ScrollView
+      className="flex-1"
+      contentContainerStyle={{ paddingHorizontal: 22, paddingVertical: 12, paddingBottom: 32 }}
+    >
+      <View className="flex-row flex-wrap items-center gap-3">
+        <OrganizationMembershipTags
           visibility={organization.visibility}
+          membershipStatus={organization.membershipStatus}
+          showMemberTag={false}
         />
-      </Card>
+        {isMember ? (
+          <Tag variant="sensor">{t(organizationRoleLabelKey(organization.role))}</Tag>
+        ) : null}
+      </View>
+      <View className="mt-1 flex-row items-center gap-4">
+        {organization.logo ? <Avatar uri={organization.logo} size={56} /> : null}
+        <Text
+          accessibilityRole="header"
+          className="text-foreground min-w-0 flex-1 text-3xl font-semibold"
+        >
+          {organization.name}
+        </Text>
+      </View>
+      {subtitle ? <Text className="text-muted-foreground mt-1 text-base">{subtitle}</Text> : null}
+
+      <View className="mt-6 flex-row gap-10">
+        <View>
+          <Text className="text-foreground text-[28px] font-semibold tabular-nums leading-[34px]">
+            {organization.memberCount}
+          </Text>
+          <Text className="text-muted-foreground text-[13px]">
+            {t("organizations:detail.members", { count: organization.memberCount })}
+          </Text>
+        </View>
+        <View className="min-w-0 flex-1">
+          <Text className="text-foreground text-[28px] font-semibold tabular-nums leading-[34px]">
+            {organization.resourceCount}
+          </Text>
+          {/* resourceCount is access-scoped: a non-member sees the public part. */}
+          <Text className="text-muted-foreground text-[13px]">
+            {isMember
+              ? t("organizations:detail.resources", { count: organization.resourceCount })
+              : t("organizations:detail.resourcesVisible", { count: organization.resourceCount })}
+          </Text>
+        </View>
+      </View>
+
+      <Text className="text-foreground mt-6 text-base leading-6">
+        {description.length > 0 ? description : t("organizations:detail.noDescription")}
+      </Text>
+
+      {website?.href ? (
+        <Pressable onPress={() => void openWebsite()} className={ROW_CLASS}>
+          {websiteRow}
+        </Pressable>
+      ) : websiteRow ? (
+        <View className={ROW_CLASS}>{websiteRow}</View>
+      ) : null}
+
+      {since ? (
+        <View className={ROW_CLASS}>
+          <Text className="text-muted-foreground text-[13px]">
+            {t("organizations:detail.since")}
+          </Text>
+          <Text className="text-foreground text-[13px]">{since}</Text>
+        </View>
+      ) : null}
+
+      <OrganizationJoinCta
+        id={organization.id}
+        name={organization.name}
+        membershipStatus={organization.membershipStatus}
+        visibility={organization.visibility}
+      />
     </ScrollView>
   );
 }

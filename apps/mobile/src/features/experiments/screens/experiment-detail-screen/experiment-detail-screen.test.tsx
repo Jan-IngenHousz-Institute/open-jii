@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { FlaskConical } from "lucide-react-native";
 import React from "react";
 import { ActivityIndicator, View } from "react-native";
 import type { Mock } from "vitest";
@@ -17,6 +16,8 @@ interface AccessState {
   error: unknown;
   isUnavailable: boolean;
   refetch: Mock<() => void>;
+  listed: (Experiment & { membershipStatus: "none" | "pending_request" | "member" }) | undefined;
+  readings: unknown[];
 }
 
 const state = vi.hoisted<AccessState>(() => ({
@@ -27,6 +28,8 @@ const state = vi.hoisted<AccessState>(() => ({
   error: undefined,
   isUnavailable: false,
   refetch: vi.fn<() => void>(),
+  listed: undefined,
+  readings: [],
 }));
 
 vi.mock("expo-router", () => ({
@@ -37,8 +40,27 @@ vi.mock("expo-router", () => ({
 vi.mock("~/features/experiments/hooks/use-experiment-access", () => ({
   useExperimentAccess: () => state,
 }));
+vi.mock("~/features/experiments/hooks/use-listed-experiment", () => ({
+  useListedExperiment: () => state.listed,
+}));
+vi.mock("~/features/recent-measurements/hooks/use-all-measurements", () => ({
+  useExperimentMeasurementsOnPhone: () => ({ measurements: state.readings }),
+}));
+vi.mock("~/shared/composition/experiment-readings", () => ({
+  ExperimentReadings: () => <View testID="readings" />,
+}));
+vi.mock("~/features/experiments/components/experiment-start-action", () => ({
+  ExperimentStartAction: () => <View testID="start" />,
+}));
 vi.mock("~/features/experiments/components/experiment-join-cta", () => ({
   ExperimentJoinCta: () => <View testID="join-cta" />,
+}));
+vi.mock("~/shared/ui/hooks/use-theme-colors", () => ({
+  useThemeColors: () => ({
+    primary: "#005e5e",
+    foreground: "#121212",
+    statusStaleForeground: "#92400e",
+  }),
 }));
 vi.mock("~/shared/i18n", () => ({
   useTranslation: () => ({
@@ -50,6 +72,8 @@ vi.mock("~/shared/i18n", () => ({
           "common:retry": "Retry",
           "common:back": "Back",
           "experiments:detail.title": "Experiment",
+          "experiments:detail.tabs.overview": "Overview",
+          "experiments:detail.tabs.readings": "My readings",
           "experiments:detail.unavailable": "This experiment isn't available",
           "experiments:detail.unavailableHint": "It may be private, or it may no longer exist.",
           "experiments:detail.offline": "You're offline. Connect to load this experiment.",
@@ -95,16 +119,73 @@ beforeEach(() => {
   state.error = undefined;
   state.isUnavailable = false;
   state.refetch.mockClear();
+  state.listed = undefined;
+  state.readings = [];
 });
 
 describe("ExperimentDetailScreen", () => {
-  it("renders the experiment and its call to action", () => {
+  it("renders the experiment with Start measuring for a member", () => {
     render(<ExperimentDetailScreen />);
 
     expect(screen.getByText("Canopy Phi2 Sweep")).toBeTruthy();
     expect(screen.getByText("Canopy Lab")).toBeTruthy();
     expect(screen.getByText("Phi2 across the canopy profile.")).toBeTruthy();
+    expect(screen.getByTestId("start")).toBeTruthy();
+    expect(screen.queryByTestId("join-cta")).toBeNull();
+  });
+
+  it("offers the ways in to someone who is not in it, and no readings tab", () => {
+    state.membershipStatus = "none";
+
+    render(<ExperimentDetailScreen />);
+
     expect(screen.getByTestId("join-cta")).toBeTruthy();
+    expect(screen.queryByTestId("start")).toBeNull();
+    expect(screen.queryByText("My readings")).toBeNull();
+  });
+
+  it("keeps readings within reach of someone who is no longer in it", () => {
+    state.membershipStatus = "none";
+    state.readings = [{ key: "r1" }];
+
+    render(<ExperimentDetailScreen />);
+    fireEvent.press(screen.getByText("My readings"));
+
+    expect(screen.getByTestId("readings")).toBeTruthy();
+    expect(screen.getByTestId("join-cta")).toBeTruthy();
+  });
+
+  it("keeps Start measuring in place on both tabs", () => {
+    render(<ExperimentDetailScreen />);
+
+    fireEvent.press(screen.getByText("My readings"));
+
+    expect(screen.getByTestId("readings")).toBeTruthy();
+    expect(screen.queryByText("Canopy Lab")).toBeNull();
+    expect(screen.getByTestId("start")).toBeTruthy();
+  });
+
+  it("opens offline from the saved list of experiments", () => {
+    state.experiment = undefined;
+    state.membershipStatus = undefined;
+    state.isPaused = true;
+    state.listed = { ...EXPERIMENT, membershipStatus: "member" };
+
+    render(<ExperimentDetailScreen />);
+
+    expect(screen.getByText("Canopy Phi2 Sweep")).toBeTruthy();
+    expect(screen.getByTestId("start")).toBeTruthy();
+  });
+
+  it("does not show a saved experiment the server now refuses", () => {
+    state.experiment = undefined;
+    state.membershipStatus = undefined;
+    state.isUnavailable = true;
+    state.listed = { ...EXPERIMENT, membershipStatus: "member" };
+
+    render(<ExperimentDetailScreen />);
+
+    expect(screen.queryByText("Canopy Phi2 Sweep")).toBeNull();
   });
 
   it.each([
@@ -179,6 +260,7 @@ describe("ExperimentDetailScreen", () => {
 
       expect(screen.getByText("This experiment is archived")).toBeTruthy();
       expect(screen.queryByTestId("join-cta")).toBeNull();
+      expect(screen.queryByTestId("start")).toBeNull();
     },
   );
 
@@ -205,12 +287,6 @@ describe("ExperimentDetailScreen", () => {
 });
 
 describe("ExperimentDetailScreen density", () => {
-  it("carries the flask tile the organization detail has", () => {
-    render(<ExperimentDetailScreen />);
-
-    expect(screen.UNSAFE_getByType(FlaskConical)).toBeTruthy();
-  });
-
   it("names the organization and the owner in one subtitle", () => {
     state.experiment = {
       ...EXPERIMENT,

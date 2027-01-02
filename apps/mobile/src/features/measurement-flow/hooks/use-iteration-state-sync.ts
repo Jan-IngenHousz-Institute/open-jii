@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { hasUnresolvedSnapshotCode } from "~/features/measurement-flow/domain/flow-snapshots";
 import {
   carryForwardAnswers,
   findNextMandatoryStep,
@@ -9,12 +10,12 @@ import { useMeasurementFlowStore } from "~/features/measurement-flow/stores/use-
 import type { FlowNode } from "~/shared/measurements/flow-node";
 
 /**
- * On every new iteration of the measurement flow, carry forward
+ * On every new iteration of the measurement flow, carry forward once the
  * remembered / auto-incremented answers from the previous iteration and
  * jump the user to the first step that still needs manual input.
  *
  * The rules are pure functions in ../domain/iteration.ts; this hook only
- * reads the stores, applies the returned seeds, and anchors the
+ * reads the stores, applies the carried answers, and anchors the
  * AutoProceededSummary banner for the new iteration.
  */
 export function useIterationStateSync(flowNodes: FlowNode[]): void {
@@ -23,12 +24,28 @@ export function useIterationStateSync(flowNodes: FlowNode[]): void {
   const setIterationAnchor = useMeasurementFlowStore((s) => s.setIterationAnchor);
 
   useEffect(() => {
-    if (iterationCount === 0 || flowNodes.length === 0) return;
+    // After a restart the nodes change once more, when their code is put back. Running
+    // before that too would return to a branch that has already routed.
+    if (flowNodes.length === 0 || hasUnresolvedSnapshotCode(flowNodes)) return;
 
-    const answersStore = useFlowAnswersStore.getState();
-    const seeds = carryForwardAnswers({ flowNodes, iterationCount, answers: answersStore });
-    for (const seed of seeds) {
-      answersStore.setAnswer(seed.cycle, seed.name, seed.value);
+    const { answersHistory, startCycle } = useFlowAnswersStore.getState();
+    // Older versions stored answers for the next iteration ahead. They can be out of date.
+    if (answersHistory.length > iterationCount + 1) {
+      useFlowAnswersStore.setState({ answersHistory: answersHistory.slice(0, iterationCount + 1) });
+    }
+    if (iterationCount === 0) return;
+
+    // Only once per iteration: this also runs on resume, and by then a person
+    // may have changed or cleared a carried answer.
+    if (answersHistory.length === iterationCount) {
+      startCycle(
+        iterationCount,
+        carryForwardAnswers({
+          flowNodes,
+          iterationCount,
+          answers: useFlowAnswersStore.getState(),
+        }),
+      );
     }
 
     const answers = useFlowAnswersStore.getState();

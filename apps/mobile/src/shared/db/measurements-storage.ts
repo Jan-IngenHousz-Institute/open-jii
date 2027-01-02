@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { eq, and, gte, lt, inArray, count, desc } from "drizzle-orm";
+import { asc, eq, and, gte, isNull, lt, or, inArray, count, desc, sql } from "drizzle-orm";
 import { DateTime, Duration } from "luxon";
 import { v4 as uuidv4 } from "uuid";
 import {
@@ -10,6 +10,8 @@ import type { AnswerData } from "~/shared/measurements/convert-cycle-answers-to-
 import { parseQuestions } from "~/shared/measurements/convert-cycle-answers-to-array";
 import { getCommentFromMeasurementResult } from "~/shared/measurements/measurement-annotations";
 import { createLogger } from "~/shared/observability/logger";
+
+import { buildIngestTopicPrefix } from "@repo/api/transforms/iot-topic";
 
 import { db } from "./client";
 import type { MeasurementStatus } from "./measurement-status";
@@ -154,23 +156,17 @@ export function extractWorkbookRunId(measurementResult: Record<string, unknown>)
   return typeof runId === "string" ? runId : "";
 }
 
-// Resolved once at module load: `resolvedOptions()` hits the native Intl
-// backend on every call, and a timezone change mid-session is picked up on
-// the next app start anyway.
-const DEVICE_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-// Local calendar date "YYYY-MM-DD" for `timestamp` (device tz via Intl, which
-// keeps the DB layer free of the time-sync service's native deps), so the
-// Recent list buckets by day without parsing timestamps at render time.
-// Defaults to today when the timestamp is unparseable. See OJD-1470.
+// Local calendar date "YYYY-MM-DD" for `timestamp` in the zone the phone is in
+// now, so the Recent list buckets by day without parsing timestamps at render
+// time. Defaults to today when the timestamp is unparseable. See OJD-1470.
 export function computeDayKey(timestamp: string): string {
   try {
-    const dt = DateTime.fromISO(timestamp, { zone: "utc" }).setZone(DEVICE_ZONE);
+    const dt = DateTime.fromISO(timestamp, { zone: "utc" }).toLocal();
     if (dt.isValid) return dt.toFormat("yyyy-MM-dd");
   } catch {
     // fall through to today
   }
-  return DateTime.now().setZone(DEVICE_ZONE).toFormat("yyyy-MM-dd");
+  return DateTime.now().toFormat("yyyy-MM-dd");
 }
 
 // `questions_text` is plain JSON written by `deriveListColumns`. A malformed or
@@ -200,6 +196,7 @@ export interface StoredMeasurement {
 
 export type MeasurementCounts = Record<MeasurementStatus, number>;
 
+/** Rejects when the read fails: a zero would say that everything is uploaded. */
 export async function countMeasurementsByStatus(): Promise<MeasurementCounts> {
   await ensureMigrated();
   try {
@@ -215,7 +212,7 @@ export async function countMeasurementsByStatus(): Promise<MeasurementCounts> {
     return out;
   } catch (error) {
     log.error("Failed to count measurements", { err: (error as Error)?.message });
-    return { pending: 0, failed: 0, successful: 0 };
+    throw error;
   }
 }
 
@@ -268,60 +265,162 @@ export interface MeasurementListRow {
   failureReason: string | null;
 }
 
+const LIST_COLUMNS = {
+  id: measurements.id,
+  status: measurements.status,
+  experimentName: measurements.experimentName,
+  protocolName: measurements.protocolName,
+  timestamp: measurements.timestamp,
+  questionsText: measurements.questionsText,
+  hasComment: measurements.hasComment,
+  dayKey: measurements.dayKey,
+  workbookRunId: measurements.workbookRunId,
+  failureReason: measurements.failureReason,
+};
+
+type ListColumns = Pick<typeof measurements.$inferSelect, keyof typeof LIST_COLUMNS>;
+
+function toListRow(r: ListColumns): MeasurementListRow {
+  return {
+    id: r.id,
+    status: r.status,
+    experimentName: r.experimentName,
+    protocolName: r.protocolName,
+    timestamp: r.timestamp,
+    // Legacy rows pending backfill have questionsText === null; treat as
+    // empty. One malformed questions_text falls back per-row so the rest
+    // of the list still renders.
+    questions: safeParseQuestionsText(r.questionsText, r.id),
+    hasComment: !!r.hasComment,
+    dayKey: r.dayKey ?? "",
+    // NULL means "legacy row, not backfilled yet"; both it and "" mean the
+    // row groups on its own.
+    workbookRunId: r.workbookRunId ?? "",
+    failureReason: r.failureReason,
+  };
+}
+
+// A row stores no experiment id of its own; its topic carries it.
+function isOfExperiment(experimentId: string) {
+  const prefix = buildIngestTopicPrefix(experimentId, "");
+  return eq(sql`substr(${measurements.topic}, 1, ${prefix.length})`, prefix);
+}
+
 /**
  * Lean fetch for the list screen. Never reads `measurement_result`, never
  * decompresses, never runs Zod. Driven by SQL `ORDER BY timestamp DESC` with
  * a covering index from migration 0002. Use `getMeasurement(id)` to load the
- * full payload when the detail modal opens.
+ * full payload when the detail modal opens. Like the other list reads it
+ * rejects when it fails, so that no screen takes a failure for an empty phone.
  */
 export async function getMeasurementsList(
   status: MeasurementStatus[],
-  opts: { limit: number; offset: number },
+  opts: { limit: number; offset: number; experimentId?: string },
 ): Promise<MeasurementListRow[]> {
   await ensureMigrated();
   if (status.length === 0) return [];
   try {
     const rows = db
-      .select({
-        id: measurements.id,
-        status: measurements.status,
-        experimentName: measurements.experimentName,
-        protocolName: measurements.protocolName,
-        timestamp: measurements.timestamp,
-        questionsText: measurements.questionsText,
-        hasComment: measurements.hasComment,
-        dayKey: measurements.dayKey,
-        workbookRunId: measurements.workbookRunId,
-        failureReason: measurements.failureReason,
-      })
+      .select(LIST_COLUMNS)
       .from(measurements)
-      .where(inArray(measurements.status, status))
+      .where(
+        and(
+          inArray(measurements.status, status),
+          opts.experimentId ? isOfExperiment(opts.experimentId) : undefined,
+        ),
+      )
       // `id` tiebreaker keeps pages stable when several rows share a timestamp;
       // otherwise OFFSET pagination can duplicate or skip rows between pages.
       .orderBy(desc(measurements.timestamp), desc(measurements.id))
       .limit(opts.limit)
       .offset(opts.offset)
       .all();
-    return rows.map((r) => ({
-      id: r.id,
-      status: r.status,
-      experimentName: r.experimentName,
-      protocolName: r.protocolName,
-      timestamp: r.timestamp,
-      // Legacy rows pending backfill have questionsText === null; treat as
-      // empty. One malformed questions_text falls back per-row so the rest
-      // of the list still renders.
-      questions: safeParseQuestionsText(r.questionsText, r.id),
-      hasComment: !!r.hasComment,
-      dayKey: r.dayKey ?? "",
-      // NULL means "legacy row, not backfilled yet"; both it and "" mean the
-      // row groups on its own.
-      workbookRunId: r.workbookRunId ?? "",
-      failureReason: r.failureReason,
-    }));
+    return rows.map(toListRow);
   } catch (error) {
     log.error("Failed to fetch measurements list", { err: (error as Error)?.message });
-    return [];
+    throw error;
+  }
+}
+
+/**
+ * The lean rows of one day, oldest first, whatever their status. Goes by the
+ * moment of the reading, since `day_key` is the day in the zone it was saved
+ * in. Only a row without a readable moment falls back to it.
+ */
+export async function getMeasurementsOfDay({
+  from,
+  to,
+}: {
+  from: Date;
+  to: Date;
+}): Promise<MeasurementListRow[]> {
+  await ensureMigrated();
+  try {
+    const rows = db
+      .select(LIST_COLUMNS)
+      .from(measurements)
+      .where(
+        or(
+          and(
+            gte(measurements.timestamp, from.toISOString()),
+            lt(measurements.timestamp, to.toISOString()),
+          ),
+          and(
+            eq(measurements.dayKey, computeDayKey(from.toISOString())),
+            isNull(sql`julianday(${measurements.timestamp})`),
+          ),
+        ),
+      )
+      .orderBy(asc(measurements.timestamp), asc(measurements.id))
+      .all();
+    return rows.map(toListRow);
+  } catch (error) {
+    log.error("Failed to fetch measurements of a day", { err: (error as Error)?.message });
+    throw error;
+  }
+}
+
+/** Last row of the previous page; the next one continues right behind it. */
+export type MeasurementsCursor = Pick<MeasurementListRow, "status" | "timestamp" | "id">;
+
+/**
+ * Same lean rows, one status after the other in the order given, newest first
+ * within each. Continues from a cursor instead of an offset: a row that
+ * settles moves to another status, and an offset would then skip rows that
+ * were never loaded. A settled row can come back in a later page, so callers
+ * drop repeated ids.
+ */
+export async function getMeasurementsByStatus(
+  statuses: readonly MeasurementStatus[],
+  opts: { limit: number; after?: MeasurementsCursor },
+): Promise<MeasurementListRow[]> {
+  await ensureMigrated();
+  const { limit, after } = opts;
+  const remaining = after ? statuses.slice(statuses.indexOf(after.status)) : statuses;
+  const out: MeasurementListRow[] = [];
+  try {
+    for (const status of remaining) {
+      if (out.length >= limit) break;
+      const behindCursor =
+        after?.status === status
+          ? or(
+              lt(measurements.timestamp, after.timestamp),
+              and(eq(measurements.timestamp, after.timestamp), lt(measurements.id, after.id)),
+            )
+          : undefined;
+      const rows = db
+        .select(LIST_COLUMNS)
+        .from(measurements)
+        .where(and(eq(measurements.status, status), behindCursor))
+        .orderBy(desc(measurements.timestamp), desc(measurements.id))
+        .limit(limit - out.length)
+        .all();
+      out.push(...rows.map(toListRow));
+    }
+    return out;
+  } catch (error) {
+    log.error("Failed to fetch measurements by status", { err: (error as Error)?.message });
+    throw error;
   }
 }
 
@@ -524,13 +623,17 @@ export async function removeMeasurement(key: string): Promise<void> {
 }
 
 // One statement for a whole workbook run, so the list settles in a single
-// invalidation instead of one per row.
-export async function removeMeasurements(keys: readonly string[]): Promise<void> {
+// invalidation instead of one per row. The status is part of it: a reading that
+// got another one while the person was asked stays on the phone.
+export async function removeMeasurements(
+  keys: readonly string[],
+  statuses: readonly MeasurementStatus[],
+): Promise<void> {
   await ensureMigrated();
   if (keys.length === 0) return;
   try {
     db.delete(measurements)
-      .where(inArray(measurements.id, [...keys]))
+      .where(and(inArray(measurements.id, [...keys]), inArray(measurements.status, [...statuses])))
       .run();
   } catch (error) {
     log.error("Failed to remove measurements", {

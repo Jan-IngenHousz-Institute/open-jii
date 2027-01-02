@@ -1,106 +1,65 @@
 import { cva } from "class-variance-authority";
-import { clsx } from "clsx";
 import React from "react";
-import {
-  TouchableOpacity,
-  ActivityIndicator,
-  ViewStyle,
-  TextStyle,
-  TextProps,
-  TouchableOpacityProps,
-  View,
-} from "react-native";
+import type { ReactNode } from "react";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import type { PressableProps, StyleProp, ViewStyle } from "react-native";
+import { cn } from "~/shared/ui/cn";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
 import { Text } from "~/shared/ui/text";
 
-interface ButtonProps extends TouchableOpacityProps {
+export type ButtonVariant = "primary" | "secondary" | "quiet" | "destructive";
+
+interface ButtonProps extends Omit<PressableProps, "children" | "disabled" | "style"> {
   title?: string;
-  variant?:
-    | "primary"
-    | "secondary"
-    | "outline"
-    | "ghost"
-    | "surface"
-    | "light"
-    | "tertiary"
-    | "danger";
+  variant?: ButtonVariant;
+  /** `lg` is the main action of a measuring step, for a hand in the field. */
   size?: "sm" | "md" | "lg";
   isLoading?: boolean;
   isDisabled?: boolean;
-  style?: ViewStyle;
-  textStyle?: TextStyle;
-  icon?: React.ReactNode;
+  className?: string;
+  style?: StyleProp<ViewStyle>;
+  icon?: ReactNode;
   iconPosition?: "left" | "right";
-  // Let the label wrap and fill the button width instead of sizing to content.
-  multiline?: boolean;
-  numberOfLines?: number;
-  ellipsizeMode?: TextProps["ellipsizeMode"];
 }
 
-const buttonVariants = cva("rounded-lg items-center justify-center", {
+const buttonVariants = cva("items-center justify-center rounded-full active:opacity-70", {
   variants: {
     variant: {
       primary: "bg-primary",
       secondary: "bg-secondary",
-      outline: "bg-transparent border border-primary",
-      ghost: "bg-transparent",
-      surface: "bg-muted",
-      light: "bg-muted",
-      tertiary: "bg-primary/10 border border-primary",
-      danger: "bg-destructive/10 border border-destructive",
+      quiet: "bg-transparent",
+      destructive: "bg-destructive",
     },
     size: {
-      sm: "py-1.5 px-3",
-      md: "py-2.5 px-4",
-      lg: "py-3.5 px-6",
+      sm: "min-h-9 px-4 py-1.5",
+      md: "min-h-14 px-6 py-2.5",
+      lg: "min-h-[64px] px-6 py-3",
     },
-    disabled: {
-      true: "opacity-60",
-      false: "",
-    },
+    disabled: { true: "opacity-50", false: "" },
   },
-  compoundVariants: [
-    {
-      variant: "primary",
-      disabled: true,
-      class: "bg-muted",
-    },
-    {
-      variant: "secondary",
-      disabled: true,
-      class: "bg-muted",
-    },
-    {
-      variant: "outline",
-      disabled: true,
-      class: "border-border",
-    },
-  ],
 });
 
-const textVariants = cva("font-semibold text-center", {
+const labelVariants = cva("shrink text-center font-semibold", {
   variants: {
     variant: {
       primary: "text-primary-foreground",
       secondary: "text-foreground",
-      outline: "text-primary",
-      ghost: "text-primary",
-      surface: "text-foreground",
-      light: "text-foreground",
-      tertiary: "text-primary",
-      danger: "text-foreground",
+      quiet: "text-primary",
+      destructive: "text-destructive-foreground",
     },
-    size: {
-      sm: "text-sm",
-      md: "text-base",
-      lg: "text-lg",
-    },
-    disabled: {
-      true: "text-muted-foreground",
-      false: "",
-    },
+    size: { sm: "text-sm", md: "text-base", lg: "text-[18px]" },
   },
 });
+
+const SPINNER_COLOR = {
+  primary: "primaryForeground",
+  secondary: "foreground",
+  quiet: "primary",
+  destructive: "destructiveForeground",
+} as const;
+
+// The small size is drawn at 36 and still takes touches over 48.
+const SMALL_HIT_SLOP = 6;
 
 export function Button({
   title,
@@ -108,63 +67,38 @@ export function Button({
   size = "md",
   isLoading = false,
   isDisabled = false,
-  style,
-  textStyle,
+  className,
   icon,
   iconPosition = "left",
-  multiline = false,
-  numberOfLines,
-  ellipsizeMode,
+  accessibilityState,
   ...props
 }: ButtonProps) {
   const colors = useThemeColors();
 
-  const getLoadingColor = () => {
-    if (variant === "primary") {
-      return colors.primaryForeground;
-    }
-    return colors.primary;
-  };
-
-  // WORKAROUND: Key with timestamp to force remount on every render
-  // This bypasses React Native's native style caching bug in Expo SDK 54
-  // The timestamp ensures remount even when props stay the same (which was causing the issue)
-  const iconOnly = !!icon && !title;
-  const renderId = Date.now();
   return (
-    <TouchableOpacity
-      key={renderId}
-      className={buttonVariants({
-        variant,
-        size: iconOnly ? undefined : size,
-        disabled: isDisabled,
-      })}
-      style={style}
-      disabled={isDisabled || isLoading}
-      activeOpacity={0.7}
+    <Pressable
+      accessibilityRole="button"
+      // The title gives way to a spinner while loading, the name must not.
+      accessibilityLabel={title}
+      hitSlop={size === "sm" ? SMALL_HIT_SLOP : undefined}
       {...props}
+      accessibilityState={{
+        disabled: isDisabled || isLoading,
+        busy: isLoading,
+        ...accessibilityState,
+      }}
+      className={cn(buttonVariants({ variant, size, disabled: isDisabled }), className)}
+      disabled={isDisabled || isLoading}
     >
       {isLoading ? (
-        <ActivityIndicator size="small" color={getLoadingColor()} />
-      ) : iconOnly ? (
-        icon
+        <ActivityIndicator size="small" color={colors[SPINNER_COLOR[variant]]} />
       ) : (
-        <View className={clsx("flex-row items-center justify-center", multiline && "w-full")}>
-          {icon && iconPosition === "left" && <View className="mr-1">{icon}</View>}
-          <Text
-            className={clsx(
-              textVariants({ variant, size, disabled: isDisabled }),
-              multiline && "shrink",
-            )}
-            style={textStyle}
-            numberOfLines={numberOfLines}
-            ellipsizeMode={ellipsizeMode}
-          >
-            {title}
-          </Text>
-          {icon && iconPosition === "right" && <View className="ml-1">{icon}</View>}
+        <View className="flex-row items-center justify-center gap-1.5">
+          {iconPosition === "left" ? icon : null}
+          {title ? <Text className={labelVariants({ variant, size })}>{title}</Text> : null}
+          {iconPosition === "right" ? icon : null}
         </View>
       )}
-    </TouchableOpacity>
+    </Pressable>
   );
 }

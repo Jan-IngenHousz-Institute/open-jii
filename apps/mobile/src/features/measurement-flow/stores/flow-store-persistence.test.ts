@@ -83,11 +83,14 @@ const MEASUREMENT_FIXTURE = `{
     "producerCellId": "node-m1",
     "cellOutputs": { "node-a1": { "spad_avg": 40.5 } },
     "isFromOverview": true,
+    "overviewReturnStep": 2,
     "cells": [{ "id": "cell-b1", "type": "branch", "name": "N branch" }],
     "edges": [{ "id": "edge-1", "source": "node-q1", "target": "node-m1" }],
     "lastMatchedPath": { "label": "High N", "color": "#22c55e" },
     "branchVisitCounts": { "node-b1": 2 },
-    "branchReturnStack": [{ "landing": 3, "step": 1 }]
+    "branchReturnStack": [{ "landing": 3, "step": 1 }],
+    "passedNodeIds": ["node-q1", "node-b1", "node-m1"],
+    "dispatches": { "2": { "branchTurn": 1, "consumedNodeIds": ["node-m2"] } }
   },
   "version": 3
 }`;
@@ -168,6 +171,7 @@ describe("measurement-flow-storage v3 wire format", () => {
       "cells",
       "currentFlowStep",
       "currentStep",
+      "dispatches",
       "edges",
       "experimentId",
       "experimentLabel",
@@ -177,6 +181,8 @@ describe("measurement-flow-storage v3 wire format", () => {
       "isQuestionsSubmitPending",
       "iterationCount",
       "lastMatchedPath",
+      "overviewReturnStep",
+      "passedNodeIds",
       "producerCellId",
       "scanResult",
       "scanResults",
@@ -428,5 +434,180 @@ describe("flow stores discard pre-fix v0 payloads on upgrade", () => {
     expect(state.answersHistory).toEqual([]);
     expect(state.autoincrementSettings).toEqual({});
     expect(state.rememberAnswerSettings).toEqual({});
+  });
+});
+
+describe("a flow that the version before passedNodeIds paused", () => {
+  // Exactly what that version saved for: measure at a, answer q, macro m, branch b, pause at z.
+  const PAUSED_AT_Z = `{
+    "state": {
+      "experimentId": "exp-1",
+      "experimentLabel": "Trial",
+      "workbookVersionId": "v1",
+      "workbookId": "w1",
+      "workbookRunId": "run-1",
+      "currentStep": 0,
+      "flowNodes": [
+        { "id": "a", "name": "a", "type": "measurement", "content": { "params": {}, "protocolId": "p1", "protocol": { "name": "Short" } }, "isStart": true },
+        { "id": "q", "name": "q", "type": "question", "content": { "kind": "text", "text": "Plot?", "required": true }, "isStart": false },
+        { "id": "m", "name": "m", "type": "analysis", "content": { "params": {}, "macroId": "k1", "macro": { "id": "k1", "name": "k", "filename": "k.py", "language": "python" } }, "isStart": false },
+        { "id": "b", "name": "b", "type": "branch", "content": {}, "isStart": false },
+        { "id": "z", "name": "z", "type": "measurement", "content": { "params": {}, "protocolId": "p2" }, "isStart": false }
+      ],
+      "currentFlowStep": 4,
+      "iterationCount": 0,
+      "isFlowFinished": false,
+      "isQuestionsSubmitPending": false,
+      "scanResult": { "phi2": 0.7 },
+      "scanResults": [{ "device": { "id": "d0", "name": "MultispeQ" }, "result": { "phi2": 0.7 } }],
+      "producerCellId": "a",
+      "cellOutputs": { "m": { "ratio": 1.2 } },
+      "isFromOverview": false,
+      "cells": [],
+      "edges": [],
+      "branchVisitCounts": { "b": 1 },
+      "branchReturnStack": [{ "landing": 4, "step": 2 }]
+    },
+    "version": 3
+  }`;
+
+  const store = () => useMeasurementFlowStore.getState();
+  const resume = async (changes: Record<string, unknown> = {}) => {
+    // A cold start cannot inherit a return position from a previous test.
+    useMeasurementFlowStore.setState(useMeasurementFlowStore.getInitialState(), true);
+    const { state } = JSON.parse(PAUSED_AT_Z) as { state: Record<string, unknown> };
+    const saved = JSON.stringify({ state: { ...state, ...changes }, version: 3 });
+    await AsyncStorage.setItem(MEASUREMENT_KEY, saved);
+    await useMeasurementFlowStore.persist.rehydrate();
+  };
+  // The step that changing the answer to q leads back to.
+  const changeAnswer = () => {
+    store().navigateToQuestionFromOverview(store().flowNodes.findIndex((n) => n.id === "q"));
+    store().returnToOverview();
+    return store().flowNodes[store().currentFlowStep].id;
+  };
+  const TYPES: Record<string, string> = { q: "question", m: "analysis", b: "branch" };
+  const nodes = (...ids: string[]) =>
+    ids.map((id) => ({ id, name: id, type: TYPES[id[0]] ?? "measurement", content: {} }));
+
+  it("goes back to the measurement that fed the macro, without the old results", async () => {
+    await resume();
+    expect(changeAnswer()).toBe("a");
+    expect(store()).toMatchObject({ cellOutputs: {}, branchVisitCounts: {}, passedNodeIds: [] });
+    expect(store().scanResult).toBeUndefined();
+  });
+
+  it("recovers a macro when the update interrupted an edit from the overview", async () => {
+    await resume({
+      isFromOverview: true,
+      currentFlowStep: 1,
+      overviewReturnStep: 4,
+      branchReturnStack: [],
+    });
+    store().returnToOverview();
+    expect(store().currentFlowStep).toBe(0);
+    expect(store().cellOutputs).toEqual({});
+    expect(store().branchVisitCounts).toEqual({});
+  });
+
+  it("replans both devices when a legacy edit erased the jump to their round", async () => {
+    await resume({
+      flowNodes: nodes("b1", "a", "x", "q", "m", "b", "z"),
+      isFromOverview: true,
+      currentFlowStep: 3,
+      overviewReturnStep: 6,
+      branchVisitCounts: { b1: 1, b: 1 },
+      branchReturnStack: [],
+      scanResults: [
+        { device: { id: "d0" }, protocolId: "a", result: { phi2: 0.7 } },
+        { device: { id: "d1" }, protocolId: "x", result: { phi2: 0.8 } },
+      ],
+    });
+    store().returnToOverview();
+    expect(store().currentFlowStep).toBe(0);
+    expect(store().cellOutputs).toEqual({});
+    expect(store().scanResults).toBeUndefined();
+  });
+
+  it("clears stale results when an old edit has no saved return position", async () => {
+    await resume({
+      isFromOverview: true,
+      currentFlowStep: 1,
+      flowNodes: nodes("a", "q", "m", "z"),
+      branchVisitCounts: {},
+      branchReturnStack: [],
+    });
+    store().returnToOverview();
+    expect(store()).toMatchObject({ currentFlowStep: 0, passedNodeIds: [] });
+    expect(store().cellOutputs).toEqual({});
+    expect(store().scanResult).toBeUndefined();
+  });
+
+  it("goes back to the branch when it skipped the macro", async () => {
+    await resume({
+      flowNodes: nodes("a", "q", "b", "m", "z"),
+      cellOutputs: {},
+      branchReturnStack: [{ landing: 4, step: 1 }],
+    });
+    expect(changeAnswer()).toBe("b");
+    expect(store().scanResult).toEqual({ phi2: 0.7 });
+  });
+
+  it("goes back to the first measurement that used the answer", async () => {
+    await resume({
+      flowNodes: nodes("q", "a", "a2", "z"),
+      currentFlowStep: 3,
+      producerCellId: "a2",
+      branchVisitCounts: {},
+      branchReturnStack: [],
+    });
+    expect(changeAnswer()).toBe("a");
+  });
+
+  // b led to y. Returning to y itself, or to x, could run a protocol that is not meant here.
+  it.each([
+    ["with the jump of the branch", [{ landing: 2, step: -1 }]],
+    ["without it", []],
+  ])("lets the branch choose the protocol again, %s", async (_, branchReturnStack) => {
+    await resume({
+      flowNodes: nodes("b", "x", "y", "q", "m", "a", "z"),
+      currentFlowStep: 6,
+      branchReturnStack,
+    });
+    expect(changeAnswer()).toBe("b");
+  });
+
+  it("replays the branch instead of broadcasting a protocol skipped in a device round", async () => {
+    // At a, two devices already ran a and x. The old version saved no record of that skip.
+    await resume({
+      flowNodes: nodes("b", "a", "q", "x", "y", "z"),
+      currentFlowStep: 5,
+      producerCellId: "y",
+      cellOutputs: {},
+      branchReturnStack: [{ landing: 1, step: -1 }],
+    });
+    expect(changeAnswer()).toBe("b");
+    expect(store().scanResult).toBeUndefined();
+  });
+
+  it.each([{ b: 2 }, { b: 1, b2: 1 }])(
+    "replays a loop when the order of its scans was never saved (%j)",
+    async (branchVisitCounts) => {
+      await resume({
+        flowNodes: nodes("b", "a", "q", "x", "m", "z", "b2"),
+        currentFlowStep: 5,
+        producerCellId: "x",
+        branchVisitCounts,
+        branchReturnStack: [],
+      });
+      expect(changeAnswer()).toBe("b");
+      expect(store().cellOutputs).toEqual({});
+    },
+  );
+
+  it("keeps a list that was saved, also an empty one", async () => {
+    await resume({ passedNodeIds: [] });
+    expect(store().passedNodeIds).toEqual([]);
+    expect(changeAnswer()).toBe("z");
   });
 });

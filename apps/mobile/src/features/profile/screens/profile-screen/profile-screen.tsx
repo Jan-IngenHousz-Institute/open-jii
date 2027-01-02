@@ -1,9 +1,10 @@
-import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import * as Application from "expo-application";
+import { useScrollToTop } from "expo-router";
 import * as Updates from "expo-updates";
 import { FlaskConical } from "lucide-react-native";
 import React, { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
+import type { ScrollViewInstance } from "react-native";
 import { useSession } from "~/features/auth/hooks/use-session";
 import { AppSettingsSheet } from "~/features/profile/components/app-settings-sheet";
 import { DevSeedMeasurementsDialog } from "~/features/profile/components/dev-seed-measurements-dialog";
@@ -14,9 +15,9 @@ import { ProfileSignoutCard } from "~/features/profile/components/profile-signou
 import { useGetUserProfile } from "~/features/profile/hooks/use-get-user-profile";
 import { useIsDevelopment } from "~/shared/device/use-is-development";
 import { useTranslation } from "~/shared/i18n";
-import { Card } from "~/shared/ui/Card";
 import { RowItem } from "~/shared/ui/RowItem";
 import { useThemeColors } from "~/shared/ui/hooks/use-theme-colors";
+import { SectionHeading } from "~/shared/ui/section-heading";
 import { Text } from "~/shared/ui/text";
 
 export function ProfileScreen() {
@@ -24,9 +25,11 @@ export function ProfileScreen() {
   const { session } = useSession();
   const { userProfile } = useGetUserProfile(session?.data.user.id);
   const { t } = useTranslation("profile");
-  const sheetRef = useRef<BottomSheetModal>(null);
+  const [settingsVisible, setSettingsVisible] = useState(false);
   // Dev tooling only appears when the app points at a non-prod environment.
   const isDev = useIsDevelopment();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
   const [seedVisible, setSeedVisible] = useState(false);
 
   if (!session) return null;
@@ -37,28 +40,24 @@ export function ProfileScreen() {
 
   return (
     <ScrollView
+      ref={scrollRef}
       className="bg-background flex-1"
-      contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 32 }}
     >
       <ProfileIdentity name={displayName} email={user.email} imageUri={user.image} />
       <ProfileHardwareCard />
-      <ProfileAccountCard onOpenAppSettings={() => sheetRef.current?.present()} />
+      <ProfileAccountCard onOpenAppSettings={() => setSettingsVisible(true)} />
 
       {isDev ? (
-        <View className="mb-4">
-          <Text className="text-muted-foreground mb-2 px-1 text-[12px] font-bold uppercase tracking-wider">
-            Developer
-          </Text>
-          <Card padded={false}>
-            <RowItem
-              icon={<FlaskConical size={18} color={colors.secondaryForeground} />}
-              iconBackgroundClassName="bg-secondary"
-              title="Seed measurements"
-              subtitle="Create fake pending rows to exercise the upload queue"
-              onPress={() => setSeedVisible(true)}
-              isLast
-            />
-          </Card>
+        <View className="mb-8">
+          <SectionHeading title="Developer" />
+          <RowItem
+            icon={<FlaskConical size={22} color={colors.primary} />}
+            title="Seed measurements"
+            subtitle="Create fake pending rows to exercise the upload queue"
+            onPress={() => setSeedVisible(true)}
+            isLast
+          />
         </View>
       ) : null}
 
@@ -76,7 +75,7 @@ export function ProfileScreen() {
         </Text>
       ) : null}
 
-      <AppSettingsSheet ref={sheetRef} />
+      <AppSettingsSheet visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
       {isDev ? (
         <DevSeedMeasurementsDialog visible={seedVisible} onClose={() => setSeedVisible(false)} />
       ) : null}

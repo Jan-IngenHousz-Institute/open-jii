@@ -69,14 +69,14 @@ describe("useExperimentsFlowMeta", () => {
       (pin: string) => useExperimentsFlowMeta([{ ...ref, workbookVersionId: pin }]),
       { wrapper, initialProps: "v1" },
     );
-    expect(result.current.exp).toEqual({
+    expect(result.current.meta.exp).toEqual({
       requiresDevice: true,
       questionsOnly: false,
-      nodeCount: 1,
+      stepCount: 1,
       durationMin: 3,
     });
     rerender("v2");
-    expect(result.current.exp.durationMin).toBe(1);
+    expect(result.current.meta.exp.durationMin).toBe(1);
     expect(getFlow).not.toHaveBeenCalled();
     expect(getVersion).not.toHaveBeenCalled();
   });
@@ -86,8 +86,8 @@ describe("useExperimentsFlowMeta", () => {
     const { result } = renderHook(() => useExperimentsFlowMeta([ref, { ...ref, id: "other" }]), {
       wrapper,
     });
-    await waitFor(() => expect(result.current.exp?.durationMin).toBe(2));
-    expect(result.current.other.durationMin).toBe(2);
+    await waitFor(() => expect(result.current.meta.exp?.durationMin).toBe(2));
+    expect(result.current.meta.other.durationMin).toBe(2);
     expect(getVersion).toHaveBeenCalledExactlyOnceWith({ id: "wb", versionId: "v1" });
     expect(getFlow).not.toHaveBeenCalled();
   });
@@ -101,9 +101,27 @@ describe("useExperimentsFlowMeta", () => {
       },
     });
     const { result } = renderHook(() => useExperimentsFlowMeta([ref]), { wrapper });
-    await waitFor(() => expect(result.current.exp?.durationMin).toBe(2));
+    await waitFor(() => expect(result.current.meta.exp?.durationMin).toBe(2));
     expect(getFlow).toHaveBeenCalledWith({ id: "exp" });
     expect(surfacedErrors).toEqual([]);
+  });
+
+  it.each([
+    ["leaves out branches", "measurement", 2],
+    ["adds the review of a flow with questions only", "question", 3],
+  ])("counts the steps that the flow shows: %s", async (_, type, steps) => {
+    const ids = ["plot", "route", "last"];
+    getFlow.mockResolvedValue({
+      graph: {
+        nodes: ["question", "branch", type].map((t, i) => ({ id: ids[i], type: t, content: {} })),
+        edges: [
+          { id: "a", source: "plot", target: "route" },
+          { id: "b", source: "route", target: "last" },
+        ],
+      },
+    });
+    const { result } = renderHook(() => useExperimentsFlowMeta([ref]), { wrapper });
+    await waitFor(() => expect(result.current.meta.exp?.stepCount).toBe(steps));
   });
 
   it("does not surface errors from optional picker-card metadata requests", async () => {
@@ -121,5 +139,27 @@ describe("useExperimentsFlowMeta", () => {
       ).toEqual(["error", "error", "error"]);
     });
     expect(surfacedErrors).toEqual([]);
+  });
+
+  it("calls only the pinned version ready, not an earlier one on the phone", async () => {
+    client.setQueryData(["workbook-version", "wb", "v1"], version(60000));
+    const { result, rerender } = renderHook(
+      (pin: string) => useExperimentsFlowMeta([{ ...ref, workbookVersionId: pin }]),
+      { wrapper, initialProps: "v1" },
+    );
+    expect(result.current.offline).toEqual({ exp: "ready" });
+
+    rerender("v2");
+
+    expect(result.current.offline).toEqual({ exp: "unknown" });
+    await waitFor(() => expect(result.current.offline).toEqual({ exp: "missing" }));
+  });
+
+  it("says nothing about an experiment without a workbook", () => {
+    const { result } = renderHook(
+      () => useExperimentsFlowMeta([{ id: "exp", workbookId: null, workbookVersionId: null }]),
+      { wrapper },
+    );
+    expect(result.current.offline).toEqual({});
   });
 });

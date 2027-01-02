@@ -60,7 +60,7 @@ export function CameraPermissionState({
       </View>
 
       <View className="items-center gap-2">
-        <Text className="text-foreground text-xl font-bold">
+        <Text className="text-foreground text-xl font-semibold">
           {permanentlyDenied
             ? t("common:cameraPermission.deniedTitle")
             : t("common:cameraPermission.requiredTitle")}
@@ -82,7 +82,7 @@ export function CameraPermissionState({
         <Button
           onPress={() => Linking.openSettings()}
           title={t("common:cameraPermission.openSettings")}
-          variant="outline"
+          variant="secondary"
         />
       )}
     </View>

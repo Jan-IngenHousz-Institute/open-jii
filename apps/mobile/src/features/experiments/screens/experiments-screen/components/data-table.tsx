@@ -32,12 +32,12 @@ export function DataTable({ table }: DataTableProps) {
   return (
     <>
       <TouchableOpacity
-        className="bg-muted shadow-xs mb-4 rounded-lg p-4"
+        className="bg-muted mb-4 rounded-lg p-4"
         onPress={() => setModalVisible(true)}
         activeOpacity={0.7}
       >
         <View className="mb-3">
-          <Text className="text-foreground mb-1 text-lg font-bold">{table.displayName}</Text>
+          <Text className="text-foreground mb-1 text-lg font-semibold">{table.displayName}</Text>
           <Text className="text-muted-foreground text-sm">{getTableSummary(table)}</Text>
         </View>
 
@@ -46,14 +46,16 @@ export function DataTable({ table }: DataTableProps) {
             <View className="border-border flex-row border-b py-1.5">
               {table.columns.map((column) => (
                 <View key={column.name} className={cn("min-w-[100px] max-w-[200px] flex-1 px-1.5")}>
-                  <Text className="text-foreground text-xs font-bold">{column.displayName}</Text>
+                  <Text className="text-foreground text-xs font-semibold">
+                    {column.displayName}
+                  </Text>
                   {column.isArray && (
-                    <Text className="text-primary mt-px text-[8px] font-bold">
+                    <Text className="text-primary mt-px text-[8px] font-semibold">
                       {t("experiments:dataTable.arrayBadge")}
                     </Text>
                   )}
                   {column.isObject && (
-                    <Text className="text-primary mt-px text-[8px] font-bold">
+                    <Text className="text-primary mt-px text-[8px] font-semibold">
                       {t("experiments:dataTable.objectBadge")}
                     </Text>
                   )}

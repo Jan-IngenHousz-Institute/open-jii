@@ -60,14 +60,17 @@ export function WhatsNewFeed({
   return (
     <View className="gap-6">
       {groups.map((group) => (
-        <View key={group.key} className="gap-4">
+        <View key={group.key} className="gap-6">
           {group.label ? (
-            <Text className="text-muted-foreground text-xs font-semibold uppercase">
-              {group.label}
-            </Text>
+            <Text className="text-muted-foreground text-[15px] font-semibold">{group.label}</Text>
           ) : null}
-          {group.entries.map((entry) => (
-            <ReleaseNoteEntry key={entry.sys.id} entry={entry} linkBaseHref={linkBaseHref} />
+          {group.entries.map((entry, index) => (
+            <ReleaseNoteEntry
+              key={entry.sys.id}
+              entry={entry}
+              linkBaseHref={linkBaseHref}
+              isLast={index === group.entries.length - 1}
+            />
           ))}
         </View>
       ))}

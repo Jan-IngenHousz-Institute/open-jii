@@ -1,3 +1,4 @@
+import { clsx } from "clsx";
 import { Calendar, FlaskConical, X } from "lucide-react-native";
 import React from "react";
 import { TouchableOpacity, View } from "react-native";
@@ -14,14 +15,20 @@ interface MeasurementHeaderProps {
 
 export function MeasurementHeader({ timestamp, experimentName, onClose }: MeasurementHeaderProps) {
   const colors = useThemeColors();
-  const { t } = useTranslation("measurementFlow");
+  const { t } = useTranslation(["measurementFlow", "common"]);
 
   return (
-    <View className="bg-muted border-border flex-row items-center justify-between border-b px-4 py-3">
+    <View
+      className={clsx(
+        "flex-row items-center justify-between border-b px-[22px] py-3",
+        "bg-background",
+        "border-border",
+      )}
+    >
       <View className="flex-1">
         <View className="mb-1 flex-row items-center">
           <FlaskConical size={20} color={colors.primary} />
-          <Text className="text-foreground ml-2 text-xl font-bold">
+          <Text className="text-foreground ml-2 shrink text-xl font-semibold">
             {t("measurementFlow:result.header.title")}
           </Text>
         </View>
@@ -29,7 +36,7 @@ export function MeasurementHeader({ timestamp, experimentName, onClose }: Measur
         {timestamp && (
           <View className="mb-1 flex-row items-center">
             <Calendar size={14} color={colors.primary} />
-            <Text className="text-muted-foreground ml-1 text-xs">
+            <Text className="text-muted-foreground ml-1 shrink text-sm">
               {formatIsoDateString(timestamp)}
             </Text>
           </View>
@@ -41,7 +48,9 @@ export function MeasurementHeader({ timestamp, experimentName, onClose }: Measur
       </View>
 
       <TouchableOpacity
-        className="bg-card ml-3 h-10 w-10 items-center justify-center rounded-full"
+        className="bg-card ml-3 h-12 w-12 items-center justify-center rounded-full"
+        accessibilityRole="button"
+        accessibilityLabel={t("common:close")}
         onPress={onClose}
         activeOpacity={0.7}
       >

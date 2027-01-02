@@ -2,7 +2,10 @@ import type { InfiniteData } from "@tanstack/react-query";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { queryKeys } from "~/features/recent-measurements/services/measurement-list-cache";
-import type { MeasurementItem } from "~/features/recent-measurements/services/measurement-list-cache";
+import type {
+  MeasurementItem,
+  MeasurementPage,
+} from "~/features/recent-measurements/services/measurement-list-cache";
 import type { Outbox, SettledItem } from "~/features/recent-measurements/services/outbox";
 import { mountOutboxBridge } from "~/features/recent-measurements/services/outbox-to-query-cache-bridge";
 
@@ -43,8 +46,8 @@ function item(id: string, status: "pending" | "failed" | "successful"): Measurem
 describe("mountOutboxBridge", () => {
   it("applies a settle burst to the measurement list cache", () => {
     const qc = new QueryClient();
-    qc.setQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("all"), {
-      pages: [[item("r1", "pending")]],
+    qc.setQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("all"), {
+      pages: [{ rows: [item("r1", "pending")], next: undefined }],
       pageParams: [0],
     });
 
@@ -53,15 +56,15 @@ describe("mountOutboxBridge", () => {
 
     emit([{ id: "r1", status: "successful" }]);
 
-    const data = qc.getQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("all"));
-    expect(data?.pages[0][0].status).toBe("successful");
+    const data = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("all"));
+    expect(data?.pages[0].rows[0].status).toBe("successful");
     unmount();
   });
 
   it("unmount stops further patches", () => {
     const qc = new QueryClient();
-    qc.setQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("all"), {
-      pages: [[item("r1", "pending")]],
+    qc.setQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("all"), {
+      pages: [{ rows: [item("r1", "pending")], next: undefined }],
       pageParams: [0],
     });
 
@@ -71,14 +74,19 @@ describe("mountOutboxBridge", () => {
 
     emit([{ id: "r1", status: "successful" }]);
 
-    const data = qc.getQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("all"));
-    expect(data?.pages[0][0].status).toBe("pending");
+    const data = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("all"));
+    expect(data?.pages[0].rows[0].status).toBe("pending");
   });
 
   it("handles a multi-id burst in one dispatch", () => {
     const qc = new QueryClient();
-    qc.setQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("all"), {
-      pages: [[item("a", "pending"), item("b", "pending"), item("c", "pending")]],
+    qc.setQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("all"), {
+      pages: [
+        {
+          rows: [item("a", "pending"), item("b", "pending"), item("c", "pending")],
+          next: undefined,
+        },
+      ],
       pageParams: [0],
     });
 
@@ -91,7 +99,11 @@ describe("mountOutboxBridge", () => {
       { id: "c", status: "successful" },
     ]);
 
-    const data = qc.getQueryData<InfiniteData<MeasurementItem[]>>(queryKeys.list("all"));
-    expect(data?.pages[0].map((r) => r.status)).toEqual(["successful", "failed", "successful"]);
+    const data = qc.getQueryData<InfiniteData<MeasurementPage>>(queryKeys.list("all"));
+    expect(data?.pages[0].rows.map((r) => r.status)).toEqual([
+      "successful",
+      "failed",
+      "successful",
+    ]);
   });
 });

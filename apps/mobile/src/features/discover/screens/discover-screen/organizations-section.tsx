@@ -20,7 +20,9 @@ export function OrganizationsSection(props: DiscoverSectionProps) {
       {...props}
       namespace="organizations"
       query={query}
-      renderItem={({ item }) => <OrganizationCard organization={item} onPress={openOrganization} />}
+      renderRow={(organization, isLast) => (
+        <OrganizationCard organization={organization} isLast={isLast} onPress={openOrganization} />
+      )}
     />
   );
 }
