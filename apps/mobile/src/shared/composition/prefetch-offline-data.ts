@@ -1,10 +1,13 @@
+import { focusManager, onlineManager } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import { getCachedSession } from "~/features/auth/services/session-cache";
 import { lists } from "~/shared/api/list-queries";
 import { orpc } from "~/shared/api/orpc";
 import { createLogger } from "~/shared/observability/logger";
 import { trackProductEvent } from "~/shared/observability/product-events";
 
 import { listItems } from "@repo/api/shared/listing";
+import { getOpenAPIError } from "@repo/api/shared/openapi-error";
 
 const log = createLogger("prefetch");
 
@@ -12,11 +15,18 @@ let inFlight: Promise<void> | null = null;
 let lastRunAt = 0;
 const MIN_RERUN_INTERVAL_MS = 2 * 60 * 1000;
 
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+const FIRST_RETRY_MS = 30 * 1000;
+const MAX_RETRY_MS = 5 * 60 * 1000;
+
+class MissingWorkbookVersionError extends Error {}
+
 /**
  * Prefetches all experiment data needed for offline use. Called after login and
  * (throttled) on foreground/reconnect so a precache left incomplete while
  * offline heals without a re-login. Concurrent calls share the in-flight run;
  * a restart waits until none is running, since a cache reset may have cancelled it.
+ * A run that failed with an error that can be retried tries again by itself.
  */
 export async function prefetchOfflineData(
   queryClient: QueryClient,
@@ -25,15 +35,28 @@ export async function prefetchOfflineData(
 ): Promise<void> {
   if (options?.restart) {
     while (inFlight) await inFlight;
-    // The previous account's success must not hold back this account's retries.
-    lastRunAt = 0;
   }
   if (inFlight) return inFlight;
   if (options?.throttle && Date.now() - lastRunAt < MIN_RERUN_INTERVAL_MS) return;
 
+  return runPrefetch(queryClient, userId, FIRST_RETRY_MS);
+}
+
+function runPrefetch(
+  queryClient: QueryClient,
+  userId: string | undefined,
+  retryDelayMs: number,
+): Promise<void> {
+  clearTimeout(retryTimer);
+  // An earlier success must not hold back the next reconnect if this run fails.
+  lastRunAt = 0;
+
   inFlight = (async () => {
+    let shouldRetry = false;
     try {
-      const { failures } = await _prefetchOfflineData(queryClient, userId);
+      const errors = await _prefetchOfflineData(queryClient, userId);
+      const failures = errors.length;
+      shouldRetry = errors.some(isRetryablePrefetchError);
       // Only a fully-successful run counts as "recent"; a partial run stays
       // eligible for an immediate retry on the next reconnect/foreground.
       if (failures === 0) lastRunAt = Date.now();
@@ -42,38 +65,67 @@ export async function prefetchOfflineData(
         failures,
       });
     } catch (err) {
-      log.error("Failed to prefetch offline data", {
+      shouldRetry = isRetryablePrefetchError(err);
+      log[shouldRetry ? "warn" : "error"]("Failed to prefetch offline data", {
         err: err instanceof Error ? err.message : String(err),
       });
       trackProductEvent("offline_data:prefetch_finish", { status: "failed", failures: 0 });
     } finally {
       inFlight = null;
     }
+    if (shouldRetry) scheduleRetry(queryClient, userId, retryDelayMs);
   })();
 
   return inFlight;
 }
 
-async function _prefetchOfflineData(
-  queryClient: QueryClient,
-  userId?: string,
-): Promise<{ failures: number }> {
-  // 404 is expected for accounts that haven't finished web registration.
-  const profilePromise = userId
+function scheduleRetry(queryClient: QueryClient, userId: string | undefined, delayMs: number) {
+  retryTimer = setTimeout(() => {
+    const signedInUserId = getCachedSession()?.user?.id;
+    // A login whose session lookup failed starts without a user id. Until the
+    // session is saved, reconnecting and returning to the app download nothing.
+    if (!userId && !signedInUserId) {
+      scheduleRetry(queryClient, userId, delayMs);
+      return;
+    }
+    if (!signedInUserId || (userId && userId !== signedInUserId)) return;
+
+    // Reconnecting and returning to the app start a download of their own.
+    if (!onlineManager.isOnline() || !focusManager.isFocused()) return;
+
+    void runPrefetch(queryClient, signedInUserId, Math.min(delayMs * 2, MAX_RETRY_MS));
+  }, delayMs);
+}
+
+function isRetryablePrefetchError(error: unknown): boolean {
+  if (error instanceof MissingWorkbookVersionError) return false;
+  const status = getOpenAPIError(error)?.status;
+  // A dropped connection or a timeout never got an answer, so it has no status.
+  return status === undefined || status === 408 || status === 429 || status >= 500;
+}
+
+async function _prefetchOfflineData(queryClient: QueryClient, userId?: string): Promise<unknown[]> {
+  const profileErrors: Promise<unknown[]> = userId
     ? queryClient
-        .prefetchQuery(
+        .fetchQuery(
           orpc.users.getUserProfile.queryOptions({
             input: { id: userId },
             staleTime: 0,
             meta: { suppressToast: true },
           }),
         )
-        .catch((err) => {
-          log.warn("user profile prefetch failed", {
-            err: err instanceof Error ? err.message : String(err),
-          });
-        })
-    : Promise.resolve();
+        .then(
+          () => [],
+          (err) => {
+            // 404 is expected for accounts that haven't finished web registration.
+            if (getOpenAPIError(err)?.status === 404) return [];
+            log.warn("user profile prefetch failed", {
+              err: err instanceof Error ? err.message : String(err),
+            });
+            return [err];
+          },
+        )
+    : Promise.resolve([]);
 
   const experimentsResponse = await queryClient.fetchQuery(
     lists.experiments.listExperiments.queryOptions({
@@ -91,7 +143,9 @@ async function _prefetchOfflineData(
     experiments.map(async (experiment) => {
       const { workbookId, workbookVersionId } = experiment;
       if (!workbookId || !workbookVersionId) {
-        throw new Error(`Experiment ${experiment.id} has no workbook version`);
+        throw new MissingWorkbookVersionError(
+          `Experiment ${experiment.id} has no workbook version`,
+        );
       }
       await queryClient.fetchQuery(
         orpc.workbooks.getWorkbookVersion.queryOptions({
@@ -115,12 +169,10 @@ async function _prefetchOfflineData(
     });
   }
 
-  await profilePromise;
-
   log.info("cached", {
     experiments_cached: experiments.length - failures.length,
     experiments_total: experiments.length,
   });
 
-  return { failures: failures.length };
+  return [...failures.map((r) => r.reason), ...(await profileErrors)];
 }
