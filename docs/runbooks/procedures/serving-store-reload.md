@@ -237,9 +237,10 @@ and device pages may already read the store. That run adds a `measurements` row 
 3. Start the device events sink. Silver's `clean_device_lifecycle_events` keeps a change feed only
    from the commit that switched it on. The sink starts at that version or a later one, so every
    event silver held before it reaches the store only through a reload. Once Centrum has run an
-   update with the bundle that sets `delta.enableChangeDataFeed` on that table, set `device_events`
-   in `serving_store_feed_start_versions` to silver's latest version (`store-feed-stalled`) and
-   apply. In Centrum's event log, the flow `serving_store_device_events_changes` is then RUNNING,
+   update with the bundle that sets `delta.enableChangeDataFeed` on that table, set
+   `SERVING_STORE_FEED_START_DEVICE_EVENTS` in the environment's block of
+   `apps/data/resources/centrum.pipeline.yml` to silver's latest version (`store-feed-stalled`) and
+   deploy. In Centrum's event log, the flow `serving_store_device_events_changes` is then RUNNING,
    with no FAILED event since the update that added it.
 4. Check whether silver has added events since the start version. Run
    `DESCRIBE HISTORY <catalog>.centrum.clean_device_lifecycle_events` and read every version from
@@ -482,7 +483,8 @@ no copy of annotations: a read filtered by flags takes the flagged rows from Pos
   load's shuffle, which for a reload of `all` is every row of a gold table: prod's macro results,
   41 GB in gold, wrote 172 GB of shuffle and spilled 158 GB more. Nothing is deleted before a
   table's load has passed. Give the job's worker a node type with more local disk, in the cluster
-  policy and the job (`infrastructure/env/<env>/main.tf`), and run it again.
+  policy (`infrastructure/env/<env>/main.tf`) and in `reload_worker_node_type`
+  (`apps/data/databricks.yml`), and run it again.
 - **Rows not sent after six attempts.** The store could not take the load; `store-answers` and
   `store-memory` cover why. Run it again once the store answers: the dedup tokens drop what already
   landed.

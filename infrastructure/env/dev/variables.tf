@@ -75,12 +75,6 @@ variable "slack_webhook_url_posthog" {
   sensitive   = true
 }
 
-variable "slack_channel" {
-  description = "Slack channel for monitoring notifications"
-  type        = string
-  default     = "#jii-monitoring"
-}
-
 variable "kinesis_credential_id" {
   description = "Databricks storage credential ID for Kinesis"
   type        = string
