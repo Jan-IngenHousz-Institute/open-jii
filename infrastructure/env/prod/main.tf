@@ -902,6 +902,7 @@ module "centrum_pipeline" {
     "MONITORING_SLACK_CHANNEL"        = var.slack_channel
     "LARGE_IOT_S3_PATH"               = "s3://${module.large_iot_s3.bucket_id}/"
     "DEVICE_LIFECYCLE_EVENTS_S3_PATH" = "s3://${module.iot_raw_archive_s3.bucket_id}/device-lifecycle-events/"
+    "AUTO_LOADER_FILE_EVENTS"         = "true"
     # One shared Python REPL for all 17 notebooks; per-notebook REPLs exhaust a 16 GB driver
     "pipelines.enableSharedReplsForAllPythonPipeline" = "true"
     # Opts the pipeline into the default publishing mode, which cannot be undone.
