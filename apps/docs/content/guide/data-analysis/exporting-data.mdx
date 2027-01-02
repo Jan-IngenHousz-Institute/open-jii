@@ -40,8 +40,11 @@ with the underlying measurements in R or Python, create a dataset export.
 
 1. Open the experiment's **Data** tab and select a dataset.
 2. Open **Export Dataset** from the table actions.
-3. If needed, choose whether to anonymize contributors for this export. This can
-   override the experiment's stored setting.
+3. If needed, choose whether to anonymize contributors for this export. If you
+   manage the experiment, this can override its stored setting. Anyone else
+   follows the setting: when the experiment anonymizes contributors, their
+   exports are always anonymized, and exports that name contributors are hidden
+   from them.
 4. Select a format:
    - **CSV** for spreadsheets and broad compatibility;
    - **NDJSON** for streaming one JSON object per line;
@@ -62,11 +65,13 @@ Excel stores integers with more than 15 digits as text to preserve every digit.
 Integers with up to 15 digits stay numeric.
 
 Each export in the list shows its number, its status (**Queued**, **Pending**,
-**Preparing**, **Completed**, **Failed** or **Expired**), its format and when it was
-created, with the row count and size once they are known. A failed export says why it
-failed. Excel and JSON Array exports, for example, hold at most 1,048,575 rows, so a
-larger table has to be exported as CSV, NDJSON or Parquet. The list covers the
-dataset's exports by everyone who can open the experiment, not only yours.
+**Preparing**, **Completed**, **Failed** or **Expired**), its format, whether it is
+**Anonymized** or carries **Contributor names**, and when it was created, with the
+row count and size once they are known. A failed export says why it failed. Excel
+and JSON Array exports, for example, hold at most 1,048,575 rows, so a larger table
+has to be exported as CSV, NDJSON or Parquet. The list covers the
+dataset's exports by everyone who can open the experiment, not only yours, except
+that readers of an anonymized experiment see only its anonymized exports.
 
 An export holds each measurement once. A phone that lost its connection can send a
 measurement again, and the data table may for now show both copies; the export keeps the

@@ -57,6 +57,9 @@
       "backToList": "Zurück zu Exporten",
       "anonymizeContributors": "Mitwirkende in der exportierten Datei anonymisieren",
       "overridingDefault": "überschreibt Experimentstandard",
+      "anonymityRequired": "Dieses Experiment anonymisiert Mitwirkende. Nur wer das Experiment verwaltet, kann Namen der Mitwirkenden exportieren.",
+      "anonymized": "Anonymisiert",
+      "contributorNames": "Namen der Mitwirkenden",
       "formats": {
         "csv": "CSV",
         "ndjson": "NDJSON",

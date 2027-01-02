@@ -1,5 +1,7 @@
 import { faker } from "@faker-js/faker";
 
+import { experimentExports } from "@repo/database";
+
 import { assertFailure, assertSuccess } from "../../../../common/utils/fp-utils";
 import { TestHarness } from "../../../../test/test-harness";
 import { ExperimentDataExportsRepository } from "../../../core/repositories/experiment-data-exports.repository";
@@ -62,8 +64,71 @@ describe("ListExportsUseCase", () => {
         totalBytes: 1000,
         partCount: 2,
         errorCode: null,
+        anonymizeContributors: false,
       }),
     ]);
+  });
+
+  it("hides exports with contributor names from a reader before the list limit", async () => {
+    const { experiment } = await testApp.createExperiment({
+      name: "Anonymised",
+      userId: testUserId,
+      visibility: "public",
+      anonymizeContributors: true,
+    });
+    const readerId = await testApp.createTestUser({});
+    const anonymized = await exportsRepository.createOrJoinInFlight({
+      experimentId: experiment.id,
+      tableName: "raw_data",
+      format: "csv",
+      anonymizeContributors: true,
+      createdBy: testUserId,
+    });
+    assertSuccess(anonymized);
+    // More named exports than one page holds, all newer than the anonymized one.
+    const formats = ["csv", "ndjson", "json-array", "parquet", "xlsx"] as const;
+    await testApp.database.insert(experimentExports).values(
+      Array.from({ length: 60 }, (_, i) => ({
+        experimentId: experiment.id,
+        tableName: "raw_data",
+        format: formats[i % formats.length],
+        anonymizeContributors: false,
+        status: "completed" as const,
+        createdBy: testUserId,
+        createdAt: new Date(Date.now() + (i + 1) * 1000),
+      })),
+    );
+
+    const asReader = await useCase.execute(experiment.id, readerId, { tableName: "raw_data" });
+    const asManager = await useCase.execute(experiment.id, testUserId, { tableName: "raw_data" });
+
+    assertSuccess(asReader);
+    expect(asReader.value.exports.map((record) => record.exportId)).toEqual([
+      anonymized.value.record.id,
+    ]);
+    assertSuccess(asManager);
+    expect(asManager.value.exports.some((record) => !record.anonymizeContributors)).toBe(true);
+  });
+
+  it("shows a reader every export when the experiment does not anonymize", async () => {
+    const { experiment } = await testApp.createExperiment({
+      name: "Open",
+      userId: testUserId,
+      visibility: "public",
+    });
+    const readerId = await testApp.createTestUser({});
+    await exportsRepository.createOrJoinInFlight({
+      experimentId: experiment.id,
+      tableName: "raw_data",
+      format: "csv",
+      anonymizeContributors: false,
+      createdBy: testUserId,
+    });
+
+    const result = await useCase.execute(experiment.id, readerId, { tableName: "raw_data" });
+
+    assertSuccess(result);
+    expect(result.value.exports).toHaveLength(1);
   });
 
   it("returns an empty list for a table with no exports", async () => {

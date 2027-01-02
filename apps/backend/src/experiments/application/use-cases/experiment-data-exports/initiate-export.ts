@@ -11,6 +11,7 @@ import { DATABRICKS_PORT } from "../../../core/ports/databricks.port";
 import type { DatabricksPort } from "../../../core/ports/databricks.port";
 import { ExperimentDataExportsRepository } from "../../../core/repositories/experiment-data-exports.repository";
 import { ExperimentRepository } from "../../../core/repositories/experiment.repository";
+import { ExportAnonymityPolicy } from "../../services/export-anonymity-policy.service";
 
 /**
  * Records an export and starts its job run without waiting for it. The run's progress reaches
@@ -23,6 +24,7 @@ export class InitiateExportUseCase {
   constructor(
     private readonly experimentRepository: ExperimentRepository,
     private readonly exportsRepository: ExperimentDataExportsRepository,
+    private readonly anonymityPolicy: ExportAnonymityPolicy,
     @Inject(DATABRICKS_PORT)
     private readonly databricksPort: DatabricksPort,
   ) {}
@@ -57,8 +59,11 @@ export class InitiateExportUseCase {
         return failure(AppError.notFound("Experiment not found"));
       }
 
-      // Per-export override takes precedence over the experiment's stored setting.
-      const anonymizeContributors = query.anonymizeContributors ?? experiment.anonymizeContributors;
+      // A reader the experiment holds to anonymity gets it whatever the request asks for;
+      // anyone else may override the experiment's stored setting for this export.
+      const anonymityRequired = await this.anonymityPolicy.isRequiredFor(experiment, userId);
+      const anonymizeContributors =
+        anonymityRequired || (query.anonymizeContributors ?? experiment.anonymizeContributors);
 
       const recorded = await this.exportsRepository.createOrJoinInFlight({
         experimentId,

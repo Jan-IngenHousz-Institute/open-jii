@@ -11,6 +11,8 @@ import {
   HardDrive,
   Rows3,
   TimerOff,
+  UserRound,
+  VenetianMask,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import * as React from "react";
@@ -51,6 +53,9 @@ export function ExportCard({
 
   const metaItems: { icon: LucideIcon; label: string }[] = [
     { icon: FileText, label: t(EXPORT_FORMAT_LABEL_KEYS[exportRecord.format]) },
+    exportRecord.anonymizeContributors
+      ? { icon: VenetianMask, label: t("experimentData.exportModal.anonymized") }
+      : { icon: UserRound, label: t("experimentData.exportModal.contributorNames") },
   ];
   if (exportRecord.rowCount != null) {
     metaItems.push({

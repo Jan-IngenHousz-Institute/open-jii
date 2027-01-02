@@ -57,6 +57,9 @@
       "backToList": "Terug naar exports",
       "anonymizeContributors": "Bijdragers anonimiseren in het geëxporteerde bestand",
       "overridingDefault": "overschrijft experimentstandaard",
+      "anonymityRequired": "Dit experiment anonimiseert bijdragers. Alleen beheerders van het experiment kunnen namen van bijdragers exporteren.",
+      "anonymized": "Geanonimiseerd",
+      "contributorNames": "Namen van bijdragers",
       "formats": {
         "csv": "CSV",
         "ndjson": "NDJSON",

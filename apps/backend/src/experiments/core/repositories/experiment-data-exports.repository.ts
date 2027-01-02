@@ -91,9 +91,11 @@ export class ExperimentDataExportsRepository {
     });
   }
 
+  /** Newest first. `anonymizedOnly` filters before the limit, so it never shortens the page. */
   async listForTable(
     experimentId: string,
     tableName: string,
+    { anonymizedOnly = false }: { anonymizedOnly?: boolean } = {},
   ): Promise<Result<ExperimentExportDto[]>> {
     return tryCatch(async () => {
       const rows = await this.database
@@ -103,6 +105,7 @@ export class ExperimentDataExportsRepository {
           and(
             eq(experimentExports.experimentId, experimentId),
             eq(experimentExports.tableName, tableName),
+            anonymizedOnly ? eq(experimentExports.anonymizeContributors, true) : undefined,
           ),
         )
         .orderBy(desc(experimentExports.createdAt))
