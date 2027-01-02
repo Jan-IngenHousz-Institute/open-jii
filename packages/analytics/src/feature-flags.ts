@@ -17,6 +17,9 @@ export const FEATURE_FLAGS = {
   // columns with the warehouse's cells. The platform metrics, which no user reads, follow it under a
   // condition on `environment`.
   STORE_EXPERIMENT_READS: "store-experiment-reads",
+  // A way to hide the public assistant page, its home section and its footer link. Contentful decides
+  // when they appear. `external-agent-access` turns on the connection itself.
+  PUBLIC_ASSISTANT_PAGE: "public-assistant-page",
 } as const;
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[keyof typeof FEATURE_FLAGS];
@@ -35,6 +38,7 @@ export const FEATURE_FLAG_DEFAULTS: Record<FeatureFlagKey, boolean> = {
   [FEATURE_FLAGS.CALIBRATION]: false, // Hidden until targeted in PostHog
   [FEATURE_FLAGS.EXTERNAL_AGENT_ACCESS]: false,
   [FEATURE_FLAGS.STORE_EXPERIMENT_READS]: false, // The warehouse until a clean comparison
+  [FEATURE_FLAGS.PUBLIC_ASSISTANT_PAGE]: false, // Hidden while PostHog cannot be read
 };
 
 /** The signed-in user a flag is evaluated for. */

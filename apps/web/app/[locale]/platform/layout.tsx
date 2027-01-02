@@ -29,10 +29,12 @@ import { loadNamespaceBundles } from "@repo/i18n/server";
 import { SidebarEdgePeek, SidebarInset, SidebarProvider } from "@repo/ui/components/sidebar";
 import { Toaster } from "@repo/ui/components/toaster";
 
-// Every namespace but common, which the locale layout already ships: a client component reaching
-// for one that was not shipped would suspend the whole page until it loaded.
-const PLATFORM_NAMESPACES: Namespace[] = namespaces.filter(
-  (namespace) => namespace !== defaultNamespace,
+// Every namespace but common, which the locale layout already ships, and those only the public pages
+// read: a client component reaching for one that was not shipped would suspend the whole page until
+// it loaded.
+const SHIPPED_ELSEWHERE: Namespace[] = [defaultNamespace, "publicNavigation", "publicSite"];
+const PLATFORM_NAMESPACES = namespaces.filter(
+  (namespace) => !SHIPPED_ELSEWHERE.includes(namespace),
 );
 
 export const metadata: Metadata = {

@@ -11,6 +11,10 @@ fragment PageLandingFields on PageLanding {
   featuredBlogPost {
     ...ReferencePageBlogPostFields
   }
+  openingPhoto {
+    ...ImageFields
+  }
+  openingPhotoAlt
   # Tutorial: contentful-and-the-starter-template.md
   # Uncomment the line below to add the Greeting field to the query
   # greeting

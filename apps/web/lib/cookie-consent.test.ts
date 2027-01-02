@@ -1,3 +1,4 @@
+// @vitest-environment-options {"url":"https://localhost/"}
 import posthog from "posthog-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +12,20 @@ import {
 describe("setAnalyticsConsent", () => {
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("does not persist an opt-in when the browser discards the consent cookie", () => {
+    const read = vi.spyOn(document, "cookie", "get").mockReturnValue("");
+    const write = vi.spyOn(document, "cookie", "set").mockImplementation(() => undefined);
+    try {
+      setAnalyticsConsent(posthog, "accepted");
+      expect(getConsentStatus()).toBe("pending");
+      expect(posthog.set_config).not.toHaveBeenCalledWith({ persistence: "localStorage+cookie" });
+      expect(posthog.opt_in_capturing).not.toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+      read.mockRestore();
+    }
   });
 
   it("moves PostHog to cookie persistence before it starts capturing, so the identity outlives the page", () => {

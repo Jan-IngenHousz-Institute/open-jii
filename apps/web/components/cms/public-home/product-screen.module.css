@@ -1,0 +1,53 @@
+/* The frames of the product's screens. The phone is drawn, so its picture is a plain screenshot. */
+.window,
+.panel,
+.phone {
+  position: relative;
+  overflow: hidden;
+  background: var(--card);
+}
+.window,
+.panel {
+  border: 1px solid color-mix(in oklab, var(--public-teal) 22%, var(--border));
+}
+.window {
+  border-radius: clamp(10px, 1.1vw, 16px);
+}
+.panel {
+  border-radius: 12px;
+}
+.phone {
+  border: clamp(5px, 0.55vw, 8px) solid var(--brand-chrome);
+  border-radius: clamp(22px, 2.3vw, 34px);
+  background: var(--brand-chrome);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--public-teal) 55%, white),
+    0 18px 36px -22px var(--public-teal);
+}
+:global(.dark) .phone {
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 18px 36px -22px black;
+}
+
+.picture {
+  width: 100%;
+  height: auto;
+}
+.phone .picture {
+  border-radius: clamp(17px, 1.75vw, 26px);
+}
+
+/* Without a crop, a phone shows the upper left of the window at a size that can be read. */
+@media (max-width: 699px) {
+  :global(:root:not(.dark)) :is(.window, .panel).enlargedLight,
+  :global(.dark) :is(.window, .panel).enlargedDark {
+    aspect-ratio: 5 / 4;
+  }
+  :global(:root:not(.dark)) :is(.window, .panel).enlargedLight .picture,
+  :global(.dark) :is(.window, .panel).enlargedDark .picture {
+    width: auto;
+    max-width: none;
+    height: 170%;
+  }
+}

@@ -1,4 +1,5 @@
 import { render, screen } from "@/test/test-utils";
+import { unpublishedLink } from "@/test/unpublished-link";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import FaqPage, { generateMetadata } from "./page";
@@ -49,6 +50,15 @@ describe("FaqPage", () => {
 
     expect(metadata.title).toBeUndefined();
     expect(metadata.description).toBeUndefined();
+  });
+
+  it("stays up when a photo of the public page is unpublished", async () => {
+    mockPageFaq.mockRejectedValue(unpublishedLink({ pageFaqCollection: { items: [faqData] } }));
+
+    render(await FaqPage(defaultProps));
+
+    expect(screen.getByTestId("faq-content")).toBeInTheDocument();
+    expect((await generateMetadata(defaultProps)).title).toBe("Frequently Asked Questions");
   });
 
   it("renders FaqContent with locale", async () => {

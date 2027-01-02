@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./components/*": "./src/components/*.tsx",
+    "./components/public-site/fade-theme": "./src/components/public-site/fade-theme.ts",
     "./components/charts/*": "./src/components/charts/*.tsx",
     "./components/charts/types": "./src/components/charts/types.ts",
     "./components/charts/utils": "./src/components/charts/utils.ts",
@@ -20,6 +21,8 @@
     "./hooks/use-prefers-reduced-motion": "./src/hooks/use-prefers-reduced-motion.ts",
     "./hooks/use-rotation": "./src/hooks/use-rotation.ts",
     "./lib/utils": "./src/lib/utils.ts",
+    "./styles/fade-theme.css": "./src/styles/fade-theme.css",
+    "./styles/public-chrome.css": "./src/styles/public-chrome.css",
     "./components/charts/colorway": "./src/components/charts/colorway.ts"
   },
   "license": "MIT",
@@ -83,6 +86,7 @@
     "@vitest/coverage-v8": "catalog:testing",
     "eslint": "catalog:",
     "jsdom": "catalog:testing",
+    "next": "catalog:",
     "prettier": "catalog:",
     "react": "catalog:react19",
     "react-dom": "catalog:react19",

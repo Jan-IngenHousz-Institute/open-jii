@@ -1,0 +1,25 @@
+/* A picture that comes out of the page above and fades into it again. The text stands below it. */
+.section {
+  --photo: clamp(400px, 56vw, 860px);
+  position: relative;
+  isolation: isolate;
+  padding-top: calc(var(--photo) * 0.9);
+  padding-bottom: var(--public-band);
+}
+.photo {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: var(--photo);
+}
+.upperEdge {
+  bottom: auto;
+  height: 26%;
+  transform: scaleY(-1);
+  --dissolve-from: 0%;
+}
+.lowerEdge {
+  bottom: -1px;
+  --dissolve-from: 58%;
+  --dissolve-to: 94%;
+}

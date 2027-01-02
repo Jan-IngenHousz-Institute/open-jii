@@ -8,6 +8,7 @@ import type { MetricsActivityDay } from "@repo/api/domains/metrics/metrics.schem
 import { useTranslation } from "@repo/i18n";
 import type { PlotlyChartConfig } from "@repo/ui/components/charts/types";
 import { detectAxisType } from "@repo/ui/components/charts/utils";
+import { cn } from "@repo/ui/lib/utils";
 
 const DAYS_SHOWN = 30;
 // Device clocks drift, so daily_activity carries a tail of implausibly early
@@ -20,6 +21,7 @@ type ActivityMode = "daily" | "cumulative";
 interface ActivityChartProps {
   data: MetricsActivityDay[];
   locale: string;
+  chartClassName?: string;
 }
 
 /** Days within a year of today, dropping clock-skewed outliers. */
@@ -44,7 +46,7 @@ function recentDays(data: MetricsActivityDay[]): MetricsActivityDay[] {
 }
 
 /** Daily bars or the twelve-month cumulative curve, over the same series. */
-export function ActivityChart({ data, locale }: ActivityChartProps) {
+export function ActivityChart({ data, locale, chartClassName }: ActivityChartProps) {
   const { t } = useTranslation("publicMetrics");
   const [mode, setMode] = useState<ActivityMode>("daily");
 
@@ -110,9 +112,17 @@ export function ActivityChart({ data, locale }: ActivityChartProps) {
         </div>
       </div>
       {isCumulative ? (
-        <AreaChart data={areaSeries} config={config} className="h-48 w-full sm:h-56" />
+        <AreaChart
+          data={areaSeries}
+          config={config}
+          className={cn("h-48 w-full sm:h-56", chartClassName)}
+        />
       ) : (
-        <BarChart data={barSeries} config={config} className="h-48 w-full sm:h-56" />
+        <BarChart
+          data={barSeries}
+          config={config}
+          className={cn("h-48 w-full sm:h-56", chartClassName)}
+        />
       )}
     </div>
   );

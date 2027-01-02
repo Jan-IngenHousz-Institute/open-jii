@@ -1,0 +1,118 @@
+{
+  "experimentLink": "View the experiment (free account needed)",
+  "seeAllPlots": "See all plots",
+  "hero": {
+    "field": "Sunlight over a path between barley plots.",
+    "drawn": "The field and sky are drawn.",
+    "move": "Move the sun through your day",
+    "yourTime": "{{time}} where you are",
+    "down": "It is {{time}} where you are, and the sun is down.",
+    "raise": "Drag it up, or use the arrow keys.",
+    "raiseTouch": "Drag it up.",
+    "downAllDay": "The sun stays down all day where you are.",
+    "used": "Photosystem II used about {{percent}}% of the light it absorbed.",
+    "measuredNote": "Measured at {{time}} on 28 September 2026.",
+    "measuredStage": "Measured at this stage of the day, {{time}} on 28 September 2026.",
+    "estimatedNote": "Estimated from hourly measurements, for {{time}} on 28 September 2026.",
+    "estimatedStage": "Estimated from hourly readings at this stage of the day, {{time}} on 28 September 2026."
+  },
+  "opening": {
+    "steadyGlow": "steady glow",
+    "flashLength": "flash, {{seconds}} s"
+  },
+  "week": {
+    "chooseHour": "Choose an hour",
+    "lightAxis": "Light at the sensor (PAR, µmol m⁻² s⁻¹)",
+    "yieldAxis": "Yield of photosystem II",
+    "reading": "{{when}}: light {{light}} µmol m⁻² s⁻¹, yield of photosystem II {{psiiYield}}, leaf {{temperature}} °C, {{sensors}} sensors",
+    "readingSpoken": "{{when}}: light {{light}} micromoles per square meter per second, yield of photosystem II {{psiiYield}}, leaf {{temperature}} degrees Celsius, {{sensors}} sensors",
+    "description": "Two charts sharing one time axis, {{from}} to {{to}}. On each day light rises and then falls toward evening. On all {{days}} days, average photosystem II efficiency was lower at noon than in the morning or evening.",
+    "table": "Hourly readings",
+    "columnHour": "Hour",
+    "columnLight": "Light (PAR, µmol m⁻² s⁻¹)",
+    "columnYield": "Yield of photosystem II",
+    "columnTemperature": "Leaf temperature (°C)",
+    "columnSensors": "Sensors"
+  },
+  "flash": {
+    "signalAxis": "Fluorescence (signal ÷ reference)",
+    "timeAxis": "Time (seconds)",
+    "description": "Fluorescence of one barley leaf over {{recording}} seconds. It is steady near {{steady}}, jumps to about {{peak}} during a flash of {{seconds}} seconds and returns to {{steady}}. Just before the flash, photosystem II used an estimated {{percent}}% of the light it absorbed to drive photochemistry."
+  },
+  "tomato": {
+    "axis": "Leaf minus air temperature (°C)",
+    "sameAsAir": "0: as warm as the air",
+    "watered": "watered",
+    "drought": "drought",
+    "wateredAgain": "watered again",
+    "description": "Leaf temperature minus air temperature for tomato plants on {{days}} days in {{month}}. Mean for watered plants: minus {{watered1}}, minus {{watered2}} and minus {{watered3}} degrees. Mean for drought plants: minus {{other1}} on {{day1}} and minus {{other3}} on {{day3}}. On {{day2}}, after the drought plants were watered again, minus {{other2}}."
+  },
+  "plots": {
+    "plotYourOwn": "Plot your own readings",
+    "featuredExperiments": "Featured experiments",
+    "accountNeeded": "You need a free account to open these experiments.",
+    "title": "Plots",
+    "dayTitle": "Photosystem II yield in barley",
+    "dayDescription": "Hourly mean yield of photosystem II in barley on {{date}}. It fell through the morning and rose again in the afternoon.",
+    "allDays": "See all {{days}} days",
+    "crop": "Crop",
+    "instrument": "Instrument",
+    "recording": "Recording",
+    "oneFlash": "One recorded flash on one leaf",
+    "date": "Date",
+    "dates": "Dates",
+    "sensors": "Sensors",
+    "sensorsEachHour": "{{fewest}} to {{most}} in each hour",
+    "flashes": "Flashes in this plot",
+    "plants": "Plants",
+    "plantGroups": "{{watered}} watered, {{drought}} drought",
+    "source": "Source",
+    "barley": "Barley",
+    "tomato": "Tomato, Moneymaker wild type",
+    "ambit": "Ambit, a sensor that stays on the leaf",
+    "multispeq": "Handheld MultispeQ",
+    "dateTime": "{{date}}, {{time}}",
+    "period": "{{from}} to {{to}}",
+    "limits": "What this plot cannot show",
+    "copyLink": "Copy link to this plot",
+    "copied": "Link copied"
+  },
+  "blog": {
+    "title": "Blog",
+    "related": "Related articles",
+    "all": "All articles",
+    "minutes_one": "{{count}}-minute read",
+    "minutes_other": "{{count}}-minute read"
+  },
+  "faq": {
+    "question": "Still have a question?",
+    "write": "Write to us at"
+  },
+  "releases": {
+    "filter": "Show releases by kind"
+  },
+  "reading": {
+    "sections": "On this page",
+    "table": "Table",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Copying did not work. Select the text instead.",
+    "copyNamed": "Copy {{name}}",
+    "copyCode": "Copy the code",
+    "code": "Code",
+    "choices": "Versions of this code",
+    "question": "Question",
+    "calls": "What the assistant asked openJII for",
+    "copyQuestion": "Copy this question",
+    "copiedToo": "Copied with it:"
+  },
+  "product": {
+    "private": "Private",
+    "privateFor": "For you and the people you share it with, for up to 365 days",
+    "public": "Public",
+    "publicFor": "For everyone, from then on"
+  },
+  "experiments": {
+    "title": "Experiments you can open"
+  }
+}

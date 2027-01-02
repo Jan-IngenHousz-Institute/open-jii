@@ -1,0 +1,45 @@
+/* What every change of a public page shares, and the crossfade of the light and dark button. It comes
+   with the button, because a page may have that without the page transitions. */
+@layer properties, theme, base, components, utilities;
+
+@layer components {
+  /* The layer of a change lies over the page and must not take what is meant for it. */
+  ::view-transition {
+    pointer-events: none;
+  }
+
+  /* The new page stands at once, and only the parts named below move or fade over it. */
+  ::view-transition-old(root) {
+    display: none;
+  }
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
+  /* The light and dark button fades the whole page at once. */
+  :root[data-public-theme-fade] {
+    &::view-transition-old(root) {
+      display: block;
+      animation: none;
+    }
+    &::view-transition-new(root) {
+      animation: public-fade 200ms ease both;
+    }
+  }
+
+  /* A visitor who leaves for the platform sees it at once. */
+  :root:not(:has(.public-site))::view-transition {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition {
+      display: none;
+    }
+  }
+
+  @keyframes public-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

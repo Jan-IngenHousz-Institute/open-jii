@@ -1,0 +1,121 @@
+@layer properties, theme, base, components, utilities;
+
+@layer utilities {
+  /* The root layout and Radix portal sit outside the current page. */
+  body:has(.public-site) .public-cookie {
+    & :focus-visible {
+      outline: 3px solid var(--ring);
+      outline-offset: 3px;
+      box-shadow: none;
+    }
+    & button {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      transition: none;
+    }
+    & .cookie-bar {
+      padding: 0.875rem clamp(1rem, 4.5vw, 4rem) max(0.875rem, env(safe-area-inset-bottom));
+      max-width: 1440px;
+      max-height: 100dvh;
+      overflow-y: auto;
+      gap: 1.5rem;
+
+      & p {
+        color: var(--foreground);
+        font-size: 1rem;
+        line-height: 1.35;
+        padding: 0;
+      }
+      & a,
+      & .cookie-manage {
+        color: var(--primary);
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
+      }
+      & button {
+        min-height: 44px;
+        height: auto;
+        padding: 0.5rem 1rem;
+        font-size: 1rem;
+        line-height: 1.2;
+        font-weight: 600;
+      }
+      & .cookie-manage {
+        background: none;
+      }
+      & .cookie-choice {
+        background-color: var(--card);
+        border: 1.5px solid var(--primary);
+        color: var(--primary);
+        min-width: 7rem;
+        &:hover {
+          background-color: var(--accent);
+        }
+      }
+      @media (width < 960px) {
+        flex-direction: column;
+        gap: 0.5rem;
+        padding-top: 0.625rem;
+
+        & p {
+          font-size: 0.9375rem;
+        }
+        & .cookie-options {
+          width: 100%;
+          display: grid;
+          grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr));
+          gap: 0 0.625rem;
+        }
+        & button {
+          padding: 0.25rem 0.125rem;
+        }
+        & .cookie-choice {
+          min-width: 0;
+        }
+      }
+    }
+
+    &[role="dialog"] {
+      max-width: min(36rem, 100% - 2rem);
+      & h2 {
+        font-size: 1.5rem;
+        padding-inline: 1.5rem;
+      }
+      & .text-sm {
+        font-size: 1rem;
+        line-height: 1.4;
+      }
+      & [role="switch"][data-state="unchecked"] {
+        background-color: var(--muted-foreground);
+      }
+      & .cookie-save {
+        min-height: 44px;
+        font-size: 1.125rem;
+        background-color: var(--brand-accent);
+        color: var(--brand-chrome);
+        border: 1.5px solid var(--brand-chrome);
+      }
+      @media (width < 480px) {
+        padding: 1rem;
+        & .cookie-essential {
+          align-items: start;
+          flex-direction: column;
+          gap: 0.5rem;
+        }
+        & .cookie-essential > div {
+          margin-left: 0;
+        }
+      }
+    }
+  }
+  /* A keyboard user can always scroll the last link clear of the fixed banner. */
+  body:has(.public-site):has(.cookie-bar) {
+    padding-bottom: 8rem;
+    @media (width < 960px) {
+      padding-bottom: 11rem;
+    }
+    @media (width < 365px) {
+      padding-bottom: 13rem;
+    }
+  }
+}

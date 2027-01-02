@@ -1,0 +1,636 @@
+.hero {
+  container-type: size;
+  --horizon: var(--wide-horizon);
+  --rise: var(--wide-rise);
+  --deep-blue: #5a97af;
+  --noon-x: var(--noon-wide-x);
+  --noon-y: var(--noon-wide-y);
+  --sun-y: calc(var(--horizon) - var(--height) * var(--rise));
+  --handle-x: clamp(46px, var(--at) * 100%, 100% - 46px);
+  --clock-x: clamp(
+    var(--public-gutter) + 4.5rem,
+    var(--at) * 100%,
+    100% - var(--public-gutter) - 4.5rem
+  );
+  --handle-y: calc(var(--frame-top) + min(var(--sun-y), var(--horizon) - 0.02) * var(--frame));
+  --frame: calc(100cqh - var(--tail) * 0.52);
+  --frame-top: 0px;
+  --width: max(100cqw, 1.6 * var(--frame));
+  --offset: calc((100cqw - var(--width)) / 2);
+  background: var(--background);
+  color: white;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+
+  --stage: max(46rem, 100svh);
+  --plot-height: calc(var(--stage) * 0.09);
+  --words: calc(var(--stage) * 0.58 - 2.25rem);
+  height: calc(var(--stage) + var(--tail, 0px));
+}
+.hero[data-movable] {
+  cursor: grab;
+}
+.hero[data-movable]:active {
+  cursor: grabbing;
+}
+.picture,
+.crop,
+.crop canvas,
+.detail,
+.detail img,
+.arc,
+.sky,
+.shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.picture picture {
+  position: relative;
+  display: block;
+  height: 100%;
+}
+.picture {
+  z-index: -2;
+  width: var(--width);
+  height: var(--frame);
+  top: var(--frame-top);
+  right: auto;
+  transform: translateX(var(--offset));
+  will-change: transform;
+}
+/* The haze needs something dark to lie on until the first picture is there. */
+.crop {
+  background: var(--brand-chrome);
+}
+/* The last picture is dark already. Night dims it a little more, so the ears stay darker than the sky. */
+.hero[data-live] .crop {
+  filter: brightness(calc(0.9 + 0.1 * var(--light))) saturate(calc(0.65 + 0.35 * var(--light)));
+}
+/* The crop of the picture stays in front of the visitor's sky. */
+.sky {
+  mask-image: linear-gradient(white, white), var(--mask);
+  mask-size: 100% 100%;
+  mask-mode: alpha, luminance;
+  mask-composite: exclude;
+}
+.air {
+  --sun-x: calc(var(--at) * 100cqw - var(--offset));
+}
+.air,
+.air > * {
+  position: absolute;
+  inset: 0;
+}
+/* The colors at the top and the horizon are those of the picture, so its edges need no retouching. */
+.air {
+  bottom: auto;
+  height: calc((var(--horizon) + 0.03) * 100%);
+  background:
+    radial-gradient(
+      max(62cqw, 26rem) 74% at var(--sun-x) 100%,
+      #b9775c,
+      #7b5a5b9e 32%,
+      #3c4a5a52 62%,
+      transparent
+    ),
+    linear-gradient(#021c29, #042f3f 55%, #0d4555 82%, #2a5c65);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .air,
+  .clouds[data-drawn],
+  .glow {
+    animation: appear 600ms both;
+  }
+  .reading[data-arrived],
+  .sun,
+  .clock {
+    animation: appear 300ms both;
+  }
+}
+.low {
+  opacity: var(--low);
+  background:
+    radial-gradient(
+      max(48cqw, 22rem) 66% at var(--sun-x) 97%,
+      #ffb877,
+      #f0a06fc4 24%,
+      #c98f7a6b 52%,
+      transparent
+    ),
+    linear-gradient(#03435f, #0b536d 48%, #2f6a7b 72%, #7e8f8b 88%, #c2a487 97%);
+}
+.air > .day {
+  opacity: var(--day);
+  background: linear-gradient(
+    #0a5a77,
+    #0b5d79 60%,
+    #1c667f 73%,
+    #2e758d 80%,
+    #527f92 86%,
+    #7d9ba1 95%
+  );
+}
+/*
+ * Deeper air along the whole horizon, where the words stand. It lies over the crop and over the sky
+ * at the same height, so that no edge shows between them.
+ */
+.haze {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--words) - 10.5rem - var(--frame-top));
+  height: calc(19.5rem + var(--plot-height));
+  mix-blend-mode: multiply;
+  /* Gray under a low sun, which keeps the colors of the horizon and the field. */
+  --deep: color-mix(in srgb, #80858a calc(var(--warmth) * var(--warmth) * 100%), var(--deep-blue));
+  background: linear-gradient(
+    transparent,
+    rgb(from var(--deep) r g b / 0.12) 8%,
+    rgb(from var(--deep) r g b / 0.42) 17%,
+    rgb(from var(--deep) r g b / 0.8) 26%,
+    var(--deep) 34%,
+    var(--deep) 55%,
+    rgb(from var(--deep) r g b / 0.6) 64%,
+    rgb(from var(--deep) r g b / 0.15) 74%,
+    transparent 82%
+  );
+}
+.clouds {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.clouds[data-drawn] {
+  opacity: calc(0.1 + 0.22 * var(--light));
+}
+.screen {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--offset) * -1);
+  width: 100cqw;
+}
+.track {
+  position: absolute;
+  inset: 0;
+}
+/* The path of the sun fades toward the horizon, so its dots do not run through the words. */
+.arc,
+.track {
+  mask-image: linear-gradient(
+    black calc(var(--words) - var(--frame-top) - 8rem),
+    transparent calc(var(--words) - var(--frame-top) - 4rem)
+  );
+}
+/* At night the words are taller and reach the path. */
+.hero[data-down] .track {
+  opacity: 0.22;
+}
+.curve {
+  position: absolute;
+  left: 0;
+  top: calc((var(--horizon) - var(--rise)) * 100%);
+  width: 100%;
+  height: calc(var(--rise) * 100%);
+  overflow: visible;
+}
+.arc,
+.curve {
+  stroke: #fffce5c9;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 2 7;
+  filter: drop-shadow(0 1px 2px #30200080);
+}
+.disc,
+.noon,
+.glow,
+.dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.disc,
+.noon {
+  width: 38px;
+  height: 38px;
+  background: radial-gradient(#fff9dc, #ffe9b0);
+  box-shadow: 0 0 15px 4px #ffe79377;
+}
+/* What moves with the sun moves by transform, so nothing on the page shifts. */
+.disc,
+.air > .glow {
+  inset: 0 auto auto 0;
+  transform: translate(
+    calc(var(--sun-x, var(--at) * 100cqw) - 50%),
+    calc(var(--sun-y) * var(--frame) - 50%)
+  );
+}
+.disc {
+  background: radial-gradient(
+    color-mix(in srgb, #ffe0ae calc(var(--warmth) * 100%), #fff9dc),
+    color-mix(in srgb, #ffc27d calc(var(--warmth) * 100%), #ffe9b0)
+  );
+}
+.glow {
+  width: 26rem;
+  height: 26rem;
+  opacity: calc(0.35 + 0.65 * var(--low));
+  --ray: color-mix(in srgb, #ffcb94 calc(var(--warmth) * 100%), #f1f0ea);
+  background: radial-gradient(
+    closest-side,
+    var(--ray),
+    rgb(from var(--ray) r g b / 0.62) 13%,
+    rgb(from var(--ray) r g b / 0.3) 30%,
+    rgb(from var(--ray) r g b / 0.1) 60%,
+    transparent
+  );
+}
+.noon {
+  left: calc(var(--noon-x) * 100%);
+  top: calc(var(--noon-y) * 100%);
+}
+.shade {
+  z-index: -1;
+  background: linear-gradient(#00151dd9, #00151d9e 56px, #00151d28 106px, transparent 158px);
+}
+
+/* The picture ends before its lower edge, below the texts and over the dark behind them. */
+.hero > :global(.public-dissolve) {
+  z-index: 0;
+  --dissolve-from: calc(100% - var(--tail) * 1.25);
+  --dissolve-to: calc(100% - var(--tail) * 0.53);
+}
+.copy {
+  position: absolute;
+  top: calc(var(--stage) * 0.68);
+  inset-inline: 0;
+  pointer-events: none;
+}
+.copy a {
+  pointer-events: auto;
+}
+.copy h1 {
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  max-width: 10em;
+  font-size: min(3.8vw, 7.4svh, 4.5rem);
+}
+.notes {
+  position: absolute;
+  /* On a wide screen the notes end where the header ends, as wide as on one of 1440 pixels. */
+  --beyond: max(0px, (100% - 1440px) / 2);
+  inset: auto calc(var(--beyond) + var(--public-gutter)) calc(var(--tail, 0px) + 2.75rem)
+    calc(var(--beyond) + 0.69 * min(100%, 1440px));
+  line-height: 1.3;
+  pointer-events: none;
+}
+:global(:root:not(.dark)) .notes {
+  bottom: calc(var(--tail, 0px) * 1.16 + 1.75rem);
+}
+.credit {
+  font-size: 0.875rem;
+  margin-top: 0.875rem;
+  color: var(--brand-chrome-foreground);
+}
+.copy::before,
+.notes::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  background: rgb(0 0 0 / 0.55);
+  filter: blur(1.75rem);
+  border-radius: 20%;
+  inset: -1.25rem;
+}
+.copy::before {
+  left: max(0px, var(--public-gutter) - 3.5rem);
+  right: auto;
+  width: min(calc(36vw + 4rem), 48rem);
+  inset-block-start: -1.5rem;
+}
+.plot {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--words);
+  height: var(--plot-height);
+}
+.reading {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.reading[data-leaving] {
+  opacity: 0;
+  transition: opacity 200ms;
+}
+.reading p {
+  position: absolute;
+  bottom: calc(100% - var(--yield) + var(--lift) + 13px);
+  left: max(var(--time) + var(--beside), var(--public-gutter), min(28%, var(--clock-x) + 6rem));
+  width: max-content;
+  max-width: min(46vw, max(var(--time), 100% - var(--time)) - var(--beside) - var(--public-gutter));
+  isolation: isolate;
+  font-size: clamp(1.0625rem, 0.75rem + 0.5vw, 1.25rem);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px #00151d99;
+}
+.reading p[data-flip] {
+  left: auto;
+  right: max(
+    100% - var(--time) + var(--beside),
+    var(--public-gutter),
+    min(28%, 100% - var(--clock-x) + 6rem)
+  );
+}
+.note {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  margin-top: 3px;
+}
+.reading strong {
+  font-weight: 600;
+}
+.raise {
+  display: block;
+  margin-bottom: 6px;
+}
+.keys {
+  display: block;
+}
+.touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .touch {
+    display: inline;
+  }
+  .keys {
+    display: none;
+  }
+}
+.line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 3px #1622089e);
+}
+.slider {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.dot {
+  top: 0;
+  left: 0;
+  transform: translate(
+    calc(var(--dot) * 100cqw - 50%),
+    calc(var(--dot-yield) * var(--plot-height) - 50%)
+  );
+  width: 14px;
+  height: 14px;
+  background: #fffbe0;
+  box-shadow:
+    0 0 0 7px #fff38147,
+    0 0 40px 12px #fff38166;
+}
+.grips {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #fffef1;
+  filter: drop-shadow(0 1px 3px #031b11);
+}
+.sun {
+  width: 54px;
+  height: 54px;
+  position: absolute;
+  top: var(--handle-y);
+  left: var(--handle-x);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  z-index: 1;
+  touch-action: none;
+  border: 1.5px solid #fffde6e3;
+  background: radial-gradient(circle, #fff2bda6 28%, transparent 56%);
+  box-shadow: 0 1px 4px #2b1d0a47;
+}
+.hero[data-down] .sun {
+  border-style: dashed;
+  background: none;
+}
+/* No sun comes up to be taken by the handle, so it only marks the keyboard focus. */
+.sun[data-empty] {
+  visibility: hidden;
+}
+.slider:focus-visible ~ .sun[data-empty] {
+  visibility: visible;
+}
+.clock {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--handle-y) - 38px);
+  left: var(--clock-x);
+  transform: translate(-50%, -100%);
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: #001912c4;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.slider:focus-visible ~ .sun {
+  outline: 3px solid white;
+  outline-offset: 9px;
+}
+.arc polyline + polyline {
+  display: none;
+}
+@media (max-width: 960px) {
+  /* The texts under the plot take part in the height, so large text makes the opening taller. */
+  .hero {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: auto;
+    min-height: calc(var(--stage) + var(--tail, 0px));
+    /* The texts under the plot stand on the page, where the picture has ended. */
+    padding-block: calc(var(--frame) + var(--frame-top) + 0.5rem) calc(var(--tail, 0px) + 1.25rem);
+    --deep-blue: #528a9e;
+    --words: calc(var(--stage) - 15.5rem);
+    --plot-height: 3.75rem;
+    --stage: max(53.5rem, 100svh + 5rem);
+    --peak: 21rem;
+    --frame: calc(var(--stage) + 3rem);
+    --frame-top: -7rem;
+    --width: 100cqw;
+    --offset: 0px;
+    --horizon: var(--phone-horizon);
+    --rise: var(--phone-rise);
+    --noon-x: var(--noon-phone-x);
+    --noon-y: var(--noon-phone-y);
+  }
+  .hero > :global(.public-dissolve) {
+    --edge: calc(var(--frame) + var(--frame-top) - 3.5rem);
+    --dissolve-from: calc(var(--frame) + var(--frame-top) - 7.5rem);
+    --dissolve-to: calc(var(--frame) + var(--frame-top) - 1px);
+  }
+  .haze {
+    top: calc(var(--words) - 17rem - var(--frame-top));
+    height: calc(23rem + var(--plot-height));
+    background: linear-gradient(
+      transparent 14%,
+      var(--deep) 36%,
+      var(--deep) 68%,
+      rgb(from var(--deep) r g b / 0.6) 80%,
+      rgb(from var(--deep) r g b / 0.15) 92%,
+      transparent
+    );
+  }
+  .arc polyline:first-child {
+    display: none;
+  }
+  .arc polyline + polyline {
+    display: block;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .clock {
+      transition: transform 200ms;
+    }
+  }
+  /* Under a high sun, away from the buttons, and above a low one, away from the reading. */
+  .clock:not([data-low]) {
+    transform: translate(-50%, 74px);
+  }
+  .copy {
+    top: 5.25rem;
+  }
+  .reading {
+    inset: 0 var(--public-gutter);
+  }
+  .reading p,
+  .reading p[data-flip] {
+    left: var(--time);
+    right: auto;
+    bottom: calc(100% - var(--yield) + var(--lift-narrow) + 13px);
+    max-width: min(18em, 100%);
+    transform: translateX(calc(var(--time) * -1));
+    font-size: 1rem;
+    text-wrap: balance;
+  }
+  /* At night the words stand on the side away from the sun's handle. */
+  .reading p[data-night] {
+    max-width: min(18em, 100% - 4.75rem);
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+  .reading p[data-night][data-flip] {
+    left: 0;
+    right: auto;
+  }
+  .copy h1 {
+    font-size: min(9.05vw, 5.7svh, 3.75rem);
+  }
+
+  .copy::before {
+    display: none;
+  }
+  .notes,
+  :global(:root:not(.dark)) .notes {
+    position: relative;
+    inset: auto;
+    margin-inline: var(--public-gutter);
+    font-size: 1.0625rem;
+    color: var(--foreground);
+  }
+  .notes::before {
+    display: none;
+  }
+  .credit {
+    margin-top: 0.5rem;
+    color: var(--muted-foreground);
+  }
+  .notes p {
+    max-width: 100%;
+  }
+  .shade {
+    background: linear-gradient(
+      #00151dd9,
+      #00151d9e 4rem,
+      #00151d85 calc(var(--peak) - 6rem),
+      transparent calc(var(--peak) + 1rem)
+    );
+  }
+}
+@media (max-height: 800px) and (max-width: 960px) {
+  .hero {
+    --peak: 18.5rem;
+    --plot-height: 3rem;
+  }
+  .copy {
+    top: 4.75rem;
+  }
+  .copy h1 {
+    font-size: min(9.05vw, 2.7rem);
+  }
+  .copy > div {
+    margin-top: 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  .hero {
+    --stage: max(58rem, 100svh + 6rem);
+  }
+}
+@media (max-width: 360px) {
+  .hero[data-down] .track {
+    opacity: 0.1;
+  }
+  .haze {
+    top: calc(var(--words) - 21rem - var(--frame-top));
+    height: calc(27rem + var(--plot-height));
+  }
+  .copy > div {
+    font-size: 1rem;
+    row-gap: 6px;
+  }
+  .reading p,
+  .reading p[data-flip] {
+    font-size: 0.9375rem;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1399px) {
+  /* The words take more lines here and reach the path by day as well. */
+  .arc,
+  .track {
+    opacity: 0.3;
+  }
+  .copy > div {
+    max-width: 42vw;
+    margin-top: 16px;
+    row-gap: 8px;
+  }
+  .copy h1 {
+    font-size: min(3.85vw, 7.2svh);
+  }
+}

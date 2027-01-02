@@ -1,0 +1,40 @@
+.experiments {
+  display: grid;
+  gap: 28px;
+}
+/* On a phone the photo stands beside the text. */
+.experiment {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  align-content: start;
+  column-gap: 16px;
+}
+.photo {
+  overflow: hidden;
+  grid-row: 1 / 3;
+  align-self: start;
+  aspect-ratio: 1;
+  border-radius: 16px;
+}
+.experiment > :not(.photo) {
+  grid-column: 2;
+}
+.experiment p {
+  max-width: 46ch;
+  margin-top: 6px;
+}
+
+/* One row. Fewer than three keep their size. */
+@media (min-width: 800px) {
+  .experiments {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .experiment {
+    display: block;
+  }
+  .photo {
+    aspect-ratio: 3 / 2;
+    margin-bottom: 16px;
+  }
+}
