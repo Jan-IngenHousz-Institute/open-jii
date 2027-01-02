@@ -39,7 +39,12 @@ is down. Disabling the flag would move the other environment too.
 
 1. In [PostHog's feature flags](https://eu.posthog.com/project/80726/feature_flags), open
    `store-experiment-reads` and edit its release conditions. Remove the set where `environment`
-   equals `prod`, or `dev` if dev's store is the one down. Leave the other set and save.
+   equals `prod`, or `dev` if dev's store is the one down. Leave the other set and save. A run of
+   the **DEV Release Workflow** or the **OpenTofu Workflow** that is running or queued applies its
+   own commit's `flags.json`, which can put the set back. Cancel each one whose **OpenTofu Apply**
+   job has not started, including one waiting for an approval in `approval-gate`, which would also
+   hold up step 4's run. Never cancel one that is applying: let it finish, then check as in step 3,
+   and make this edit again if the header says `store`.
 2. Wait a minute, since the backend keeps each flag answer for 60 seconds.
 3. Reload an experiment's data page in that environment and find the browser's request to
    `/api/v1/experiments/<id>/tables`. Its `x-data-source` response header says `warehouse` once the
@@ -50,10 +55,12 @@ is down. Disabling the flag would move the other environment too.
    the server put the listing in the page: keep the tab in view and in use, and the page asks within
    30 seconds.
 4. Open a pull request that removes the same group from `infrastructure/modules/posthog/flags.json`,
-   and merge it before anything else applies dev's infrastructure. Every dev apply puts back what
-   the file says, for production as well. It can follow the merge of any change, since a failed dev
-   deploy leaves its infrastructure changes to the next one, and the **DEV Release Workflow** and
-   the **OpenTofu Workflow** apply it when run by hand. Production's releases leave the flag alone.
+   and merge it before anything else applies dev's infrastructure. Merging is not enough: the dev
+   run it starts applies no infrastructure until a reviewer gives that approval, so ask for it.
+   Every dev apply puts back what the file says, for production as well. It can follow the merge of
+   any change, since a failed dev deploy leaves its infrastructure changes to the next one, and the
+   **DEV Release Workflow** and the **OpenTofu Workflow** apply it when run by hand. Production's
+   releases leave the flag alone.
 
 The public metrics follow more slowly. Old figures, or none, for ten minutes or more do not mean the
 switch failed, so go by step 3. Each backend task moves on its own and keeps its old answer while
@@ -70,9 +77,14 @@ holds twice shows twice.
    during the outage. Quiet feed alerts do not show that. Do the check in
    [Running it](procedures/serving-store-reload.md#running-it) for each of `measurements`,
    `macro_results`, `uploads` and `device_events`, and the one in
-   [Metadata sheets](procedures/serving-store-reload.md#metadata-sheets) for the sheets.
-2. Put the group back in `flags.json` and merge, which applies it. If that pull request never
-   merged, close it and add the set back in PostHog: `environment` equals `prod` or `dev`, at 100%.
+   [Metadata sheets](procedures/serving-store-reload.md#metadata-sheets) for the sheets. Those
+   checks can pass although the store refused rows, which the feed records in `store.feed_rejects`.
+   Run the query in [store-feed-rejects](store-feed-rejects.md#work-the-chain-in-order), reaching
+   back to the start of the outage, and follow that runbook for any rows before you move readers
+   back.
+2. Put the group back in `flags.json` and merge, which applies it once a reviewer approves, as in
+   step 4 above. If that pull request never merged, close it and add the set back in PostHog:
+   `environment` equals `prod` or `dev`, at 100%.
 3. Check as in step 3 above. The header now says `store`. If the request stays missing, an open
    request to `/tables/changes` says the same, since only a page on the store makes it.
 
