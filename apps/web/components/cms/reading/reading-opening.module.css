@@ -1,0 +1,6 @@
+/* Black, which only dims the photo behind the header and keeps its colors. It is gone long before
+   the photo fades into the page. */
+.shade {
+  height: calc(var(--public-header) * 2.2);
+  background: linear-gradient(rgb(0 0 0 / 0.75), rgb(0 0 0 / 0.5) 50%, transparent);
+}

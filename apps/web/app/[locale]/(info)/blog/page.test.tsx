@@ -86,11 +86,24 @@ describe("BlogLandingPage", () => {
     expect(screen.getByRole("region", { name: /post grid/i })).toHaveTextContent("2 posts");
   });
 
-  it("stays up when a photo of the public page is unpublished", async () => {
-    mockPageBlog.mockRejectedValue(unpublishedLink(defaultResult));
-    const ui = await Page(params);
-    assertExists(ui, "Page should return a UI element for this fixture");
-    render(ui);
+  it("leaves out entries that are not published, which take no place in the grid", async () => {
+    const posts = Array.from({ length: 6 }, (_, index) => ({ slug: `post-${index}` }));
+    mockPageBlog.mockRejectedValue(
+      unpublishedLink({ ...defaultResult, pageBlogPostCollection: { items: [null, ...posts] } }),
+    );
+    render(<>{await Page(params)}</>);
+    expect(screen.getByRole("region", { name: /post grid/i })).toHaveTextContent("6 posts");
+  });
+
+  it("still lists the posts when the featured one is not published", async () => {
+    mockPageBlog.mockRejectedValue(
+      unpublishedLink({
+        pageLandingCollection: { items: [{ featuredBlogPost: null, seoFields: null }] },
+        pageBlogPostCollection: { items: otherPosts },
+      }),
+    );
+    render(<>{await Page(params)}</>);
+    expect(screen.queryByRole("region", { name: /featured hero/i })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: /post grid/i })).toHaveTextContent("2 posts");
   });
 

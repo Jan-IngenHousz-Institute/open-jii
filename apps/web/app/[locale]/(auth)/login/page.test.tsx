@@ -1,7 +1,9 @@
 import { createSession } from "@/test/factories";
 import { render, screen } from "@/test/test-utils";
+import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { auth } from "~/app/actions/auth";
+import { isPublicSiteLaunched } from "~/components/cms/public-home/load-public-home";
 
 import LoginPage from "./page";
 
@@ -20,6 +22,25 @@ vi.mock("~/components/auth/login-form", () => ({
 }));
 vi.mock("~/components/auth/terms-and-conditions-dialog", () => ({
   TermsAndConditionsDialog: () => Promise.resolve({ terms: [] }),
+}));
+vi.mock("~/components/auth/public-auth-page", () => ({
+  PublicAuthPage: ({
+    documentNavigation,
+    callback,
+    children,
+  }: {
+    documentNavigation: boolean;
+    callback: string;
+    children: ReactNode;
+  }) => (
+    <main aria-label={documentNavigation ? "public login for an app" : "public login"}>
+      <p>after signing in: {callback}</p>
+      {children}
+    </main>
+  ),
+}));
+vi.mock("~/components/cms/public-home/load-public-home", () => ({
+  isPublicSiteLaunched: vi.fn(() => Promise.resolve(false)),
 }));
 vi.mock("@repo/ui/components/toaster", () => ({
   Toaster: () => <div data-testid="toaster" />,
@@ -68,5 +89,32 @@ describe("LoginPage", () => {
     vi.mocked(auth).mockResolvedValue(createSession());
     await renderPage();
     expect(screen.getByRole("form", { name: /login/i })).toBeInTheDocument();
+  });
+
+  describe("once the new site is launched", () => {
+    beforeEach(() => vi.mocked(isPublicSiteLaunched).mockResolvedValue(true));
+
+    it("shows the same form in the new look, without today's navbar and text", async () => {
+      await renderPage({ callbackUrl: "/platform" });
+      const page = screen.getByRole("main", { name: "public login" });
+      expect(page).toContainElement(screen.getByRole("form", { name: /login/i }));
+      expect(screen.getByText("callback:/platform")).toBeInTheDocument();
+      expect(screen.getByTestId("toaster")).toBeInTheDocument();
+      expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: /auth hero/i })).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["/en-US/platform/experiments/abc-1", "/en-US/platform/experiments/abc-1"],
+      ["https://example.com/platform/experiments/abc-1", "/platform"],
+    ])("hands on where %s leads, once it is safe", async (callbackUrl, expected) => {
+      await renderPage({ callbackUrl });
+      expect(screen.getByText(`after signing in: ${expected}`)).toBeInTheDocument();
+    });
+
+    it("leaves by a full page load while an app waits for the sign-in", async () => {
+      await renderPage({ client_id: "app", ba_param: "client_id", sig: "abc" });
+      expect(screen.getByRole("main", { name: "public login for an app" })).toBeInTheDocument();
+    });
   });
 });

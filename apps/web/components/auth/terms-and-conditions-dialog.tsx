@@ -1,10 +1,13 @@
 import { draftMode } from "next/headers";
+import Link from "next/link";
 import { getTermsAndConditions } from "~/components/cms/fetch-terms-and-conditions";
+import { hasText } from "~/components/cms/public-home/public-rich-text";
 import {
   TermsAndConditionsContent,
   TermsAndConditionsTitle,
 } from "~/components/cms/terms-and-conditions";
 import { env } from "~/env";
+import { withinTimeLimit } from "~/lib/time-limit";
 
 import {
   isLocalTermsOrigin,
@@ -31,15 +34,17 @@ export async function TermsAndConditionsDialog({
     namespaces: ["common"],
   });
 
-  try {
-    const publication = publishedOnly
-      ? await registrationTerms(locale, (language) => getTermsAndConditions(language, false, false))
-      : null;
-    const termsAndConditions = publishedOnly
-      ? publication?.entry
-      : (await getTermsAndConditions(locale, preview)).pageTermsAndConditionsCollection?.items[0];
-    if (!termsAndConditions) throw new Error("Missing terms and conditions");
-
+  const publication = publishedOnly
+    ? await withinTimeLimit(
+        registrationTerms(locale, (language) => getTermsAndConditions(language, false, false)),
+        null,
+      )
+    : null;
+  const termsAndConditions = publishedOnly
+    ? publication?.entry
+    : (await withinTimeLimit(getTermsAndConditions(locale, preview), null))
+        ?.pageTermsAndConditionsCollection?.items[0];
+  if (termsAndConditions && hasText(termsAndConditions.content?.json)) {
     return {
       version: publication ? termsVersionOf(termsAndConditions.sys, publication.locale) : null,
       title: (
@@ -57,18 +62,28 @@ export async function TermsAndConditionsDialog({
         />
       ),
     };
-  } catch {
-    return {
-      version:
-        publishedOnly && !env.CONTENTFUL_SPACE_ID && isLocalTermsOrigin(env.NEXT_PUBLIC_API_URL)
-          ? LOCAL_TERMS_VERSION
-          : null,
-      title: t("registration.termsAndConditions"),
-      content: (
-        <div className="text-muted-foreground space-y-2 text-sm">
-          <p>{t("errors.termsUnavailable")}</p>
-        </div>
-      ),
-    };
   }
+
+  return {
+    version:
+      publishedOnly && !env.CONTENTFUL_SPACE_ID && isLocalTermsOrigin(env.NEXT_PUBLIC_API_URL)
+        ? LOCAL_TERMS_VERSION
+        : null,
+    title: t("registration.termsAndConditions"),
+    content: (
+      <div className="text-muted-foreground space-y-2 text-sm">
+        <p>{t("errors.termsUnavailable")}</p>
+        <p>
+          {/* In a new tab, so that a form being filled in stays as it is. */}
+          <Link
+            href={`/${locale}/terms-and-conditions`}
+            target="_blank"
+            className="text-primary underline"
+          >
+            {t("registration.termsAndConditions")}
+          </Link>
+        </p>
+      </div>
+    ),
+  };
 }

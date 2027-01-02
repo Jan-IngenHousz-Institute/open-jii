@@ -4,6 +4,8 @@ import { MailCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 import { AuthBackground } from "~/components/auth/auth-background";
 import { AuthHeroSection } from "~/components/auth/auth-hero-section";
+import { loadAuthLook } from "~/components/auth/auth-photo";
+import { PublicAuthPage } from "~/components/auth/public-auth-page";
 
 import initTranslations from "@repo/i18n/server";
 
@@ -22,11 +24,25 @@ export default async function VerifyRequestPage(props: {
     redirect(`/${locale}/`);
   }
 
+  const { isLaunched, photo } = await loadAuthLook(locale);
+
+  if (isLaunched) {
+    return (
+      <PublicAuthPage photo={photo} locale={locale}>
+        <div className="space-y-4">
+          <h1>{t("auth.verifyRequest")}</h1>
+          <p>{t("auth.verifyRequestDetails")}</p>
+          <p className="text-muted-foreground">{t("auth.verifyRequestDetailsJunk")}</p>
+        </div>
+      </PublicAuthPage>
+    );
+  }
+
   return (
     <>
       <PublicNavbar isAuthPage locale={locale} />
 
-      <AuthBackground alt="Verify request background" />
+      <AuthBackground photo={photo} alt="Verify request background" />
 
       {/* Foreground content; see the note on the login page for `svh`. */}
       <div className="relative z-10 flex min-h-[calc(100svh-4rem)] w-full items-center px-4 py-8 sm:px-6 md:py-12">

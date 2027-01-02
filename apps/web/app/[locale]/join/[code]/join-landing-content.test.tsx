@@ -1,6 +1,8 @@
 import { render, screen } from "@/test/test-utils";
 import { notFound } from "next/navigation";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as AlertsModule from "~/components/alerts-bar";
 import { getContentfulClients } from "~/lib/contentful";
 import { isFeatureFlagEnabled } from "~/lib/posthog-server";
 
@@ -68,6 +70,34 @@ describe("JoinLandingPage", () => {
     expect(notFound).toHaveBeenCalled();
   });
 
+  it("adds a theme control to the launched page while keeping the normalized deep link", async () => {
+    vi.mocked(getContentfulClients).mockResolvedValueOnce({
+      client: {
+        publicHome: () =>
+          Promise.resolve({
+            pageHomeHeroCollection: { items: [{ headline: "Collect" }] },
+            pageHomeFeaturesCollection: {
+              items: [{ sectionsCollection: { items: [{ title: "Measure" }] } }],
+            },
+          }),
+      },
+    } as never);
+    // The server remembers per language what it has seen, and a test below needs one that has not.
+    const page = await JoinLayout({
+      children: await renderPage("kp7q-4wmx"),
+      params: Promise.resolve({ locale: "de-DE" }),
+    });
+    const markup = renderToStaticMarkup(page);
+    expect(markup).toContain("openjii://join/KP7Q4WMX");
+    expect(markup).not.toContain("<button");
+    render(page);
+    expect(screen.getByRole("button", { name: "common.switchToDarkMode" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "joinLanding.openApp" })).toHaveAttribute(
+      "href",
+      "openjii://join/KP7Q4WMX",
+    );
+  });
+
   it("names the tab", async () => {
     await expect(
       generateMetadata({ params: Promise.resolve({ locale: "en-US", code: "KP7Q4WMX" }) }),
@@ -76,8 +106,7 @@ describe("JoinLandingPage", () => {
 
   it("swallows a failing CMS client in the alerts bar the layout renders", async () => {
     vi.mocked(getContentfulClients).mockRejectedValue(new Error("Contentful unavailable"));
-    const { AlertsBar } =
-      await vi.importActual<typeof import("~/components/alerts-bar")>("~/components/alerts-bar");
+    const { AlertsBar } = await vi.importActual<typeof AlertsModule>("~/components/alerts-bar");
 
     await expect(AlertsBar({ locale: "en-US", preview: false })).resolves.toBeNull();
   });
@@ -89,11 +118,12 @@ describe("JoinLandingPage", () => {
 
     const page = await renderPage("kp7q-4wmx");
     const tree = await LocaleLayout({
-      children: <JoinLayout>{page}</JoinLayout>,
+      children: await JoinLayout({ children: page, params: Promise.resolve({ locale: "en-US" }) }),
       params: Promise.resolve({ locale: "en-US" }),
     });
 
     render(tree);
+    expect(screen.queryByRole("button", { name: "common.switchToDarkMode" })).toBeNull();
 
     expect(screen.getByText("KP7Q-4WMX")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "joinLanding.openApp" })).toBeInTheDocument();

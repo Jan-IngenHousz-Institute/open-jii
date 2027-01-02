@@ -16,9 +16,15 @@ export function getExpiredOAuthReturn(locale: string) {
   return hasExpiredOAuthRequest() ? `/${locale}/oauth/consent?expired=1` : undefined;
 }
 
-export function navigateFromAuth(destination: string, router: { push: (href: string) => void }) {
+export function navigateFromAuth(
+  destination: string,
+  router: { push: (href: string) => void },
+  { isFullLoad = false }: { isFullLoad?: boolean } = {},
+) {
   const current = new URL(window.location.href);
-  if (hasOAuthRequestInUrl(current) && !hasOAuthRequestInUrl(new URL(destination, current))) {
+  const leavesOAuthRequest =
+    hasOAuthRequestInUrl(current) && !hasOAuthRequestInUrl(new URL(destination, current));
+  if (isFullLoad || leavesOAuthRequest) {
     window.location.assign(destination);
     return;
   }

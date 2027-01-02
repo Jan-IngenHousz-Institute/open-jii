@@ -397,7 +397,7 @@
     "codeLabel": "Your join code",
     "openApp": "Open in the openJII app",
     "getApp": "Get the openJII app on Google Play",
-    "haveApp": "Already have the app? Open it, go to Profile → Find experiments and organizations, then tap “Have a join code?” and enter this code."
+    "haveApp": "Already have the app? Open it, go to Measure → Join with a code or QR, and enter this code. In an older version, go to Profile → Find experiments and organizations → Have a join code?"
   },
   "experimentVisibility": {
     "visibilityCardTitle": "Actions",
@@ -1187,7 +1187,9 @@
     "resourceNotFoundMessage": "The resource you're looking for could not be found.",
     "backToDashboard": "Back to Dashboard",
     "viewExperiments": "View Experiments",
-    "viewWorkbook": "View Workbook"
+    "viewWorkbook": "View Workbook",
+    "maintenanceTitle": "We'll be back soon",
+    "maintenanceMessage": "We're currently performing maintenance. Please check back in a little while."
   },
   "footer": {
     "aboutUs": "About Us",
