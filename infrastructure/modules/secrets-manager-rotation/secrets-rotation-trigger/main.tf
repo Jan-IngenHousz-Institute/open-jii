@@ -73,7 +73,7 @@ resource "aws_lambda_permission" "allow_eventbridge" {
 }
 
 resource "aws_iam_role" "lambda_role" {
-  name = "secrets-rotation-lambda-role"
+  name = var.lambda_role_name
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

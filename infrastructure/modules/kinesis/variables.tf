@@ -37,3 +37,9 @@ variable "workspace_kinesis_credential_id" {
   description = "The ID of the Kinesis credential coming from the databricks workspace module"
   type        = string
 }
+
+variable "self_trust_by_condition" {
+  description = "Let the role assume itself through a condition on the account instead of by name. A role created in one apply needs it, because IAM refuses a trust policy that names a role before it exists."
+  type        = bool
+  default     = false
+}

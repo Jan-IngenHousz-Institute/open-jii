@@ -757,6 +757,36 @@ jobs:
       - name: Trivy IaC Misconfiguration Scan
         uses: ./.github/actions/tofu/tofu-scan
 
+  # Nothing deploys env/dr and it has no state to plan against, so this is the only check it gets.
+  tofu-dr:
+    name: OpenTofu (Validate) (dr)
+    needs: detect
+    runs-on: ubuntu-latest
+    if: needs.detect.outputs.has_infrastructure_changes == 'true'
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the OpenTofu version
+        id: version
+        run: echo "tofu=$(tr -d '[:space:]' < .opentofu-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ steps.version.outputs.tofu }}
+
+      - name: Validate the DR root
+        working-directory: infrastructure/env/dr
+        run: |
+          tofu fmt -check
+          tofu init -backend=false -input=false -lockfile=readonly
+          tofu validate
+
   tofu:
     name: OpenTofu (Plan) (${{ matrix.environment }})
     needs: detect

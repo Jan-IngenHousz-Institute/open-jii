@@ -435,7 +435,7 @@ resource "aws_lambda_permission" "allow_eventbridge" {
 module "cloudfront" {
   source = "./opennext-cloudfront"
 
-  project_name               = var.project_name
+  project_name               = coalesce(var.cloudfront_name_prefix, var.project_name)
   assets_bucket_name         = aws_s3_bucket.assets.bucket
   assets_bucket_domain_name  = aws_s3_bucket.assets.bucket_domain_name
   server_function_url_domain = module.server_function.function_url_domain

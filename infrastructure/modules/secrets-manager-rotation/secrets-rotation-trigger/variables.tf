@@ -29,3 +29,9 @@ variable "log_retention_days" {
   type        = number
   default     = 30
 }
+
+variable "lambda_role_name" {
+  description = "Name of the Lambda's IAM role. IAM names are account-wide, so two environments in one account need different ones"
+  type        = string
+  default     = "secrets-rotation-lambda-role"
+}

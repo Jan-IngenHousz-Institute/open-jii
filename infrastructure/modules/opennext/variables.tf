@@ -296,3 +296,8 @@ variable "secrets_extension_layer_arn" {
   default = "arn:aws:lambda:eu-central-1:187925254637:layer:AWS-Parameters-and-Secrets-Lambda-Extension-Arm64:187"
 }
 
+variable "cloudfront_name_prefix" {
+  description = "Prefix for the account-wide CloudFront and edge function names. Defaults to project_name; two environments in one account need different ones"
+  type        = string
+  default     = null
+}

@@ -61,3 +61,15 @@ variable "enable_health_check" {
   type        = bool
   default     = false
 }
+
+variable "overwrite_dns_records" {
+  description = "Take over the CloudFront records and the www CNAME when they already exist in the zone. DR's cutover needs it, because the primary environment created them."
+  type        = bool
+  default     = false
+}
+
+variable "regional_certificate_extra_names" {
+  description = "Names the regional certificate covers besides api.<domain>"
+  type        = list(string)
+  default     = []
+}

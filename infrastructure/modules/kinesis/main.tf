@@ -11,6 +11,10 @@ resource "aws_kinesis_stream" "this" {
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
+locals {
+  role_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.role_name}"
+}
+
 # Create IAM role for Unity Catalog to assume
 resource "aws_iam_role" "unity_catalog_kinesis_role" {
   name = var.role_name
@@ -18,14 +22,14 @@ resource "aws_iam_role" "unity_catalog_kinesis_role" {
   # Updated trust policy to allow self-assumption
   assume_role_policy = jsonencode({
     Version = "2012-10-17",
-    Statement = [
+    Statement = concat([
       {
         Effect = "Allow",
         Principal = {
-          AWS = [
-            var.databricks_unity_catalog_role_arn,
-            "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.role_name}" # Self-reference
-          ]
+          AWS = concat(
+            [var.databricks_unity_catalog_role_arn],
+            var.self_trust_by_condition ? [] : [local.role_arn] # Self-reference
+          )
         },
         Action = "sts:AssumeRole",
         Condition = {
@@ -34,7 +38,25 @@ resource "aws_iam_role" "unity_catalog_kinesis_role" {
           }
         }
       }
-    ]
+      ], var.self_trust_by_condition ? [
+      {
+        # IAM refuses a trust policy that names a role before it exists, so a new role trusts
+        # itself through the account and this condition.
+        Effect = "Allow",
+        Principal = {
+          AWS = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+        },
+        Action = "sts:AssumeRole",
+        Condition = {
+          StringEquals = {
+            "sts:ExternalId" = var.workspace_kinesis_credential_id
+          }
+          ArnEquals = {
+            "aws:PrincipalArn" = local.role_arn
+          }
+        }
+      }
+    ] : [])
   })
 }
 

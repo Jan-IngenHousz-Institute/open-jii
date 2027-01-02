@@ -7,7 +7,8 @@ resource "aws_cloudfront_origin_access_control" "oac" {
 
 # Local values for conditional domain configuration
 locals {
-  has_custom_domain = var.custom_domain != "" && var.certificate_arn != ""
+  has_certificate   = var.certificate_arn != ""
+  has_custom_domain = var.custom_domain != "" && local.has_certificate
 }
 
 # Optional viewer-request function: legacy 301 redirect map + clean-URL rewrite
@@ -93,11 +94,12 @@ resource "aws_cloudfront_distribution" "cdn" {
   }
 
   viewer_certificate {
-    # Use custom certificate if custom domain is provided, otherwise use default CloudFront certificate
-    acm_certificate_arn            = local.has_custom_domain ? var.certificate_arn : null
-    ssl_support_method             = local.has_custom_domain ? "sni-only" : null
-    minimum_protocol_version       = local.has_custom_domain ? "TLSv1.2_2021" : null
-    cloudfront_default_certificate = !local.has_custom_domain
+    # Attached even without a domain: CloudFront moves a domain only to a distribution whose
+    # certificate already covers it.
+    acm_certificate_arn            = local.has_certificate ? var.certificate_arn : null
+    ssl_support_method             = local.has_certificate ? "sni-only" : null
+    minimum_protocol_version       = local.has_certificate ? "TLSv1.2_2021" : null
+    cloudfront_default_certificate = !local.has_certificate
   }
 
   price_class = "PriceClass_100"

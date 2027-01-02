@@ -535,7 +535,7 @@ It derives the SMTP password, stores the full address as both `AUTH_EMAIL_SERVER
 DR runs in the account it stands in for. Before a failover, `pnpm secrets:ses-smtp dr --copy-from
 prod` copies prod's address into it instead, so DR's backend sends through prod's SES; a drill in
 dev's account uses `--copy-from dev` and the `openjii-dev` profile. The order of a failover is in
-[`docs/runbooks/procedures/dr-failover-email.md`](../../docs/runbooks/procedures/dr-failover-email.md).
+[`docs/runbooks/procedures/dr-failover.md`](../../docs/runbooks/procedures/dr-failover.md#email).
 
 A service reads its secrets when it starts, so a new value needs a restart. Rotating one, and what
 to restart for each secret, is in
