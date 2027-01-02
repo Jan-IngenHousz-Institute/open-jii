@@ -456,7 +456,20 @@
           "step1": "Een versie wordt gepubliceerd in de firmware-repository.",
           "step2": "Een operator start een uitrol, die gefaseerd wordt uitgeleverd en automatisch stopt bij te veel fouten.",
           "step3": "Het apparaat ontvangt een update-taak, downloadt het image via een kortlevende link en verifieert de checksum.",
-          "step4": "Het apparaat past de update toe, herstart en meldt het resultaat; een mislukte update wordt teruggedraaid."
+          "step4": "Het apparaat past de update toe, herstart en meldt het resultaat; een mislukte update wordt teruggedraaid.",
+          "ambit": {
+            "intro": "Een Ambit maakt zelf geen verbinding met het platform en ontvangt daarom nooit een update-taak.",
+            "step1": "Een versie wordt gepubliceerd in de firmware-repository.",
+            "step2": "In het veld werkt JII de Ambit bij via de Ambyte waarop hij is aangesloten: de Ambyte downloadt de versie en schrijft die naar de Ambit.",
+            "step3": "Aan een meetbank wordt de versie via een USB-kabel naar de Ambit geschreven.",
+            "step4": "De Ambit herstart met de nieuwe versie."
+          },
+          "minipar": {
+            "intro": "Een MiniPAR maakt zelf geen verbinding met het platform en ontvangt daarom nooit een update-taak.",
+            "step1": "Een versie wordt gepubliceerd in de firmware-repository.",
+            "step2": "Een MiniPAR wordt alleen aan een meetbank bijgewerkt, waar de versie via een USB-kabel naar het apparaat wordt geschreven.",
+            "step3": "De MiniPAR herstart met de nieuwe versie."
+          }
         },
         "showLessNotes": "Minder notities tonen",
         "upToDateShort": "Actueel",

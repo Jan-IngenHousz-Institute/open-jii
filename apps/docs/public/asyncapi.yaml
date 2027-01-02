@@ -91,25 +91,51 @@ channels:
 
   device/scripts/v1/{sensorType}/{sensorVersion}/{thingName}:
     description: |
-      Channel for delivering behaviour scripts to a device. The cloud publishes and
-      the device subscribes, then applies the script to its attached sensor. Messages
-      are published retained at QoS 1 so a device that reconnects immediately receives
-      the current script for its topic.
+      The command topic of an Ambyte gateway. The cloud publishes a JSON command and the device
+      subscribes. The message documented here is `script_update`, which replaces the measurement
+      schedule installed on the device. The device publishes its reply, `script_status`, on its own
+      status topic.
+      <br/><br/>
+      Messages are published at QoS 1 and are not retained, so a device that is offline when a command
+      is published does not receive it. The device drops an inbound message larger than 16,384 bytes
+      without a reply, so a long schedule is sent as a link in `url` and not inline in `script`.
+      <br/><br/>
       The path parameters represent:
       <ul>
-        <li><strong>sensorType:</strong> The target sensor family (e.g., MultispeQ, Ambit...).</li>
-        <li><strong>sensorVersion:</strong> Target firmware/hardware revision (without the 'v' prefix, e.g., 1, 2.1).</li>
+        <li><strong>sensorType:</strong> The device family as the device was provisioned with it. An Ambyte uses Ambyte.</li>
+        <li><strong>sensorVersion:</strong> The version segment the device was provisioned with. An Ambyte uses 2.</li>
         <li><strong>thingName:</strong> AWS IoT Thing name of the target device. The IoT policy binds this
           segment to ${iot:Connection.Thing.ThingName}, so a device (authenticated by its X.509 certificate)
-          can only subscribe to and receive its own scripts.</li>
+          can only subscribe to and receive its own commands.</li>
       </ul>
+      The reply goes to the status topic stored on the device. A device provisioned without one uses its
+      measurement topic followed by `/status`. These are the reply's fields:
+      <ul>
+        <li><strong>type:</strong> Always script_status.</li>
+        <li><strong>device_id:</strong> The device id stored on the device.</li>
+        <li><strong>id:</strong> The id of the command it answers.</li>
+        <li><strong>state:</strong> accepted when the device starts on the command, then applied or failed.
+          busy means another maintenance task was running and the device dropped the command, so send it again later.
+          When a command is repeated and its schedule is already installed, the device answers applied at once, without accepted.
+          The detail is then `already applied; checksum verified`.</li>
+        <li><strong>detail:</strong> The reason for a failure, or a note on what was applied. Absent on accepted.</li>
+        <li><strong>app_version:</strong> The firmware version the device runs.</li>
+        <li><strong>script_sha256:</strong> SHA-256 of the schedule file now installed.</li>
+        <li><strong>script_version, script_built_against_fw, script_installed_on_fw:</strong> The version of
+          the installed schedule, the firmware it was built for and the firmware that installed it. All three are
+          empty when the command that installed it left out `script_version` or `built_against_fw`.</li>
+        <li><strong>script_metadata_verified:</strong> true when those three fields belong to the installed file.</li>
+        <li><strong>schedule_source:</strong> none, installed, embedded_default or embedded_fallback.</li>
+      </ul>
+      A message that is not valid JSON, or that has no `script`, `payload` or `url`, gets no reply. Neither does
+      a command that arrives while the device's work queue is full.
     parameters:
       sensorType:
-        description: The target sensor family (e.g., MultispeQ, Ambit...).
+        description: The device family as the device was provisioned with it (Ambyte for an Ambyte).
         schema:
           type: string
       sensorVersion:
-        description: Target firmware/hardware revision (without the 'v' prefix, e.g., 1, 2.1).
+        description: The version segment the device was provisioned with (2 for an Ambyte).
         schema:
           type: string
       thingName:
@@ -118,7 +144,7 @@ channels:
           type: string
     publish:
       operationId: deliverDeviceScript
-      summary: Deliver a behaviour script to a device.
+      summary: Replace the measurement schedule on an Ambyte.
       message:
         $ref: "#/components/messages/DeviceScriptMessage"
 
@@ -351,42 +377,60 @@ components:
     DeviceScriptMessage:
       contentType: application/json
       name: DeviceScriptMessage
-      title: Device Script Update Message
-      summary: A protocol measurement script delivered from the cloud to a device.
+      title: Ambyte Schedule Update Message
+      summary: A YAML measurement schedule, inline or as a link, that an Ambyte installs in place of its current one.
       payload:
         type: object
         properties:
           type:
             type: string
             enum: ["script_update"]
-            description: Command discriminator, so the same topic can carry future command types.
+            description: Names the command. The same topic carries the device's other commands.
           id:
             type: string
-            description: Unique update identifier (e.g. upd-2026-06-08-001). Lets a device skip an update it has already applied.
+            description: >
+              Identifies this update, at most 63 characters. Required unless `reboot` is false. The device
+              remembers the last id it applied, so sending the same id again changes nothing as long as the
+              installed file still matches `checksum`.
+          script:
+            type: string
+            description: >
+              The schedule as YAML text. The whole message has to stay within 16,384 bytes. Ignored when
+              `url` is present.
           payload:
             type: string
-            description: >
-              The protocol measurement script body (Lua source), sent inline. May be a
-              raw string or a gzip+base64 encoded string when _payload_encoding is set.
-          _payload_encoding:
+            description: Older name for `script`, read only when `script` is absent.
+          url:
             type: string
-            enum: ["gzip+base64"]
             description: >
-              When present, indicates that the `payload` field has been compressed
-              (gzip) and base64-encoded. Absent on raw (uncompressed) payloads.
+              HTTPS link to a schedule file of at most 16,384 bytes. The device waits up to 15 minutes before
+              it downloads, so that many devices do not download at once. The link has to stay valid for
+              that long.
           checksum:
             type: string
-            description: SHA-256 hex digest of the decoded script body, for integrity verification before applying.
+            description: >
+              SHA-256 of the schedule file, as 64 hexadecimal characters. The device installs nothing when it
+              does not match. Optional, and always worth sending.
+          reboot:
+            type: boolean
+            default: true
+            description: Whether the device restarts to run the new schedule. When false, it restarts only its schedule runner.
+          script_version:
+            type: string
+            description: Version of the schedule, at most 31 characters. The device keeps it and reports it when `built_against_fw` is sent too.
+          built_against_fw:
+            type: string
+            description: The firmware version the schedule was built for, at most 31 characters. The device reports it and does not compare it with its own.
         required:
           - type
-          - id
-          - payload
       examples:
         - payload:
             type: "script_update"
-            id: "upd-2026-06-08-001"
-            payload: "-- Lua protocol script\nreturn { pulses = 100, interval_ms = 500 }"
-            checksum: "adaeff5386f5e9dcaef58c0cc39f69f2d62a98bedae07195d02bdc82595a90ad"
+            id: "schedule-v1.4.0-default"
+            url: "https://github.com/Jan-IngenHousz-Institute/ambyte-iot/releases/download/schedule-v1.4.0/default.yaml"
+            checksum: "7dde435060be8e5b4d2bea7d10c2293f8518df23a7d73bb217972c213cf730a8"
+            script_version: "1.4.0"
+            built_against_fw: "2.25.1"
 
   securitySchemes:
     sigv4:

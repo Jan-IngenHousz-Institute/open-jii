@@ -69,7 +69,7 @@ The Onboarding tab delivers a single JSON file, either downloaded or pushed over
 
 Field reference:
 
-- `thingName`: the MQTT client id. Also echoed as `id` in the push envelope (below).
+- `thingName`: the MQTT client id. Also sent as `id` in the push frame (below).
 - `deviceType`: the device's sensor family; it is the `sensorType` segment already baked into each `topicPrefix`.
 - `endpoint`: the broker host to connect to.
 - `docsUrl`: this page.
@@ -102,10 +102,10 @@ The platform assumes nothing about your hardware beyond storage: the downloaded 
 Push-capable families can additionally receive the file over a direct serial or BLE connection as one command frame:
 
 ```json
-{ "command": "SET_CONFIG", "payload": { "config": { ...the file... }, "id": "<thingName>" } }
+{ "command": "SET_CONFIG", "params": { "config": { ...the file... }, "id": "<thingName>" } }
 ```
 
-Persist the payload's `config` and treat it as the new full state. A custom build that wants the push must accept this frame; today only generic-family devices do.
+Persist `params.config` and treat it as the new full state. A custom build that wants the push must accept this frame; today only generic-family devices do.
 
 The other families are download-only, for two different reasons: MultispeQ, Ambit, and MiniPAR instruments do not store a configuration at all (their procedure travels inline per measurement), while Ambyte edge devices load the file at provisioning time and expose no onboarding commands over a direct connection.
 
@@ -203,9 +203,12 @@ void loop() {
 
 ## Firmware updates
 
-Firmware for JII-managed families (ambyte, ambit, miniPAR) is delivered with
-[AWS IoT Jobs](https://docs.aws.amazon.com/iot/latest/developerguide/key-concepts-jobs.html).
+The Ambyte firmware can take a new release through
+[AWS IoT Jobs](https://docs.aws.amazon.com/iot/latest/developerguide/key-concepts-jobs.html), and this section describes how. Until the first rollout, an Ambyte in the field still gets its firmware as an `ota_update` command from its own repository. The [device delivery contract](/developers/design-decisions/device-delivery-contract-adr#what-retires-and-when) says when that ends.
+An Ambit and a MiniPAR do not connect to the platform themselves, so no job reaches them. [Ambit and MiniPAR](#ambit-and-minipar) says how they are updated.
 JII starts a rollout from a reviewed workflow; a device is never updated from the platform UI, and the device does not poll for releases.
+
+This section describes the Ambyte firmware at v2.25.1. Any other device with a certificate can take its firmware the same way once its own firmware does what is written here. The same contract records why delivery works like this and what JII asks of the firmware next.
 
 ### What the device subscribes to
 
@@ -216,6 +219,8 @@ The [Jobs device MQTT API](https://docs.aws.amazon.com/iot/latest/developerguide
 | `$aws/things/{thingName}/jobs/notify-next`                                 | subscribe          | the next queued job execution           |
 | `$aws/things/{thingName}/jobs/$next/get` (+ `/accepted`, `/rejected`)      | publish, subscribe | ask for pending work, typically on boot |
 | `$aws/things/{thingName}/jobs/{jobId}/update` (+ `/accepted`, `/rejected`) | publish, subscribe | report progress                         |
+
+An Ambyte subscribes to `notify-next` and to the replies of `$next/get`. Once the broker has granted both, it publishes `{}` to `$next/get` to ask for work. It does this at boot, after every reconnect, and again after a new image is confirmed. If the broker refuses either subscription, the Ambyte stays silent on its job topics until it connects again.
 
 Certificates issued or rotated from the Credentials tab carry a policy granting exactly these topics for their own thing, so no extra credentials are involved. A job queued while a device is offline is delivered when it next connects.
 
@@ -239,18 +244,122 @@ Certificates issued or rotated from the Credentials tab carry a policy granting 
 }
 ```
 
-`url` is a presigned link that AWS substitutes per device at delivery and which expires within the hour, so it must be fetched promptly and never cached.
+Every field is a string. `url` is a presigned link that AWS substitutes per device at delivery and which expires within the hour, so it must be fetched promptly and never cached.
 
 `version` is the release tag. Compare it against the running firmware ignoring a leading `v`, since a build may stamp itself `1.3.0` where the tag reads `v1.3.0`. Anything else, including a build between releases such as `1.3.0-2-gabc123`, is not that release and should be updated.
 
+An Ambyte drops any MQTT message above 16,384 bytes without a reply. The job document arrives inside an envelope with the job id, the status and timestamps, and the two together have to stay below that size. Smaller is safer. For any message above 2,048 bytes the Ambyte needs a temporary buffer on its heap, and if it cannot get one it drops the message without a reply too. It asks for its next job again after a reconnect, so a dropped job gets another chance. A `url` may be at most 2,047 characters long and a `version` at most 39.
+
 ### What the device must do
 
-1. Verify `sha256` against the downloaded image before applying it; a mismatch is a `FAILED` report, not an install.
-2. Report `IN_PROGRESS` when the download starts, then `SUCCEEDED` or `FAILED` with a short `statusDetails` reason.
-3. Report `SUCCEEDED` without re-flashing when `version` already matches the running firmware, using the comparison rule above.
-4. Keep a rollback path: apply into a spare slot and self-confirm after reboot, so a bad image cannot strand the device.
+Check the job document in this order. The first row that applies decides the answer.
 
-Rollouts are paced and will stop automatically if too many devices report `FAILED`, so an honest failure report protects the rest of the fleet.
+| Check                                                                   | Answer                                               | `reason`                             |
+| ----------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------ |
+| `operation` is not `firmware-update`                                    | `REJECTED`                                           | `unsupported operation`              |
+| `family` is not the device's own                                        | `REJECTED`                                           | `job is for another device family`   |
+| `version` is missing or empty                                           | `REJECTED`                                           | `job document has no version`        |
+| The running image is new and not yet confirmed healthy                  | No report. Ask for the job again after confirming it | none                                 |
+| `version` is the running version                                        | `SUCCEEDED`                                          | `running this version`               |
+| This job's image was already installed, yet another version runs        | `FAILED`                                             | `new image rolled back after reboot` |
+| `sha256` is not 64 hexadecimal characters                               | `REJECTED`                                           | `job document has no valid sha256`   |
+| `url` does not start with `https://`                                    | `REJECTED`                                           | `job document has no https url`      |
+| A field is longer than the device can hold                              | `REJECTED`                                           | `job document exceeds device limits` |
+| The device is busy with other maintenance work                          | No report. Ask for the job again after 10 minutes    | none                                 |
+| The device [protects its battery](#while-a-device-protects-its-battery) | No report. Ask for the job again after 10 minutes    | none                                 |
+| None of the above                                                       | `IN_PROGRESS`, then install                          | `downloading`                        |
+
+To install:
+
+1. Download the image into the spare slot. Leave the running image selected until every check below has passed.
+2. Compare the version stamped into the image with `version`, and the digest of the downloaded image with `sha256`. A difference is a `FAILED` report, not an install.
+3. Check the image's signature and its storage versions, as [Signed images](#signed-images) describes.
+4. Select the new slot and restart. Do not report `SUCCEEDED` yet.
+5. Confirm the new image once it has connected and its storage works. An image that is never confirmed rolls back to the previous one.
+6. Ask for the job again and answer from the table. The new image finds its own version and reports `SUCCEEDED`. The old image, back after a rollback, reports `FAILED`.
+
+AWS sends `notify-next` when the device's next pending execution changes. The answer to `$next/get` after a reconnect can bring a job that is already being installed. Ignore any repeat of that job.
+
+### What each report carries
+
+A device reports by publishing to `$aws/things/{thingName}/jobs/{jobId}/update`:
+
+```json
+{
+  "status": "FAILED",
+  "statusDetails": {
+    "reason": "sha256 mismatch: downloaded image is not the released one",
+    "runningVersion": "2.25.0"
+  }
+}
+```
+
+Every report carries both details, whatever the status. `reason` is one short line that a person can read. `runningVersion` is the version running at the moment of the report, without a leading `v`. AWS accepts only strings in `statusDetails`.
+
+A job execution has one of these statuses:
+
+| Status        | Set by     | Meaning                                                                                                                                                        |
+| ------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `QUEUED`      | AWS        | The device has not started. It may be offline, busy, protecting its battery, or unable to receive jobs at all.                                                 |
+| `IN_PROGRESS` | The device | The download has started. The reason is `downloading`.                                                                                                         |
+| `SUCCEEDED`   | The device | The device runs the version the job names, and that image is confirmed. A device that already ran it reports this at once, without a download.                 |
+| `FAILED`      | The device | The download failed, the image failed a check, or the new image rolled back. The device still runs its previous firmware, and the reason says what went wrong. |
+| `REJECTED`    | The device | The device cannot act on the job document. It downloaded nothing.                                                                                              |
+| `TIMED_OUT`   | AWS        | The execution stayed `IN_PROGRESS` for longer than the rollout allows, which is 60 minutes unless the rollout sets another limit.                              |
+| `CANCELED`    | AWS        | Somebody cancelled the rollout, or it stopped because too many devices failed.                                                                                 |
+| `REMOVED`     | AWS        | The device is no longer a valid target of the job.                                                                                                             |
+
+Rollouts are paced and will stop automatically if too many devices report `FAILED`, so an honest failure report protects the rest of the fleet. A `REJECTED` device counts as finished, but not as a failure. Use `REJECTED` when the document is the problem, and `FAILED` when the image or its installation is.
+
+### Reasons for a failure
+
+A `FAILED` report has one of these reasons, or one of those under [Signed images](#signed-images):
+
+| `reason`                                                    | What went wrong                                                               |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `image is <a>, job expects <b>`                             | The version stamped into the image is not the one the job names.              |
+| `sha256 mismatch: downloaded image is not the released one` | The digest of the downloaded image is not `sha256`.                           |
+| `could not read back the image to verify sha256`            | The device could not read the image from its own flash to compute the digest. |
+| `not_an_image: ...`                                         | The link returned something that is not firmware.                             |
+| `new image rolled back after reboot`                        | The new image was installed and never confirmed.                              |
+| An ESP-IDF error name, such as `ESP_FAIL`                   | Anything else, such as a download that broke off.                             |
+
+The text is open-ended, and a later firmware may word it differently. Show it to a person, and do not match on it in code.
+
+### Signed images
+
+Every Ambyte release since v2.12.0 is signed, and an Ambyte that runs one installs only signed images. It checks the signature after the digest and before it selects the new slot, against the key of the image it is running. An Ambyte on v2.11.0 or older checks the version and the digest only. It accepts a signed image, and from then on it refuses unsigned ones. A signed Ambyte therefore cannot go back to a release before v2.12.0 over the air.
+
+The signature is RSA-3072 PSS with SHA-256, in the format of ESP32 Secure Boot v2. It also covers a 32-byte manifest inside the image that names the storage versions the image can read, the version it writes and the version its fallback writes. The device compares that manifest with its own, so that no update leaves it unable to read the measurements it already holds. `docs/signed-images.md` in the Ambyte firmware repository defines the bytes, and `docs/signed-image-vectors.json` beside it holds test vectors.
+
+A refused image is a `FAILED` report with one of these reasons:
+
+| `reason`                        | What the device found                                                                    |
+| ------------------------------- | ---------------------------------------------------------------------------------------- |
+| `signature_invalid`             | The image is unsigned, was altered, or is signed with another key.                       |
+| `running_manifest_invalid`      | The device cannot read the manifest of the image it is running.                          |
+| `candidate_manifest_invalid`    | The new image has no manifest, or one the device cannot read.                            |
+| `present_versions_invalid`      | The device cannot tell which storage versions it holds.                                  |
+| `candidate_cannot_read_present` | The new image cannot read data that is already stored on the device.                     |
+| `fallback_cannot_read_written`  | The running image could not read what the new one writes, so a rollback would lose data. |
+| `qualified_fallback_mismatch`   | The new image was qualified with a fallback that writes another storage version.         |
+
+The reason starts with `refusal_persist_failed: ` when the device could not store its own record of the refusal.
+
+### While a device protects its battery
+
+An Ambyte from v2.19.0 on stops risky work when its battery is weak or after it lost power under load, and installing firmware is part of that work. The job then waits, and the device asks for it again every 10 minutes:
+
+- If the device refuses before the download starts, it reports nothing and the execution stays `QUEUED`.
+- If protection begins after it reported `IN_PROGRESS`, the execution stays `IN_PROGRESS`. The device tries the whole install again, until it succeeds or AWS times the execution out.
+
+The job never says why it waits. The reason is in the device's heartbeat, in `health.power_protect`, where `state` is `normal`, `no_flash` or `hold` and `reason` names the cause, such as `brownout` or `low_voltage`. A device in `no_flash` or `hold` installs nothing until its power recovers.
+
+### Ambit and MiniPAR
+
+An Ambit is updated through the Ambyte it is attached to, or at a bench. In the field, the Ambyte receives a command on its own command topic, downloads the Ambit release and writes it to the Ambit. That is not a job today, and the Ambyte rejects a job for the `ambit` family. At a bench, the release is written to the Ambit over a USB cable.
+
+A MiniPAR is updated only at a bench, over a USB cable.
 
 ## Lifecycle notes
 

@@ -197,7 +197,7 @@ export default function DeviceFirmwarePage() {
         </div>
 
         <div className="lg:sticky lg:top-20 lg:self-start">
-          <FirmwareDeliveryGuide defaultOpen />
+          <FirmwareDeliveryGuide family={family} defaultOpen />
         </div>
       </div>
     </div>
