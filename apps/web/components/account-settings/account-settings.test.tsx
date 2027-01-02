@@ -15,6 +15,7 @@ import {
   within,
 } from "@/test/test-utils";
 import { http, HttpResponse } from "msw";
+import { redirect } from "next/navigation";
 import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 
 import { contract } from "@repo/api/contract";
@@ -191,15 +192,22 @@ describe("<AccountSettings />", () => {
     expect(screen.getByText(/settings.loading/i)).toBeInTheDocument();
   });
 
-  it("shows error display when profile fetch fails", async () => {
-    server.mount(contract.users.getUserProfile, {
+  it("sends a registered account with no profile to finish registration", async () => {
+    mountGetProfile({
       status: 404,
-      body: { message: "Not found" },
+      body: { defined: false, code: "NOT_FOUND", status: 404, message: "Not found" },
     });
+    render(<AccountSettings user={signedInUser} />);
+    await waitFor(() => expect(redirect).toHaveBeenCalledWith("/en-US/register"));
+  });
+
+  it("shows error display when profile fetch fails", async () => {
+    mountGetProfile({ status: 503, body: { message: "Unavailable" } });
     render(<AccountSettings user={signedInUser} />);
     await waitFor(() => {
       expect(screen.getByTestId("error-display")).toHaveTextContent("settings.errorTitle");
     });
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("renders profile sections with empty defaults when there is no user", () => {

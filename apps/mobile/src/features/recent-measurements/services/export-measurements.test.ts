@@ -1,8 +1,8 @@
 import * as Sharing from "expo-sharing";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
+  createUnsavedMeasurementsExport,
   exportMeasurementsToFile,
-  exportSingleMeasurementToFile,
 } from "~/features/recent-measurements/services/export-measurements";
 import { getMeasurements } from "~/shared/db/measurements-storage";
 
@@ -11,6 +11,7 @@ const mockWrite = vi.fn();
 
 vi.mock("expo-file-system", () => {
   const MockFile = vi.fn(function (this: any) {
+    this.exists = false;
     this.create = mockCreate;
     this.write = mockWrite;
     this.uri = "file:///cache/test-file.json";
@@ -150,13 +151,14 @@ const mockMeasurement = {
   },
 };
 
-describe("exportSingleMeasurementToFile", () => {
+describe("createUnsavedMeasurementsExport", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it("creates a file with the measurement data", async () => {
-    await exportSingleMeasurementToFile(mockMeasurement);
+    const save = createUnsavedMeasurementsExport([mockMeasurement], "Save to File");
+    await save();
 
     expect(mockCreate).toHaveBeenCalled();
     expect(mockWrite).toHaveBeenCalled();
@@ -171,18 +173,39 @@ describe("exportSingleMeasurementToFile", () => {
   });
 
   it("opens the native share dialog with correct options", async () => {
-    await exportSingleMeasurementToFile(mockMeasurement);
+    const save = createUnsavedMeasurementsExport([mockMeasurement], "Save to File");
+    await save();
 
     expect(Sharing.shareAsync).toHaveBeenCalledWith("file:///cache/test-file.json", {
       mimeType: "application/json",
-      dialogTitle: "Save Measurement",
+      dialogTitle: "Save to File",
     });
+  });
+
+  it("recreates a file evicted from the cache before sharing can be retried", async () => {
+    const save = createUnsavedMeasurementsExport([mockMeasurement], "Save to File");
+    vi.mocked(Sharing.shareAsync).mockRejectedValueOnce(new Error("share failed"));
+    await expect(save()).rejects.toThrow("share failed");
+    await save();
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+    expect(mockWrite).toHaveBeenCalledTimes(2);
+    expect(Sharing.shareAsync).toHaveBeenCalledTimes(2);
+  });
+
+  it("can retry if the incomplete file was already removed", async () => {
+    const save = createUnsavedMeasurementsExport([mockMeasurement], "Save to File");
+    mockWrite.mockRejectedValueOnce(new Error("no space"));
+    await expect(save()).rejects.toThrow("no space");
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    await save();
+    expect(Sharing.shareAsync).toHaveBeenCalledOnce();
   });
 
   it("uses a rescue filename pattern", async () => {
     const { File } = await import("expo-file-system");
 
-    await exportSingleMeasurementToFile(mockMeasurement);
+    const save = createUnsavedMeasurementsExport([mockMeasurement], "Save to File");
+    await save();
 
     const constructorCall = vi.mocked(File).mock.calls[vi.mocked(File).mock.calls.length - 1];
     expect(constructorCall[1]).toMatch(/^measurement-rescue-/);

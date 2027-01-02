@@ -421,7 +421,6 @@ vi.mock("@repo/auth/client", () => ({
     getLastUsedLoginMethod: vi.fn(() => null),
     isLastUsedLoginMethod: vi.fn(() => false),
     clearLastUsedLoginMethod: vi.fn(),
-    updateUser: vi.fn().mockResolvedValue({ data: null, error: null }),
     getSession: vi.fn().mockResolvedValue({ data: null, error: null }),
   },
   useSession: vi.fn(() => ({ data: null, isPending: false })),
