@@ -79,15 +79,18 @@ variables:
 
 # Each wheel carries the git tree id of its lib as a local version, so its path changes when the
 # lib's code changes and every pipeline and job that installs it picks up the new one.
+# The stamp replaces one that a killed build left behind, and comes off again on exit. `dist` is
+# emptied because the CLI takes the highest version there, and tree ids do not sort by age.
 artifacts:
   ambyte_wheel:
     type: whl
     path: ./src/lib/ambyte
     build: &stamped_build >-
-      cp pyproject.toml pyproject.toml.orig &&
-      sed -i.bak -E "s/^version = \"([0-9.]+)\"/version = \"\1+$(git rev-parse --short=12 HEAD:./)\"/" pyproject.toml &&
-      python3 -m build --wheel && status=0 || status=$?;
-      mv pyproject.toml.orig pyproject.toml; rm -f pyproject.toml.bak; exit $status
+      stamp() { sed -i.bak -E "s/^(version = \"[^\"+]*)[^\"]*/\1$1/" pyproject.toml && rm -f pyproject.toml.bak; };
+      trap stamp EXIT; trap 'exit 1' INT TERM;
+      stamp "+$(git rev-parse --short=12 HEAD:./)" &&
+      rm -rf dist &&
+      python3 -m build --wheel
 
   enrich_wheel:
     type: whl
