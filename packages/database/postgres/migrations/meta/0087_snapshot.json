@@ -1,6 +1,6 @@
 {
-  "id": "f1311331-de1a-4dae-a0ea-548dbee8f397",
-  "prevId": "02a58fd5-5580-452a-a159-351afd57eec5",
+  "id": "6dc630d8-017c-4d70-ab94-468a7237398f",
+  "prevId": "3b25b82c-47eb-405d-94dd-efd110eb9409",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1042,12 +1042,6 @@
         "finished_at": {
           "name": "finished_at",
           "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sitting_id": {
-          "name": "sitting_id",
-          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
@@ -3942,18 +3936,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "bench_reference_at": {
-          "name": "bench_reference_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "bench_reference_by": {
-          "name": "bench_reference_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -4031,19 +4013,6 @@
           "tableTo": "users",
           "columnsFrom": [
             "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "iot_devices_bench_reference_by_users_id_fk": {
-          "name": "iot_devices_bench_reference_by_users_id_fk",
-          "tableFrom": "iot_devices",
-          "tableTo": "users",
-          "columnsFrom": [
-            "bench_reference_by"
           ],
           "columnsTo": [
             "id"
@@ -7851,6 +7820,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

@@ -1,5 +1,5 @@
 {
-  "id": "de91b291-9c07-4f18-b465-2d8c9f9200db",
+  "id": "faf47cb5-d285-4048-8c98-32321e00d2c5",
   "prevId": "a66e15b0-7748-4a60-86ab-c97c4d2a0958",
   "version": "7",
   "dialect": "postgresql",
@@ -1072,12 +1072,6 @@
         "written_to_device_at": {
           "name": "written_to_device_at",
           "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "written_serial": {
-          "name": "written_serial",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -7391,6 +7385,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

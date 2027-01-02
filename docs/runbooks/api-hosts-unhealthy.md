@@ -7,8 +7,8 @@ unhealthy host is usually the whole API down.
 
 ## What the health check proves
 
-`/health` (`apps/backend/src/health/health.controller.ts`) returns ok without touching the database
-or any other dependency. A task that fails it is not answering HTTP at all: crashed, restarting,
+`/health` (`apps/backend/src/health/presentation/health.controller.ts`) returns ok without touching
+the database or any other dependency. A task that fails it is not answering HTTP at all: crashed, restarting,
 out of memory or stuck. A database outage does not show here; see `backend-5xx`.
 
 ## Look at the tasks

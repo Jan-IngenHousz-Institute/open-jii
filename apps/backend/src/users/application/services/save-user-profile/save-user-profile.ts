@@ -20,14 +20,19 @@ export class SaveUserProfileService {
   async save(
     userId: string,
     data: CreateUserProfileDto,
-    trusted?: TrustedProfileWrite,
+    source?: TrustedProfileWrite | { termsVersion: string },
   ): Promise<Result<SavedProfile>> {
     const result = await this.userRepository.transaction(async (tx) => {
+      // Take the account lock before writing the profile, in the same order as account deletion.
+      const registering = source && "termsVersion" in source;
+      if (registering) {
+        await this.userRepository.register(tx, userId, source.termsVersion);
+      }
       const profile = await this.userRepository.createOrUpdateUserProfile(
         tx,
         userId,
         data,
-        trusted,
+        registering ? undefined : source,
       );
       await this.outboxRepository.owe(tx, [
         { recordType: "contributor", recordId: userId, experimentId: null },

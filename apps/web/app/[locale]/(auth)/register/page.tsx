@@ -1,6 +1,7 @@
 import { PublicNavbar } from "@/components/navigation/public-navbar";
 import type { SearchParamsType } from "@/util/searchParams";
 import { getFirstSearchParam } from "@/util/searchParams";
+import { ORPCError } from "@orpc/client";
 import { redirect } from "next/navigation";
 import z from "zod";
 import { auth } from "~/app/actions/auth";
@@ -9,8 +10,21 @@ import { AuthHeroSection } from "~/components/auth/auth-hero-section";
 import { RegistrationForm } from "~/components/auth/registration-form";
 import { TermsAndConditionsDialog } from "~/components/auth/terms-and-conditions-dialog";
 import { getAuthCallback } from "~/lib/auth-callback";
+import { createServerOrpcClient } from "~/lib/server-orpc";
 
 import { Toaster } from "@repo/ui/components/toaster";
+
+// Older clients could set the registration flag without ever saving a profile.
+async function hasProfile(id: string) {
+  const client = await createServerOrpcClient();
+  try {
+    await client.users.getUserProfile({ id });
+    return true;
+  } catch (error) {
+    if (error instanceof ORPCError && error.code === "NOT_FOUND") return false;
+    throw error;
+  }
+}
 
 export default async function UserRegistrationPage(props: {
   params: Promise<{ locale: string }>;
@@ -30,15 +44,15 @@ export default async function UserRegistrationPage(props: {
 
   const hasValidEmail = z.string().email().safeParse(session.user.email).success;
 
-  if (session.user.registered && hasValidEmail) {
+  const registered = session.user.registered === true && (await hasProfile(session.user.id));
+  if (registered && hasValidEmail) {
     redirect(destination === "/platform" ? `/${locale}/platform` : destination);
   }
 
-  // Users with invalid emails that are already registered also have emailVerified = true
-  const emailOnly = session.user.emailVerified === true && !hasValidEmail;
+  const emailOnly = registered && !hasValidEmail;
 
   // Fetch terms and conditions data
-  const termsData = await TermsAndConditionsDialog({ locale });
+  const termsData = await TermsAndConditionsDialog({ locale, publishedOnly: true });
 
   return (
     <>
@@ -55,6 +69,7 @@ export default async function UserRegistrationPage(props: {
             <div className="flex flex-col md:px-10">
               <div className="w-full md:max-w-md">
                 <RegistrationForm
+                  key={locale}
                   callbackUrl={destination}
                   termsData={termsData}
                   userEmail={session.user.email}
