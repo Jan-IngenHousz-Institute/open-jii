@@ -97,9 +97,10 @@
     "deleteAllSyncedError": "Kon gesynchroniseerde metingen niet verwijderen",
     "exportError": "Export mislukt. Probeer het opnieuw.",
     "saveErrorTitle": "Er ging iets mis",
-    "saveErrorMessage": "Kon de meting niet opslaan. Wil je deze in plaats daarvan als bestand opslaan?",
+    "saveErrorMessage_one": "Kon {{count}} meting niet opslaan. Wil je deze in plaats daarvan als bestand opslaan?",
+    "saveErrorMessage_other": "Kon {{count}} metingen niet opslaan. Wil je ze in plaats daarvan in één bestand opslaan?",
     "saveToFileButton": "Opslaan als bestand",
-    "saveToFileError": "Kon meting niet opslaan. Probeer het opnieuw.",
+    "saveToFileError": "Kon het bestand niet opslaan. Probeer het opnieuw.",
     "commentSaveError": "Kon de opmerking niet opslaan. Probeer het opnieuw."
   },
   "accessibility": {

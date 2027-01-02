@@ -8,8 +8,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import z from "zod";
 import { useConfirmEmailChange } from "~/hooks/auth/useConfirmEmailChange/useConfirmEmailChange";
+import { useRefreshSession } from "~/hooks/auth/useRefreshSession/useRefreshSession";
 import { useRequestEmailChange } from "~/hooks/auth/useRequestEmailChange/useRequestEmailChange";
-import { useUpdateUser } from "~/hooks/auth/useUpdateUser/useUpdateUser";
 import { useCreateUserProfile } from "~/hooks/profile/useCreateUserProfile/useCreateUserProfile";
 import { getAuthCallback, navigateFromAuth } from "~/lib/auth-callback";
 import { orpc } from "~/lib/orpc";
@@ -54,19 +54,22 @@ async function settleWithin(promise: Promise<unknown>, ms: number): Promise<void
 
 export function RegistrationForm({
   callbackUrl,
-  termsData,
+  termsData: initialTerms,
   userEmail,
   emailOnly = false,
 }: {
   callbackUrl?: string;
-  termsData: { title: React.ReactNode; content: React.ReactNode };
+  termsData: { title: React.ReactNode; content: React.ReactNode; version: string | null };
   userEmail?: string;
   emailOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
+  // Email verification can revalidate the page. Keep the document and its version together
+  // until this registration finishes, even if a new edition is published in the meantime.
+  const [termsData] = useState(initialTerms);
   const [isPending, setIsPending] = useState(false);
-  const [showOTPInput, setShowOTPInput] = useState(false);
+  const [codeRequested, setCodeRequested] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
   // The account takes the address once the code is accepted, and the library refuses to
   // confirm it a second time, so a retry after a later step fails must skip the confirm. The
@@ -75,13 +78,15 @@ export function RegistrationForm({
   const addressTaken = confirmedEmail === pendingEmail;
   const newsletterOptInRef = useRef(false);
   const { data: session } = useSession();
-  const updateUser = useUpdateUser();
+  const refreshSession = useRefreshSession();
   const requestEmailChange = useRequestEmailChange();
   const confirmEmailChange = useConfirmEmailChange();
   const subscribeNewsletter = useMutation(orpc.newsletter.subscribeDirect.mutationOptions());
 
   const isValidEmailCheck = z.string().email().safeParse(userEmail).success;
   const needsEmailVerification = !isValidEmailCheck;
+  // Email confirmation can refresh the page props before the profile save finishes.
+  const showOTPInput = needsEmailVerification && codeRequested;
   const OTP_LENGTH = 6;
 
   const registrationSchema = z
@@ -111,7 +116,8 @@ export function RegistrationForm({
           else if (!z.string().email().safeParse(data.email).success)
             addIssue("email", t("registration.emailInvalid"));
         }
-        if (!data.acceptedTerms) addIssue("acceptedTerms", t("registration.acceptTermsError"));
+        if (!termsData.version) addIssue("acceptedTerms", t("errors.termsUnavailable"));
+        else if (!data.acceptedTerms) addIssue("acceptedTerms", t("registration.acceptTermsError"));
       }
 
       if (showOTPInput && data.otp?.length !== OTP_LENGTH) addIssue("otp", t("auth.otpError"));
@@ -131,9 +137,9 @@ export function RegistrationForm({
 
   const completeRegistration = async (newsletterOptIn = false) => {
     const destination = getAuthCallback(callbackUrl);
-    // Saving `registered` revalidates the register page, which sends a sibling-app sign-in back to
-    // its app as a full page load and aborts any request still in flight. So the opt-in is sent
-    // first, and only a cross-origin destination waits for it, before registration is saved.
+    // Refreshing the session revalidates the register page, which sends a sibling-app sign-in back
+    // to its app as a full page load and aborts any request still in flight. So the opt-in is sent
+    // first, and only a cross-origin destination waits for it, before the session is refreshed.
     if (newsletterOptIn) {
       const subscription = subscribeNewsletter.mutateAsync(undefined).catch((error: unknown) => {
         const isForgottenEmail = parseApiError(error)?.code === "MAILCHIMP_FORGOTTEN_EMAIL";
@@ -146,9 +152,9 @@ export function RegistrationForm({
       if (leavesThisOrigin(destination)) await settleWithin(subscription, NEWSLETTER_WAIT_MS);
     }
 
-    const res = await updateUser.mutateAsync({ registered: true });
+    const res = await refreshSession.mutateAsync();
 
-    if (res.error) {
+    if (!res.data?.user.registered) {
       toast({ description: t("registration.errorMessage") || "Registration failed" });
       setIsPending(false);
       return;
@@ -168,7 +174,7 @@ export function RegistrationForm({
   }, [form, showOTPInput]);
 
   function handleEditEmail() {
-    setShowOTPInput(false);
+    setCodeRequested(false);
     form.setValue("otp", "");
   }
 
@@ -190,12 +196,12 @@ export function RegistrationForm({
         }
 
         setPendingEmail(data.email);
-        setShowOTPInput(true);
+        setCodeRequested(true);
         return;
       }
 
       // User has entered OTP, verify it.
-      if (needsEmailVerification && showOTPInput && data.otp) {
+      if (showOTPInput && data.otp) {
         if (!addressTaken) {
           const result = await confirmEmailChange.mutateAsync({
             newEmail: pendingEmail,
@@ -212,7 +218,7 @@ export function RegistrationForm({
           setConfirmedEmail(pendingEmail);
         }
 
-        // Profile already exists, just re-mark as registered.
+        // The profile already exists, so the account is registered.
         if (emailOnly) {
           await completeRegistration();
           return;
@@ -224,6 +230,8 @@ export function RegistrationForm({
         firstName: data.firstName ?? "",
         lastName: data.lastName ?? "",
         avatarUrl: session?.user.image ?? null,
+        acceptedTerms: data.acceptedTerms ? true : undefined,
+        termsVersion: termsData.version ?? undefined,
       });
     } catch {
       toast({ description: t("registration.errorMessage") || "Registration failed" });
@@ -247,7 +255,7 @@ export function RegistrationForm({
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          {needsEmailVerification && showOTPInput && (
+          {showOTPInput && (
             <RegistrationOtpVerification
               form={form}
               pendingEmail={pendingEmail}
@@ -279,7 +287,7 @@ export function RegistrationForm({
               </>
             ) : needsEmailVerification && !showOTPInput ? (
               t("registration.continueWithEmailVerification")
-            ) : needsEmailVerification && showOTPInput ? (
+            ) : showOTPInput ? (
               t("registration.verifyAndRegister")
             ) : (
               t("registration.register")

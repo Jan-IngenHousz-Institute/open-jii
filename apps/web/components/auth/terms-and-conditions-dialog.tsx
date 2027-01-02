@@ -4,16 +4,26 @@ import {
   TermsAndConditionsContent,
   TermsAndConditionsTitle,
 } from "~/components/cms/terms-and-conditions";
+import { env } from "~/env";
 
-import type { PageTermsAndConditionsFieldsFragment } from "@repo/cms/lib/__generated/sdk";
+import {
+  isLocalTermsOrigin,
+  LOCAL_TERMS_VERSION,
+  termsVersionOf,
+} from "@repo/api/domains/user/terms-version";
+import { registrationTerms } from "@repo/cms/client";
 import initTranslations from "@repo/i18n/server";
 
 interface TermsAndConditionsDialogProps {
   locale: string;
+  publishedOnly?: boolean;
 }
 
-export async function TermsAndConditionsDialog({ locale }: TermsAndConditionsDialogProps) {
-  const { isEnabled: preview } = await draftMode();
+export async function TermsAndConditionsDialog({
+  locale,
+  publishedOnly = false,
+}: TermsAndConditionsDialogProps) {
+  const preview = !publishedOnly && (await draftMode()).isEnabled;
 
   // Initialize translations for fallback content
   const { t } = await initTranslations({
@@ -22,28 +32,37 @@ export async function TermsAndConditionsDialog({ locale }: TermsAndConditionsDia
   });
 
   try {
-    const termsQuery = await getTermsAndConditions(locale, preview);
-    const termsAndConditions = termsQuery.pageTermsAndConditionsCollection
-      ?.items[0] as PageTermsAndConditionsFieldsFragment;
+    const publication = publishedOnly
+      ? await registrationTerms(locale, (language) => getTermsAndConditions(language, false, false))
+      : null;
+    const termsAndConditions = publishedOnly
+      ? publication?.entry
+      : (await getTermsAndConditions(locale, preview)).pageTermsAndConditionsCollection?.items[0];
+    if (!termsAndConditions) throw new Error("Missing terms and conditions");
 
     return {
+      version: publication ? termsVersionOf(termsAndConditions.sys, publication.locale) : null,
       title: (
         <TermsAndConditionsTitle
           termsAndConditions={termsAndConditions}
-          locale={locale}
+          locale={publication?.locale ?? locale}
           preview={preview}
         />
       ),
       content: (
         <TermsAndConditionsContent
           termsAndConditions={termsAndConditions}
-          locale={locale}
+          locale={publication?.locale ?? locale}
           preview={preview}
         />
       ),
     };
   } catch {
     return {
+      version:
+        publishedOnly && !env.CONTENTFUL_SPACE_ID && isLocalTermsOrigin(env.NEXT_PUBLIC_API_URL)
+          ? LOCAL_TERMS_VERSION
+          : null,
       title: t("registration.termsAndConditions"),
       content: (
         <div className="text-muted-foreground space-y-2 text-sm">

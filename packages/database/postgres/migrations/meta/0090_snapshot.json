@@ -1,6 +1,6 @@
 {
-  "id": "78f130f0-9c31-42ce-9dcd-eda323880065",
-  "prevId": "490e7d10-5444-41b6-80e4-2d12f7914223",
+  "id": "df97eaad-1ea5-42e4-86ab-2a95f4e24183",
+  "prevId": "f1311331-de1a-4dae-a0ea-548dbee8f397",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -655,12 +655,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "is_reference": {
-          "name": "is_reference",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
         "safe_command": {
           "name": "safe_command",
           "type": "varchar(200)",
@@ -1221,12 +1215,6 @@
         },
         "instruments": {
           "name": "instruments",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "unit_name": {
-          "name": "unit_name",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -8079,6 +8067,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

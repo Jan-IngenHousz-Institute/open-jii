@@ -4,6 +4,10 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import { TermsAndConditionsDialog } from "./terms-and-conditions-dialog";
 
+vi.mock("~/env", () => ({
+  env: { NEXT_PUBLIC_API_URL: "https://api.example.org", CONTENTFUL_SPACE_ID: "fixture" },
+}));
+
 const { mockClient, mockPreviewClient } = vi.hoisted(() => ({
   mockClient: { pageTermsAndConditions: vi.fn() },
   mockPreviewClient: { pageTermsAndConditions: vi.fn() },
@@ -42,6 +46,86 @@ describe("TermsAndConditionsDialog", () => {
 
     render(<>{result.content}</>);
     expect(screen.getByText("Body")).toBeInTheDocument();
+  });
+
+  it("uses the published document and its own version for registration, even in draft mode", async () => {
+    vi.mocked(draftMode).mockResolvedValue({ isEnabled: true } as never);
+    mockClient.pageTermsAndConditions.mockResolvedValue({
+      pageTermsAndConditionsCollection: {
+        items: [
+          {
+            title: "Terms",
+            content: {
+              json: {
+                nodeType: "document",
+                content: [
+                  {
+                    nodeType: "paragraph",
+                    content: [{ nodeType: "text", value: "Eerste versie" }],
+                  },
+                ],
+              },
+            },
+            sys: { id: "terms1", environmentId: "master", publishedAt: "2026-03-01T09:00:00Z" },
+          },
+        ],
+      },
+    });
+    const result = await TermsAndConditionsDialog({ locale: "nl-NL", publishedOnly: true });
+    expect(result.version).toBe("master:terms1:nl-NL:2026-03-01T09:00:00.000Z");
+    expect(mockClient.pageTermsAndConditions).toHaveBeenCalledWith({
+      locale: "nl-NL",
+      preview: false,
+      useFallbackLocale: false,
+    });
+    vi.mocked(draftMode).mockResolvedValue({ isEnabled: false } as never);
+  });
+
+  it("does not offer a version when the published document only contains whitespace", async () => {
+    mockClient.pageTermsAndConditions.mockResolvedValue({
+      pageTermsAndConditionsCollection: {
+        items: [
+          {
+            sys: { id: "terms1", environmentId: "master", publishedAt: "2026-03-01T09:00:00Z" },
+            content: {
+              json: {
+                nodeType: "document",
+                content: [{ nodeType: "paragraph", content: [{ nodeType: "text", value: "   " }] }],
+              },
+            },
+          },
+        ],
+      },
+    });
+    const result = await TermsAndConditionsDialog({ locale: "nl-NL", publishedOnly: true });
+    expect(result.version).toBeNull();
+  });
+
+  it("records English when the requested translation is missing", async () => {
+    mockClient.pageTermsAndConditions
+      .mockResolvedValueOnce({ pageTermsAndConditionsCollection: { items: [{ content: null }] } })
+      .mockResolvedValueOnce({
+        pageTermsAndConditionsCollection: {
+          items: [
+            {
+              sys: { id: "terms1", environmentId: "master", publishedAt: "2026-03-01T09:00:00Z" },
+              content: {
+                json: {
+                  nodeType: "document",
+                  content: [{ nodeType: "text", value: "English text" }],
+                },
+              },
+            },
+          ],
+        },
+      });
+    const result = await TermsAndConditionsDialog({ locale: "de-DE", publishedOnly: true });
+    expect(result.version).toBe("master:terms1:en-US:2026-03-01T09:00:00.000Z");
+    expect(mockClient.pageTermsAndConditions).toHaveBeenLastCalledWith({
+      locale: "en-US",
+      preview: false,
+      useFallbackLocale: false,
+    });
   });
 
   it("uses previewClient in draft mode", async () => {

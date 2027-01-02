@@ -1,6 +1,9 @@
 import type { TestingModule } from "@nestjs/testing";
 import { Test } from "@nestjs/testing";
 
+import { contract } from "@repo/api/contract";
+
+import { TestHarness } from "../../test/test-harness";
 import { HealthController } from "./health.controller";
 
 describe("HealthController", () => {
@@ -78,5 +81,25 @@ describe("HealthController - getTime", () => {
 
     expect(typeof result.iso).toBe("string");
     expect(result.iso).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  });
+});
+
+describe("GET /health/time", () => {
+  const testApp = TestHarness.App;
+
+  beforeAll(async () => {
+    await testApp.setup();
+  });
+
+  afterAll(async () => {
+    await testApp.teardown();
+  });
+
+  it("tells clients not to store the answer", async () => {
+    await testApp
+      .get(testApp.resolveOrpcPath(contract.health.getTime))
+      .withoutAuth()
+      .expect(200)
+      .expect("Cache-Control", "no-store");
   });
 });
