@@ -68,14 +68,6 @@ jobs:
             exit 1
           fi
 
-      # Read before anything changes it, so the last step knows whether to put it back.
-      - name: Read the pipeline's mode
-        id: mode
-        run: |
-          set -euo pipefail
-          CONTINUOUS=$(databricks pipelines get "$PID" -o json | jq -r '.spec.continuous // false')
-          echo "continuous=$CONTINUOUS" >> "$GITHUB_OUTPUT"
-
       - name: Validate table selection
         run: |
           IFS=',' read -ra REQ <<< "$TABLES"
@@ -86,6 +78,15 @@ jobs:
                 ;;
             esac
           done
+
+      # Read before anything changes it, so the last step knows whether to put it back, and after
+      # the checks above, so a rejected selection leaves the pipeline alone.
+      - name: Read the pipeline's mode
+        id: mode
+        run: |
+          set -euo pipefail
+          CONTINUOUS=$(databricks pipelines get "$PID" -o json | jq -r '.spec.continuous // false')
+          echo "continuous=$CONTINUOUS" >> "$GITHUB_OUTPUT"
 
       # A continuous pipeline rejects a second update while it runs, and a full refresh started
       # in continuous mode never completes.
